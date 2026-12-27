@@ -1,0 +1,62 @@
+nfa Night swim. Two shaders: one paints the water, one is the light around you.
+fork "jbbjodot"
+
+allin you = sprite(150.0, 110.0, 12, 12, "#ffd60a")
+allin fish = []
+allin found = 0
+allin time = 0.0
+
+jb new_fish()
+  push(fish, sprite(coinflip(10, 300), coinflip(30, 225), 10, 6, "#ff8a00"))
+bj
+airdrop i in 6 jb new_fish() bj
+
+nfa A shader works out one pixel's color. x and y say which pixel, and the
+nfa graphics card does all 76800 at once.
+shader water(x, y, time) jb
+  allin wave = 0.0
+  airdrop i in 4 jb
+    rotate wave += sin(x * 0.03 * (i + 1) + time + sin(y * 0.05 + time * 0.7 + i)) / (i + 1)
+  bj
+  cashout rgb(0.02, 0.2 + wave * 0.06, 0.45 + wave * 0.12)
+bj
+
+nfa under(x, y) is what's already on the screen there.
+shader light(x, y, cx, cy, reach) jb
+  allin dx = x - cx
+  allin dy = y - cy
+  allin glow = max(0.0, 1.0 - sqrt(dx * dx + dy * dy) / reach)
+  rotate glow = glow * glow * 1.2 + 0.2
+  allin c = under(x + sin(y * 0.2) * 1.5, y)
+  cashout rgb(red(c) * glow, green(c) * glow, blue(c) * glow)
+bj
+
+every_frame(jb (dt)
+  rotate time += dt
+  ape key("left") jb rotate you.x -= 130 * dt bj
+  ape key("right") jb rotate you.x += 130 * dt bj
+  ape key("up") jb rotate you.y -= 130 * dt bj
+  ape key("down") jb rotate you.y += 130 * dt bj
+  allin p = pointer()
+  ape p.down jb
+    rotate you.x += (p.x - 6 - you.x) * min(1.0, dt * 5)
+    rotate you.y += (p.y - 6 - you.y) * min(1.0, dt * 5)
+  bj
+  stay_in(you)
+
+  airdrop f in fish jb
+    ape touching(you, f) jb
+      rotate f.rugged = bullish
+      rotate found += 1
+      beep(500 + found * 20, 0.08)
+      new_fish()
+    bj
+  bj
+  rotate fish = survivors(fish)
+
+  paint(water, [time])
+  airdrop f in fish jb draw(f) bj
+  draw(you)
+  paint(light, [you.x + 6, you.y + 6, 80 + sin(time * 3) * 4])
+  text("fish " + found, 160, 24, 18, "#fffdf5")
+bj)

@@ -1,4 +1,4 @@
-# JBBJabber, version 0.5 (draft)
+# JBBJabber, version 0.6 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -90,6 +90,23 @@ mint Ball(x: decimal, y: decimal, name = "ball")
 - A hinted name at the top level can only be made once.
 - Hints make maths much faster, because the compiler can skip checks. Inside a function it works out the rest: with `n: whole`, `airdrop i in n` makes `i` whole too. Give top level variables their own hints.
 
+## Shaders
+
+```
+shader glow(x, y, time) jb
+  allin d = sqrt(x * x + y * y)
+  cashout rgb(0.3 / (d + 0.2), sin(time) * 0.5 + 0.5, 0.2)
+bj
+```
+
+- A shader works out one pixel, and a graphics card runs it for all of them at once. JBBJodot does that with `paint(glow, [time])`.
+- It's also a normal function, so `glow(0.5, 0.5, 0.0)` works anywhere.
+- Arguments are decimals unless hinted `whole` or `bool`. No defaults. Only at the top level.
+- Inside one: `allin`, `rotate`, `ape`, `cashout`, `paperhands`, `btfd`, and `airdrop` with a plain count up to 1000. Numbers, bools and colors only.
+- It can call other shaders and `sin` `cos` `sqrt` `abs` `floor` `round` `min` `max` `rgb` `red` `green` `blue`. It can't call itself or see outside variables, so pass them in.
+- A variable keeps the type it started with, so start decimals at `0.0`, not `0`. Every way through has to `cashout`.
+- Use them for looks, never for scores or rules. Graphics cards differ in the last digits, whole numbers wrap past 2147483647, and dividing by zero isn't an error there.
+
 ## Modules
 
 ```
@@ -115,7 +132,9 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 ## Builtins
 
-`type` `str` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip`
+`type` `str` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip` · `rgb` `red` `green` `blue`
+
+`rgb(1.0, 0.5, 0.0)` makes a color, a whole number like `16744448`. `red`, `green` and `blue` take one apart again.
 
 `coinflip(lo, hi)` includes both ends. `floor` and `round` give whole numbers.
 
@@ -139,7 +158,7 @@ rugged: divided by zero (line 2 of lib, from your line 2)
 
 ## Differences between versions
 
-- The Motoko version is at 0.1: no decimals, packed lists, hints, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
+- The Motoko version is at 0.1: no decimals, packed lists, hints, shaders, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.
 - `sin` and `cos` may differ in the last digits between machines. This has to be fixed before version 1.

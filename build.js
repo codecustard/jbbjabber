@@ -3,8 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const at = (...p) => path.join(__dirname, ...p);
 const pages = {
-  learn: ['learn/index.html', 'learn/lessons.js', 'js/jbbj.js'],
-  jodot: ['jodot/index.html', 'js/jbbj.js', 'js/compile.js', ...['jbbjodot', 'render', 'bags', 'pong', 'blank'].map((f) => `jodot/${f}.jbbj`)],
+  learn: ['learn/index.html', 'learn/lessons.js', 'js/shader.js', 'js/jbbj.js'],
+  jodot: ['jodot/index.html', 'js/shader.js', 'js/jbbj.js', 'js/compile.js', 'jodot/gpu.js', ...['jbbjodot', 'render', 'bags', 'pong', 'night', 'blank'].map((f) => `jodot/${f}.jbbj`)],
 };
 fs.rmSync(at('dist'), { recursive: true, force: true });
 for (const [name, files] of Object.entries(pages)) {

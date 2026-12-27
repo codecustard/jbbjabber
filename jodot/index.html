@@ -74,13 +74,15 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 <section class="band"><div class="in"><h2>Everything it can do</h2><p style="margin-top:10px">The screen is 320 wide and 240 tall, with 0, 0 at the top left. A game calls every_frame once, and the engine runs your function about 60 times a second.</p><div class="ref" id="ref"></div></div></section>
 <footer class="band"><div class="in"><p>Your edits and high scores stay in this browser.</p></div></footer>
 
+<script src="shader.js"></script>
 <script src="jbbj.js"></script>
 <script src="compile.js"></script>
+<script src="gpu.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const GAMES = [['bags', 'Catch the coins'], ['pong', 'Pong'], ['blank', 'Blank game']];
+const GAMES = [['bags', 'Catch the coins'], ['pong', 'Pong'], ['night', 'Night swim'], ['blank', 'Blank game']];
 const REF = [
   ['Drawing: the renderer, in jbbj', [
     ['clear(color)', 'Fills the screen. Colors are "#ffd60a", or names like "red", "sky" and "gold".'],
@@ -90,6 +92,8 @@ const REF = [
     ['text(value, x, y, size, color)', 'Text, centered on x and sitting on y.'],
     ['pixels(art, colors, x, y, size)', 'A picture from a list of strings, one letter per pixel.'],
     ['opacity(amount)', '1 is solid and 0.5 is half see-through, until you change it back.'],
+    ['paint(shader, [inputs])', 'Runs a shader for every pixel, on the graphics card. See Night swim.'],
+    ['under(x, y)', 'Inside a shader: the color already on the screen there.'],
     ['px[y * 320 + x]', 'The screen itself. Set any pixel to a color number, or to ink("red").'],
   ]],
   ['From the browser', [
@@ -113,6 +117,9 @@ const REF = [
   ['New in the language', [
     ['0.5', 'Decimals. 7 / 2 is still 3, and 7.0 / 2 is 3.5.'],
     ['mint Player(x, y, hp = 3)', 'A new type. Player(10, 20) makes one, and p.hp reads a field. A misspelled field is an error.'],
+    ['shader glow(x, y) jb ... bj', 'Works out the color of one pixel and cashes out rgb(red, green, blue), each from 0.0 to 1.0. Numbers and maths only. For looks, never for scores or rules.'],
+    ['jb f(a: whole): decimal', 'Hints. They catch mistakes and make maths faster. whole, decimal, str, bool, list, bag, or a minted type.'],
+    ['wholes(100), decimals(100)', 'Fixed-length lists of numbers that take less memory.'],
     ['jb f(a, b = 2) ... bj', 'Arguments can have defaults.'],
     ['coin.x', 'Reads a field, or a bag key.'],
     ['coinflip(1, 6)', 'A random whole number from 1 to 6.'],
@@ -152,9 +159,22 @@ const button = (k, what, l, c) => {
   if (!BTN.includes(c.text(k, what, l))) c.rug(`${what} knows left, right, up, down and action, not "${k}"`, l);
   return k;
 };
+const gpu = makeGpu(320, 240);
 const natives = {
   every_frame: [1, ([f], l, c) => { frame = c.jb(f, 'every_frame', l); return null; }],
   screen: [1, ([list], l, c) => { if (c.list(list, 'screen', l).length !== 76800) c.rug('the screen needs 76800 pixels', l); px = list; return null; }],
+  shade: [2, ([look, inputs], l, c) => {
+    const s = c.shader(look, 'paint', l), given = c.list(inputs, 'paint', l);
+    if (s.returns !== 'color') c.rug(`paint needs a shader that cashes out rgb, and ${s.name} doesn't`, l);
+    if (s.params.length < 2 || s.params[0] !== 'decimal' || s.params[1] !== 'decimal') c.rug(`paint needs ${s.name} to start with x and y`, l);
+    if (given.length !== s.params.length - 2) c.rug(`${s.name} needs ${s.params.length - 2} inputs after x and y, got ${given.length}`, l);
+    const numbers = given.map((v, i) => {
+      if (s.params[i + 2] === 'bool') return typeof v === 'boolean' ? Number(v) : c.rug(`${s.name} needs bullish or bearish for input ${i + 1}`, l);
+      return c.num(v, s.name, l);
+    });
+    if (px) gpu(s, numbers, px, (x, y) => c.call(look, [c.dec(x), c.dec(y), ...given], l));
+    return null;
+  }],
   key: [1, ([k], l, c) => !!keys[button(k, 'key', l, c)]],
   pressed: [1, ([k], l, c) => !!fresh[button(k, 'pressed', l, c)]],
   pointer: [0, (_, l, c) => new Map([['x', c.dec(ptr.x)], ['y', c.dec(ptr.y)], ['down', ptr.down]])],
@@ -245,7 +265,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render'];
-const BUILT = new Set([...Object.keys(natives), ...'clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set([...Object.keys(natives), ...'paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';

@@ -5,9 +5,10 @@
 // the maths builtins, and start(), which keeps a program alive so a host can call it every frame.
 // Given a compiler (compile.js), start() runs compiled code and not the tree walker.
 (function (root) {
+  const shaders = typeof module !== 'undefined' ? require('./shader.js') : root.jbbjShader;
   const KEYWORDS = new Set(
     ('jb bj allin rotate shill cashout airdrop in degen cooked ape fade hodl paperhands btfd dyor ' +
-      'and or not bullish bearish rekt fork as trust launch mint').split(' ')
+      'and or not bullish bearish rekt fork as trust launch mint shader').split(' ')
   );
   const MAX = { source: 1000000, text: 1000000, key: 1000, output: 200000, depth: 1500, trail: 8, calls: 2000, nesting: 60, packed: 16777216 };
   const MAX_NUM = 2n ** 256n;
@@ -210,13 +211,14 @@
       });
       return { params, defaults, hints };
     };
-    const def = (name) => {
+    const def = (name, shader) => {
       const l = line(), sig = signature(), returns = hint();
+      if (shader) expect('kw', 'jb');
       inside++;
       const body = block();
       inside--;
       expect('kw', 'bj');
-      return { name, ...sig, returns, body, line: l };
+      return { name, ...sig, returns, body, line: l, shader };
     };
     const atEnd = () => cur().k === 'nl' || cur().k === 'eof' || is('kw', 'bj');
     const block = () => nested(() => {
@@ -305,7 +307,7 @@
       if (kw === 'launch') {
         next();
         const st = stmtAt(l);
-        if (!['allin', 'def', 'mint'].includes(st.s)) failAt('launch needs an allin, a named jb or a mint', l);
+        if (!['allin', 'def', 'mint'].includes(st.s)) failAt('launch needs an allin, a named jb, a mint or a shader', l);
         return { ...st, launch: true };
       }
       if (kw === 'mint') {
@@ -313,6 +315,11 @@
         const name = ident();
         if (TYPES.has(name)) failAt(`'${name}' is already a type`, l);
         return { s: 'mint', def: { name, ...signature(), returns: null, body: [], mint: true } };
+      }
+      if (kw === 'shader') {
+        if (inside) failAt('shader only works at the top level', l);
+        next();
+        return { s: 'def', def: def(ident(), true) };
       }
       if (kw === 'paperhands' || kw === 'btfd') { next(); return { s: kw }; }
       if (kw === 'jb' && toks[p + 1] && toks[p + 1].k === 'id') {
@@ -1143,7 +1150,12 @@
       const a = Number(asWhole(lo, 'coinflip', l)), b = Number(asWhole(hi, 'coinflip', l));
       return a > b ? rug('coinflip needs the small number first', l) : a + Math.floor(random() * (b - a + 1));
     });
-    const check = { rug, num: (v, what, l) => Number(asNum(v, what, l)), text: asText, list: asList, bag: asBag, show, dec: decimal,
+    // A color is a whole number, 0xRRGGBB. These use 0.0 to 1.0 for each part.
+    native('rgb', 3, (parts, l) => parts.reduce((n, p) => n * 256 + Math.round(Math.max(0, Math.min(Number(asNum(p, 'rgb', l)), 1)) * 255), 0));
+    ['red', 'green', 'blue'].forEach((name, i) => native(name, 1, ([c], l) =>
+      decimal((Math.floor(Number(asWhole(c, name, l)) / 256 ** (2 - i)) % 256) / 255)));
+    const shaderOf = (v, what, l) => (isJb(v) && v.def && v.def.shader ? linked.shaders[v.def.shader - 1] : rug(`${what} needs a shader, got ${typeOf(v)}`, l));
+    const check = { rug, call: (f, args, l) => call(f, args, l), shader: shaderOf, num: (v, what, l) => Number(asNum(v, what, l)), text: asText, list: asList, bag: asBag, show, dec: decimal,
       jb: (v, what, l) => (isJb(v) ? v : rug(`${what} needs a jb, got ${typeOf(v)}`, l)) };
     const hostNames = new Set(Object.keys(host.natives || {}));
     for (const [name, [arity, f]] of Object.entries(host.natives || {})) native(name, arity, (args, l) => f(args, l, check));
@@ -1232,6 +1244,7 @@
       },
       // For code whose types are known. raw takes a decimal out of its box.
       made, fit, SAFE,
+      asShader: (f, n) => { f.def.shader = n; return f; },
       raw: (v) => (typeof v === 'number' ? v : v.v),
       asDecimal: (v, who, l) => (typeof v === 'number' ? v : Number(fit(v, 'decimal', who, l))),
       asWhole: (v, who, l) => (typeof v === 'number' && whole1(v) ? v : fit(v, 'whole', who, l)),
@@ -1298,6 +1311,7 @@
       linked = link(prog, host.modules || {}, hostNames, host.prelude);
       ({ prelude } = linked);
       const arity = new Map([...natives].map(([k, slot]) => [k, slot.v.arity]));
+      linked.shaders = shaders.check(linked, { rug, suggest });
       infer(linked, arity, hostNames);
       if (host.compiler) {
         const js = host.compiler.toJS(linked, arity, hostNames);

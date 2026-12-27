@@ -50,6 +50,19 @@ launch jb mix(under, over, a)
   cashout red * 65536 + green * 256 + blue
 bj
 
+nfa ---- shaders ----
+
+nfa Runs a shader for every pixel. Its first two arguments are the pixel's x and
+nfa y, and inputs are the rest: paint(glow, [time])
+launch jb paint(look, inputs = [])
+  shade(look, inputs)
+bj
+
+nfa For shaders: the color already on the screen.
+launch jb under(x: decimal, y: decimal)
+  cashout px[max(0, min(floor(y), 239)) * 320 + max(0, min(floor(x), 319))]
+bj
+
 nfa ---- shapes: everything ends up in fill ----
 
 nfa Fills from column x0 up to x1, and row y0 up to y1. Whole numbers only.

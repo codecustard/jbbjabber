@@ -157,7 +157,8 @@
       const none = def.returns ? fit('null', null, def.returns, `${def.name} needs to cashout`, q(def.line)) : 'null';
       let body = def.mint ? `return new Coin(${typeRef(def.type)}, { ${def.params.map((p, i) => `$${p}: ${box(names[i], def.vars[i].t)}`).join(', ')} });`
         : `${block(def.body, sc, { def })}return ${none};`;
-      return `func(${q(def.name)}, ${q(def.params)}, ${least}, (${names.join(', ')}) => { ${SCRATCH}tick(${1 + weigh(def.body)}, ${q(line)});\n${fill}${body} })`;
+      const js = `func(${q(def.name)}, ${q(def.params)}, ${least}, (${names.join(', ')}) => { ${SCRATCH}tick(${1 + weigh(def.body)}, ${q(line)});\n${fill}${body} })`;
+      return def.shader ? `asShader(${js}, ${def.shader})` : js;
     }
 
     // at: { top, loop }. top: names go in the globals. loop: paperhands is allowed.
@@ -296,7 +297,7 @@
     const body = before + block(file.ast, null, { top: true, main: true });
     linked.types = types;
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, made, fit, SAFE, raw, asDecimal, asWhole, divide, divideWhole, modulo, toobig, toowhole } = R, types = R.types;\n` +
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, made, fit, SAFE, raw, asDecimal, asWhole, divide, divideWhole, modulo, toobig, toowhole } = R, types = R.types;\n` +
       `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}return () => { ${SCRATCH}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 
