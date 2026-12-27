@@ -1,0 +1,16 @@
+nfa Your game. The screen is 320 wide and 240 tall.
+fork "jbbjodot"
+
+allin box = sprite(150, 110, 20, 20, "#ffd60a")
+
+every_frame(jb (dt)
+  ape key("left") jb rotate box.x -= 150 * dt bj
+  ape key("right") jb rotate box.x += 150 * dt bj
+  ape key("up") jb rotate box.y -= 150 * dt bj
+  ape key("down") jb rotate box.y += 150 * dt bj
+  stay_in(box)
+
+  clear("#0b0b0f")
+  draw(box)
+  text("gm", 160, 40, 24, "#fffdf5")
+bj)

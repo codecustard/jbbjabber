@@ -1,0 +1,13 @@
+{
+  "name": "jbbjabber",
+  "version": "0.2.0",
+  "private": true,
+  "description": "JBBJabber: finally, jibber-jabber that compiles.",
+  "license": "MIT",
+  "bin": { "jbbj": "js/cli.js" },
+  "scripts": {
+    "test": "node tests/run.js",
+    "test:motoko": "node tests/to-motoko.js && cd motoko && mops test",
+    "build": "node build.js"
+  }
+}

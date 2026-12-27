@@ -1,0 +1,14 @@
+[package]
+name = "jbbj"
+version = "0.1.0"
+description = "JBBJabber, a small language, in Motoko"
+license = "MIT"
+
+[dependencies]
+core = "2.7.2"
+
+[toolchain]
+moc = "1.16.0"
+
+[canisters]
+jbbj = "src/Main.mo"

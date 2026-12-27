@@ -1,0 +1,12 @@
+airdrop n in 15 jb
+  allin i = n + 1
+  ape i % 15 == 0 jb
+    shill "wagmi"
+  bj fade ape i % 3 == 0 jb
+    shill "wag"
+  bj fade ape i % 5 == 0 jb
+    shill "mi"
+  bj fade jb
+    shill i
+  bj
+bj

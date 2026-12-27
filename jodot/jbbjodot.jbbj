@@ -1,0 +1,62 @@
+nfa JBBJodot 0.1, a small 2D game engine written in jbbj.
+nfa A sprite is a bag: x and y are its top left corner, vx and vy its speed.
+
+nfa A plain rectangle.
+jb sprite(x, y, w, h, color)
+  cashout {"x": x, "y": y, "w": w, "h": h, "color": color, "vx": 0, "vy": 0, "rugged": bearish}
+bj
+
+nfa A sprite drawn from text: one letter per pixel, colors says what each letter is.
+jb pixel_sprite(x, y, art, colors, size)
+  allin s = sprite(x, y, len(art[0]) * size, len(art) * size, "white")
+  rotate s.art = art
+  rotate s.colors = colors
+  rotate s.size = size
+  cashout s
+bj
+
+jb move(s, dt)
+  rotate s.x += s.vx * dt
+  rotate s.y += s.vy * dt
+bj
+
+jb draw(s)
+  ape s.art == rekt jb
+    rect(s.x, s.y, s.w, s.h, s.color)
+  bj fade jb
+    pixels(s.art, s.colors, s.x, s.y, s.size)
+  bj
+bj
+
+nfa Do two sprites overlap?
+jb touching(a, b)
+  cashout a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+bj
+
+nfa Keeps a sprite on the 320 by 240 screen.
+jb stay_in(s)
+  rotate s.x = max(0, min(s.x, 320 - s.w))
+  rotate s.y = max(0, min(s.y, 240 - s.h))
+bj
+
+nfa Drops every sprite marked rugged. Use it like: rotate coins = survivors(coins)
+jb survivors(sprites)
+  allin out = []
+  airdrop s in sprites jb
+    ape not s.rugged jb push(out, s) bj
+  bj
+  cashout out
+bj
+
+nfa allin t = timer(2.0), then t.done(dt) is bullish once every 2 seconds.
+jb timer(seconds)
+  allin left = seconds
+  allin t = {"every": seconds}
+  rotate t.done = jb (dt)
+    rotate left -= dt
+    ape left > 0 jb cashout bearish bj
+    rotate left = t.every
+    cashout bullish
+  bj
+  cashout t
+bj

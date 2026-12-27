@@ -1,0 +1,26 @@
+nfa closures, lists, bags and airdrops
+jb wallet(start)
+  allin bal = start
+  cashout jb (n)
+    rotate bal += n
+    cashout bal
+  bj
+bj
+
+allin buy = wallet(100)
+buy(50)
+shill "balance: " + buy(-30)
+
+allin bags = {"CLOUD": 420, "ICP": 69}
+airdrop coin in bags jb
+  shill "holding " + bags[coin] + " " + coin
+bj
+
+jb map(xs, f)
+  allin out = []
+  airdrop x in xs jb
+    push(out, f(x))
+  bj
+  cashout out
+bj
+shill map([1, 2, 3], jb (x) cashout x * x bj)

@@ -1,0 +1,37 @@
+nfa First brick of CloudyO: a lexer, in jbbj, that skips filler words.
+nfa Run it with runWith(this file, "some CloudyO").
+
+allin filler = {}
+airdrop w in ["like", "literally", "bro", "yo"] jb
+  rotate filler[w] = bullish
+bj
+
+jb wordy(c)
+  cashout (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9")
+bj
+
+jb lex(src)
+  allin cs = chars(src)
+  allin out = []
+  allin i = 0
+  hodl i < len(cs) jb
+    ape wordy(cs[i]) jb
+      allin start = i
+      hodl i < len(cs) and wordy(cs[i]) jb
+        rotate i += 1
+      bj
+      allin word = join(slice(cs, start, i), "")
+      ape not has(filler, word) jb
+        push(out, word)
+      bj
+    bj fade jb
+      ape cs[i] != " " and cs[i] != "\n" jb
+        push(out, cs[i])
+      bj
+      rotate i += 1
+    bj
+  bj
+  cashout out
+bj
+
+shill lex(input())

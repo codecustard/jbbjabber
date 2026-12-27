@@ -1,0 +1,7 @@
+jb moon(bags)
+  allin x = bags * 100
+  shill "we are so early: " + x
+  cashout x
+bj
+
+moon(5)

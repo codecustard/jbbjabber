@@ -1,0 +1,4 @@
+canisters:
+  - name: jbbj
+    recipe:
+      type: "@dfinity/motoko@v5.1.0"

@@ -1,0 +1,56 @@
+# JBBJabber
+
+**Finally, jibber-jabber that compiles.**
+
+```
+jb moon(bags)
+  allin x = bags * 100
+  shill "we are so early: " + x
+  cashout x
+bj
+
+moon(5)
+```
+
+JBBJabber (say "jibber-jabber", write `jbbj`) is a small programming language where `jb` opens a block and `bj` closes it. The keywords are a joke. The language is real: functions, closures, lists, maps, error handling, modules, a compiler, a game engine and a beginner course.
+
+## Try it
+
+You need Node 18 or newer. There is nothing to install.
+
+```
+node js/cli.js run examples/portfolio.jbbj
+npm test
+npm run build
+```
+
+`build` puts two web pages in `dist/`. Serve that folder with any static server, such as `npx serve dist`.
+
+## What's here
+
+| Folder | What it is |
+|---|---|
+| `SPEC.md` | The rules, on one page |
+| `tests/cases.json` | The language tests as plain data, shared by every version |
+| `js/` | Interpreter, compiler to JavaScript, and the `jbbj` command |
+| `motoko/` | The first version, for the Internet Computer. One release behind |
+| `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
+| `learn/` | A beginner course. 3 of 10 lessons so far |
+| `examples/` | Small programs |
+
+## The Motoko version
+
+```
+npm run test:motoko
+cd motoko
+icp network start -d && icp deploy
+./run.sh ../examples/moon.jbbj
+```
+
+This needs [mops](https://mops.one/docs/install), [icp-cli](https://cli.internetcomputer.org) and `ic-wasm`.
+
+## Status
+
+Version 0.2. Things will still change before version 1. After that, programs that work keep working.
+
+MIT licensed.
