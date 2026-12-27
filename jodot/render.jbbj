@@ -1,7 +1,7 @@
 nfa The renderer. Every pixel you see is set by this file.
 nfa The screen is a list of 76800 whole numbers, one color each, row by row.
 
-allin px = []
+launch allin px = []
 airdrop i in 320 * 240 jb push(px, 0) bj
 screen(px)
 
@@ -11,7 +11,7 @@ allin inks = {"black": 0, "white": 16777215}
 allin solid = 1.0
 
 nfa "#ffd60a" as one number. Remembers the ones it has seen.
-jb ink(c)
+launch jb ink(c)
   allin n = inks[c]
   ape n != rekt jb cashout n bj
   ape len(c) == 4 and c[0] == "#" jb
@@ -37,12 +37,12 @@ airdrop pair in [["red", "#e10600"], ["orange", "#ff8a00"], ["yellow", "#ffd60a"
 bj
 
 nfa 1 is solid, 0.5 is half see-through. It lasts until you change it back.
-jb opacity(amount)
+launch jb opacity(amount)
   rotate solid = max(0.0, min(amount, 1.0))
 bj
 
 nfa One color mixed over another. a is 0 to 256.
-jb mix(under, over, a)
+launch jb mix(under, over, a)
   allin b = 256 - a
   allin red = (under / 65536 * b + over / 65536 * a) / 256
   allin green = (under / 256 % 256 * b + over / 256 % 256 * a) / 256
@@ -53,7 +53,7 @@ bj
 nfa ---- shapes: everything ends up in fill ----
 
 nfa Fills from column x0 up to x1, and row y0 up to y1. Whole numbers only.
-jb fill(x0, y0, x1, y1, c)
+launch jb fill(x0, y0, x1, y1, c)
   ape x0 < 0 jb rotate x0 = 0 bj
   ape y0 < 0 jb rotate y0 = 0 bj
   ape x1 > 320 jb rotate x1 = 320 bj
@@ -80,18 +80,18 @@ jb fill(x0, y0, x1, y1, c)
   bj
 bj
 
-jb clear(color)
+launch jb clear(color)
   allin was = solid
   rotate solid = 1.0
   fill(0, 0, 320, 240, ink(color))
   rotate solid = was
 bj
 
-jb rect(x, y, w, h, color)
+launch jb rect(x, y, w, h, color)
   fill(round(x), round(y), round(x + w), round(y + h), ink(color))
 bj
 
-jb circle(x, y, r, color)
+launch jb circle(x, y, r, color)
   allin c = ink(color)
   allin row = max(0, round(y - r))
   allin stop = min(240, round(y + r))
@@ -103,7 +103,7 @@ jb circle(x, y, r, color)
   bj
 bj
 
-jb line(x1, y1, x2, y2, color)
+launch jb line(x1, y1, x2, y2, color)
   allin c = ink(color)
   allin n = max(1, round(max(abs(x2 - x1), abs(y2 - y1))))
   allin dx = (x2 - x1 + 0.0) / n
@@ -117,7 +117,7 @@ bj
 
 nfa A picture from a list of strings, one letter per pixel. Letters that colors
 nfa doesn't mention are see-through.
-jb pixels(art, colors, x, y, size)
+launch jb pixels(art, colors, x, y, size)
   allin top = y + 0.0
   airdrop row in art jb
     allin left = x + 0.0
@@ -184,7 +184,7 @@ jb letter_for(c)
 bj
 
 nfa Centered on x and sitting on y. Letters come in whole sizes, so about 9 apart.
-jb text(value, x, y, size, color)
+launch jb text(value, x, y, size, color)
   allin c = ink(color)
   allin s = max(1, round(size / 9.0))
   allin cs = chars(str(value))

@@ -101,7 +101,7 @@ const REF = [
     ['save(name, value), load(name)', 'Remembers a num, str or bool. load gives rekt if there is nothing.'],
   ]],
   ['The engine: fork "jbbjodot"', [
-    ['sprite(x, y, w, h, color)', 'Makes a box you can move and draw.'],
+    ['sprite(x, y, w, h, color)', 'Makes a box you can move and draw. Its fields are x, y, w, h, vx, vy, color and kind, which is yours to use.'],
     ['pixel_sprite(x, y, art, colors, size)', 'The same, but drawn from text.'],
     ['move(s, dt)', 'Moves it by its speed, s.vx and s.vy.'],
     ['draw(s)', 'Draws it.'],
@@ -112,7 +112,9 @@ const REF = [
   ]],
   ['New in the language', [
     ['0.5', 'Decimals. 7 / 2 is still 3, and 7.0 / 2 is 3.5.'],
-    ['coin.x', 'Short for coin["x"].'],
+    ['mint Player(x, y, hp = 3)', 'A new type. Player(10, 20) makes one, and p.hp reads a field. A misspelled field is an error.'],
+    ['jb f(a, b = 2) ... bj', 'Arguments can have defaults.'],
+    ['coin.x', 'Reads a field, or a bag key.'],
     ['coinflip(1, 6)', 'A random whole number from 1 to 6.'],
     ['floor round abs min max', 'Rounding and comparing.'],
     ['sin cos sqrt', 'For circles, waves and distances.'],
@@ -183,7 +185,7 @@ let src = {}, edits = {};
 const codeOf = () => edits[game] ?? src[game];
 function report(r) {
   if (!r.output && !r.error) return;
-  $('log').innerHTML = esc(r.output) + (r.error ? `${r.output ? '\n' : ''}<b>${esc(r.error)}</b>` : '');
+  $('log').innerHTML = esc(r.output) + (r.error ? `${r.output ? '\n' : ''}<b>${esc(r.error)}</b>${r.trail.length ? '\n' + esc(jbbj.showTrail(r.trail)) : ''}` : '');
   if (r.error) { if (typeof r.line === 'number') paint(r.line); }
 }
 // If the page isn't allowed to make code, games still run, just slower.

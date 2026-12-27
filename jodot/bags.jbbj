@@ -46,10 +46,10 @@ jb spawn()
   allin s = rekt
   ape coinflip(1, 4) == 1 jb
     rotate s = pixel_sprite(x, -20, rug_art, {"r": "#e10600", "y": "#ffb000", "w": "#fffdf5"}, 2)
-    rotate s.is_rug = bullish
+    rotate s.kind = "rug"
   bj fade jb
     rotate s = pixel_sprite(x, -20, coin_art, gold, 2)
-    rotate s.is_rug = bearish
+    rotate s.kind = "coin"
   bj
   rotate s.vy = 70 + score * 3
   push(falling, s)
@@ -57,7 +57,7 @@ bj
 
 jb caught(s)
   rotate s.rugged = bullish
-  ape s.is_rug jb
+  ape s.kind == "rug" jb
     rotate lives -= 1
     beep(120, 0.3)
   bj fade jb

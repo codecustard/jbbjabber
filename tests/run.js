@@ -1,5 +1,5 @@
 // Runs tests/cases.json through the interpreter and the compiler, then checks
-// the lessons, the module rules and that every game survives 300 frames.
+// the lessons and that every game survives 300 frames.
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
@@ -17,24 +17,12 @@ const both = [['interpreter', undefined], ['compiler', compiler]];
 
 for (const c of JSON.parse(fs.readFileSync(path.join(__dirname, 'cases.json'), 'utf8'))) {
   for (const [name, comp] of both) {
-    const r = start(c.code, { input: 'gm', liquidity: 20000, compiler: comp });
+    const kept = {};
+    const natives = { save: [2, ([k, v]) => { kept[k] = v; return null; }], load: [1, ([k]) => kept[k] ?? null] };
+    const r = start(c.code, { input: 'gm', liquidity: 20000, compiler: comp, modules: c.modules, natives });
     check(`${name}: ${c.code}`, [r.output, r.error], [c.output || '', c.error || null]);
+    if (c.trail) check(`${name}, path: ${c.code}`, r.trail.map((t) => [t.name, t.line]), c.trail);
   }
-}
-
-// Modules keep their own names. Only the compiler does this so far.
-const modules = {
-  a: 'allin n = 1\njb line(x) rotate n += x; cashout n bj\njb twice(x) cashout line(x) + line(x) bj',
-  b: 'fork "a"\njb hi() cashout twice(1) bj',
-};
-for (const [code, output, error = null] of [
-  ['fork "a"; jb line(x) cashout "mine" bj; shill twice(1); shill line(1)', '5\nmine'],
-  ['fork "b"; allin n = 50; shill hi(); shill n', '5\n50'],
-  ['fork "a"; rotate n = 10; shill line(1)', '11'],
-  ['fork "a"\nshill 1\ntwice(bullish)', '1', "rugged: can't do that with num and bool (line 2 of a, from your line 3)"],
-]) {
-  const r = start(code, { modules, compiler });
-  check(`modules: ${code}`, [r.output, r.error], [output, error]);
 }
 
 for (const lesson of LESSONS) {

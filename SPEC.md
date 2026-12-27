@@ -1,4 +1,4 @@
-# JBBJabber, version 0.2 (draft)
+# JBBJabber, version 0.3 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -19,6 +19,8 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | `rekt` | `rekt` | Nothing. Also what a missing bag key gives |
 | `list` | `[1, "two"]` | Shared, not copied, when passed around |
 | `bag` | `{"key": 1}` | String keys. Always listed in key order. Shared like lists |
+| minted | `Player(1, 2)` | Made by a `mint`. Fixed fields. Shared like lists |
+| `fork` | `fork "x" as y` | A module you can reach into. Read only |
 | `jb` | `jb (x) ... bj` | Functions are values and remember the variables around them |
 
 **Whole numbers stay whole.** `7 / 2` is `3`. If either side is a decimal the answer is one: `7.0 / 2` is `3.5`. Division rounds toward zero, and `%` takes the sign of the left side.
@@ -30,7 +32,8 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | `allin x = 1` | create a variable in this block |
 | `rotate x = 2` | change one that exists. Also `+=` `-=` `*=` `/=` `%=`, `rotate a[i] = v`, `rotate b.key = v` |
 | `shill x` | print |
-| `jb f(a, b) ... bj` | define a function |
+| `jb f(a, b = 1) ... bj` | define a function. Defaults are worked out at each call and can use earlier arguments |
+| `mint Player(x, y, hp = 100)` | define a type and the function that makes one |
 | `cashout x` | return. At the top level it ends the program |
 | `ape c jb ... bj fade ape c jb ... bj fade jb ... bj` | if, else if, else |
 | `hodl c jb ... bj` | while |
@@ -38,21 +41,49 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | `paperhands`, `btfd` | break, continue |
 | `degen jb ... bj cooked e jb ... bj` | try, catch. `e` is the message |
 | `dyor c, "why"` | stop with an error unless `c` is bullish |
-| `fork "name"` | run a module once. Its top-level names become usable, but yours never overwrite its own |
+| `fork "name"` | use a module. See Modules |
+| `launch ...` | share the `allin`, `jb` or `mint` that follows with whoever forks this file |
 
 `fade` and `cooked` may start the next line.
+
+## Minted types
+
+```
+mint Player(x, y, hp = 100)
+allin p = Player(10, 20)
+rotate p.hp -= 5
+```
+
+- The fields are fixed. Reading or changing one that doesn't exist is an error, with a guess at what you meant.
+- `type(p)` is `"Player"`. `keys(p)` and `airdrop` give the field names in order.
+- `==` between two of them is an error. `same(a, b)` asks if they are the very same one.
+
+## Modules
+
+```
+fork "physics" as phys
+fork "shapes"
+phys.move(ball)
+```
+
+- With `as`, everything the module launched is behind that name. Without it, the launched names are used directly.
+- Only launched names can be seen from outside, and nobody outside can `rotate` them.
+- Your own names win over forked ones. Two plain forks that launch the same name are an error.
+- A module runs once, at the first `fork`, no matter how many files fork it. Forking in a circle is an error.
+- `fork` and `launch` only work at the top level of a file. Every module is found and checked before anything runs.
+- A module can't use what the host adds, such as `save` or `key`, unless it's trusted: `fork "scores" trust save, load`. It can only pass on trust it has.
 
 ## Expressions
 
 Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), then `+ -`, then `* / %`, then unary `-`, then calls, `a[i]` and `a.b`.
 
-- `a.b` is `a["b"]`.
+- `a.b` is `a["b"]`, for bags, minted values and forks.
 - `+` with a string on either side joins them as text.
 - `==` compares numbers, strings, bools and `rekt`. Different types are never equal. Comparing two lists, bags or functions is an error.
 
 ## Builtins
 
-`type` `str` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` · `bag` `has` `dump` `keys` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip`
+`type` `str` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip`
 
 `coinflip(lo, hi)` includes both ends. `floor` and `round` give whole numbers.
 
@@ -66,9 +97,17 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 A program always ends in one of these or finishes. It never crashes the host.
 
+With the message, the host gets the path: each call that led there, innermost first.
+
+```
+rugged: divided by zero (line 2 of lib, from your line 2)
+  in boom, called on line 2
+  in go, called on line 3
+```
+
 ## Differences between versions
 
-- The Motoko version is at 0.1: no decimals, `a.b`, `fork` or maths builtins. Tests marked `"needs": "v0.2"` are the ones it skips.
+- The Motoko version is at 0.1: no decimals, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
-- Modules keep separate names only in the compiler. In the interpreter they share the top level.
+- The compiler allows about 2,000 nested calls and the interpreter about 500.
 - `sin` and `cos` may differ in the last digits between machines. This has to be fixed before version 1.

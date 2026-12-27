@@ -10,7 +10,7 @@
     if (x === null || typeof x !== 'object') return 0;
     if (Array.isArray(x)) return x.reduce((n, y) => n + weigh(y), 0);
     if (x.e === 'lit' || x.e === 'name') return 1;
-    if (x.e === 'jb' || x.s === 'def' || x.s === 'fork') return 1;
+    if (x.e === 'jb' || x.s === 'def' || x.s === 'mint' || x.s === 'fork') return 1;
     if (x.s === 'hodl') return 1 + weigh(x.cond);
     if (x.s === 'airdrop') return 1 + weigh(x.xs);
     let n = x.e || x.s ? 1 : 0;
@@ -18,36 +18,21 @@
     return n;
   }
 
-  // load(name) returns the parsed module, or undefined if there is no such module.
-  function toJS(prog, natives, load) {
+  // linked: the files, from the linker in jbbj.js. natives: builtin name -> argument count.
+  function toJS(linked, natives, hostNames) {
     let id = 0;
-    const globals = new Set(), consts = [], modules = new Map();
+    const globals = new Set(), consts = [];
     const q = JSON.stringify;
-
-    // The names each file creates at its top level. Files keep their own, so a
-    // game with its own `line` can't break a module that has one too.
-    const names = (stmts) => {
-      const own = new Set();
-      for (const st of stmts) {
-        if (st.s === 'allin') own.add(st.name);
-        if (st.s === 'def') own.add(st.def.name);
-        if (st.s === 'fork' && st.x.e === 'lit' && !modules.has(st.x.v)) {
-          const ast = load(st.x.v);
-          modules.set(st.x.v, null);
-          if (ast) modules.set(st.x.v, { id: `$${modules.size}$`, ast, own: names(ast) });
-        }
-      }
-      return own;
-    };
-    const main = { id: '$', own: names(prog) };
-    let file = main;
-    // Where a top level name can come from: this file first, then the forked ones.
-    const homes = (name) => [file, ...[...modules.values()].reverse().filter((m) => m && m !== file)].filter((m) => m.own.has(name));
+    let file = linked.main;
+    const others = () => (linked.prelude && file !== linked.prelude ? [...file.direct, linked.prelude] : file.direct);
+    // Where a top level name can come from: this file first, then what others launched.
+    const homes = (name) => [...(file.own.has(name) || file.aliases.has(name) ? [file] : []), ...others().filter((m) => m.launched.has(name))];
+    const allowed = (name) => !file.rights || !hostNames.has(name) || file.rights.has(name);
 
     const local = (scope, name) => { while (scope && scope.name !== name) scope = scope.next; return scope && scope.js; };
     const bind = (name) => `${name}_${++id}`;
-    const glob = (name, home = file) => { globals.add(home.id + name); return home.id + name; };
-    const isNative = (scope, x) => x.e === 'name' && !local(scope, x.name) && !homes(x.name).length && natives.has(x.name);
+    const glob = (name, home = file) => { const js = `$${home.id}$${name}`; globals.add(js); return js; };
+    const isNative = (scope, x) => x.e === 'name' && !local(scope, x.name) && !homes(x.name).length && natives.has(x.name) && allowed(x.name);
 
     function lit(v) {
       if (v === null || typeof v === 'boolean' || typeof v === 'number') return String(v);
@@ -65,7 +50,7 @@
           const v = local(sc, x.name);
           if (v) return v;
           if (isNative(sc, x)) return `N.${x.name}`;
-          const last = natives.has(x.name) ? `N.${x.name}` : `miss(${q(x.name)}, ${l})`;
+          const last = !natives.has(x.name) ? `miss(${q(x.name)}, ${l})` : allowed(x.name) ? `N.${x.name}` : `untrusted(${q(file.name)}, ${q(x.name)}, ${l})`;
           return homes(x.name).reduceRight((rest, m) => { const g = glob(x.name, m); return `(${g} !== undefined ? ${g} : ${rest})`; }, last);
         }
         case 'bin': return `${OPS[x.op]}(${sub(x.a)}, ${sub(x.b)}, ${l})`;
@@ -73,7 +58,16 @@
         case 'or': return `(yes(${sub(x.a)}, "or", ${l}) || yes(${sub(x.b)}, "or", ${l}))`;
         case 'not': return `!yes(${sub(x.a)}, "not", ${l})`;
         case 'neg': return `neg(${sub(x.a)}, ${l})`;
-        case 'index': return `get(${sub(x.a)}, ${sub(x.i)}, ${l})`;
+        case 'index': {
+          if (x.i.e !== 'lit' || typeof x.i.v !== 'string' || !/^\w+$/.test(x.i.v)) return `get(${sub(x.a)}, ${sub(x.i)}, ${l})`;
+          const m = x.a.e === 'name' && !local(sc, x.a.name) && file.aliases.get(x.a.name);
+          if (m && m.launched.has(x.i.v)) {
+            const g = glob(x.i.v, m), as = glob(x.a.name);
+            return `(${as} !== undefined && ${g} !== undefined ? ${g} : get(${sub(x.a)}, ${q(x.i.v)}, ${l}))`;
+          }
+          // Reading a field right here lets the browser remember where it is.
+          return `((t = ${sub(x.a)}) instanceof Coin && (r = t.v.$${x.i.v}) !== undefined ? r : get(t, ${q(x.i.v)}, ${l}))`;
+        }
         case 'list': return `[${x.xs.map(sub).join(', ')}]`;
         case 'bag': return `new Map([${x.kvs.map(([k, v]) => `[key(${sub(k)}, ${l}), ${sub(v)}]`).join(', ')}])`;
         case 'jb': return func(x.def, sc, x.line);
@@ -87,12 +81,20 @@
     }
 
     function func(def, sc, line) {
-      const names = def.params.map((p) => {
+      let fill = '';
+      const names = def.params.map((p, i) => {
         const js = bind(p);
+        if (def.defaults[i]) fill += `if (${js} === undefined) ${js} = ${expr(def.defaults[i], sc)};\n`;
         sc = { name: p, js, next: sc };
         return js;
       });
-      return `func(${q(def.name)}, ${q(def.params)}, (${names.join(', ')}) => { tick(${1 + weigh(def.body)}, ${q(line)});\n${block(def.body, sc, {})}return null; })`;
+      const least = def.defaults.filter((d) => !d).length;
+      let body = `${block(def.body, sc, {})}return null;`;
+      if (def.mint) {
+        consts.push(`const T${consts.length} = ${q({ name: def.name, fields: def.params })};`);
+        body = `return new Coin(T${consts.length - 1}, { ${def.params.map((p, i) => `$${p}: ${names[i]}`).join(', ')} });`;
+      }
+      return `func(${q(def.name)}, ${q(def.params)}, ${least}, (${names.join(', ')}) => { tick(${1 + weigh(def.body)}, ${q(line)});\n${fill}${body} })`;
     }
 
     // at: { top, loop }. top: names go in the globals. loop: paperhands is allowed.
@@ -136,7 +138,8 @@
               `${block(st.rescue, { name: st.name, js: e, next: sc }, inner)}}\n`;
             break;
           }
-          case 'def': {
+          case 'def':
+          case 'mint': {
             // Bind first, then fill in, so the function can see itself.
             out += declare(st.def.name, 'null');
             const js = at.top ? glob(st.def.name) : sc.js;
@@ -145,13 +148,11 @@
           }
           case 'rotate': out += rotate(st, sc, l); break;
           case 'fork': {
-            const m = st.x.e === 'lit' ? modules.get(st.x.v) : undefined;
-            if (!m) out += `nofork(${expr(st.x, sc)}, ${l});\n`;
-            else {
-              const was = file;
-              file = m;
-              out += `if (!forked.has(${q(st.x.v)})) { forked.add(${q(st.x.v)}); (() => {\n${block(m.ast, null, { top: true })}})(); }\n`;
-              file = was;
+            const m = file.forks.find((f) => f[0] === st)[1];
+            out += run(m, l);
+            if (st.as) {
+              const get = [...m.launched].map((n) => `${n}: () => ${glob(n, m)}`).join(', ');
+              out += `${glob(st.as)} = module(${m.id}, (k) => ({ ${get} })[k]());\n`;
             }
           }
         }
@@ -159,8 +160,22 @@
       return out;
     }
 
+    function run(m, l) {
+      const was = file;
+      file = m;
+      const out = `fork(${m.id}, ${l}, () => {\n${block(m.ast, null, { top: true })}});\n`;
+      file = was;
+      return out;
+    }
+
     function rotate({ target, op, x }, sc, l) {
       const v = expr(x, sc);
+      if (target.e === 'index' && target.i.e === 'lit' && typeof target.i.v === 'string' && /^\w+$/.test(target.i.v)) {
+        const k = target.i.v, o = bind('o'), w = bind('w');
+        const to = op ? `${OPS[op]}(${o}.v.$${k}, ${w}, ${l})` : w;
+        const slow = op ? `setop(${o}, ${q(k)}, ${w}, ${OPS[op]}, ${l})` : `set(${o}, ${q(k)}, ${w}, ${l})`;
+        return `{ const ${o} = ${expr(target.a, sc)}, ${w} = ${v};\nif (${o} instanceof Coin && ${o}.v.$${k} !== undefined) ${o}.v.$${k} = ${to}; else ${slow}; }\n`;
+      }
       if (target.e === 'index') {
         const a = expr(target.a, sc), i = expr(target.i, sc);
         return op ? `setop(${a}, ${i}, ${v}, ${OPS[op]}, ${l});\n` : `set(${a}, ${i}, ${v}, ${l});\n`;
@@ -168,14 +183,19 @@
       const name = target.name, js = local(sc, name);
       const put = (at) => `${at} = ${op ? `${OPS[op]}(${at}, ${v}, ${l})` : v};\n`;
       if (js) return put(js);
-      const g = glob(name, homes(name)[0]);
-      return `if (${g} === undefined) notin(${q(name)}, ${l});\n${put(g)}`;
+      if (file.aliases.has(name)) return `isfork(${q(name)}, ${l});\n`;
+      const from = others().find((m) => m.launched.has(name));
+      const no = from ? `theirs(${q(name)}, ${q(from.name)}, ${l})` : `notin(${q(name)}, ${l})`;
+      if (!file.own.has(name)) return `${no};\n`;
+      const g = glob(name);
+      return `if (${g} === undefined) ${no};\n${put(g)}`;
     }
 
-    const body = block(prog, null, { top: true, main: true });
+    const before = linked.prelude ? run(linked.prelude, 'null') : '';
+    const body = before + block(file.ast, null, { top: true, main: true });
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, tick, say, cash, dyor, stray, miss, notin, nofork, forked, N, Dec } = R;\n` +
-      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}return () => { tick(${1 + weigh(prog)}, null);\n${body}};\n`;
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin } = R;\nlet t, r;\n` +
+      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}return () => { tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 
   // Turns source into a function. Pages that forbid eval usually still allow a script tag.

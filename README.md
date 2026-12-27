@@ -21,6 +21,7 @@ You need Node 18 or newer. There is nothing to install.
 ```
 node js/cli.js run examples/portfolio.jbbj
 npm test
+npm run fuzz
 npm run build
 ```
 
@@ -33,7 +34,7 @@ npm run build
 | `SPEC.md` | The rules, on one page |
 | `tests/cases.json` | The language tests as plain data, shared by every version |
 | `js/` | Interpreter, compiler to JavaScript, and the `jbbj` command |
-| `motoko/` | The first version, for the Internet Computer. One release behind |
+| `motoko/` | The first version, for the Internet Computer. Two releases behind |
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `learn/` | A beginner course. 3 of 10 lessons so far |
 | `examples/` | Small programs |
@@ -51,6 +52,6 @@ This needs [mops](https://mops.one/docs/install), [icp-cli](https://cli.internet
 
 ## Status
 
-Version 0.2. Things will still change before version 1. After that, programs that work keep working.
+Version 0.3. Things will still change before version 1. After that, programs that work keep working.
 
 MIT licensed.
