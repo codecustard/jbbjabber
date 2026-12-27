@@ -52,6 +52,6 @@ This needs [mops](https://mops.one/docs/install), [icp-cli](https://cli.internet
 
 ## Status
 
-Version 0.4. Things will still change before version 1. After that, programs that work keep working.
+Version 0.5. Things will still change before version 1. After that, programs that work keep working.
 
 MIT licensed.

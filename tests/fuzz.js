@@ -9,7 +9,7 @@ const pick = (xs) => xs[rnd(xs.length)];
 
 const VARS = ['a', 'b', 'c', 'w', 'd'], FIELDS = ['x', 'y', 'z'];
 const MODULE = 'mint Q(x, y = 3)\nlaunch allin n = 1\nlaunch jb up(d = 1) rotate n += d; cashout n bj\nlaunch jb q(x) cashout Q(x) bj\n' +
-  'launch jb bad(x) cashout x / 0 bj';
+  'launch jb bad(x) cashout x / 0 bj\nlaunch mint K(x: decimal, y: whole = 3)\nlaunch allin r: decimal = 4';
 
 function expr(d) {
   if (d <= 0) return pick(['0', '1', '2', '7', '2.5', '0.5', '2.0', '"s"', '"x"', 'bullish', 'bearish', 'rekt', ...VARS, ...VARS, 'm.n']);
@@ -36,10 +36,12 @@ function stmts(d, n, loop, fn) {
   for (let i = 0; i < n; i++) out += stmt(d, loop, fn) + '\n';
   return out;
 }
+// A hint, more often than not one that makes the compiler change what it writes.
+const hint = () => (rnd(3) ? '' : ': ' + pick(['whole', 'whole', 'decimal', 'decimal', 'wholes', 'decimals', 'bool', 'num', 'str', 'list', 'P', 'Q', 'm.K']));
 function stmt(d, loop, fn) {
   const body = (l = loop) => 'jb\n' + stmts(d - 1, 1 + rnd(3), l, fn) + 'bj';
   switch (rnd(d > 0 ? 15 : 8)) {
-    case 0: case 1: return `allin ${pick(VARS)} = ${expr(2)}`;
+    case 0: case 1: return `allin ${pick(VARS)}${hint()} = ${expr(2)}`;
     case 2: case 3: return `rotate ${pick(VARS)} ${pick(['=', '+=', '-=', '*='])} ${expr(2)}`;
     case 4: return `rotate ${pick(VARS)}.${pick(FIELDS)} ${pick(['=', '+='])} ${expr(1)}`;
     case 5: return `rotate ${pick(VARS)}[${expr(1)}] ${pick(['=', '*='])} ${expr(1)}`;
@@ -49,15 +51,50 @@ function stmt(d, loop, fn) {
     case 10: case 11: return `degen ${body()} cooked ${pick(VARS)} ${body()}`;
     case 12: return `allin i = 0\nhodl i < ${rnd(4)} jb\nrotate i += 1\n${stmts(d - 1, 1 + rnd(2), true, fn)}bj`;
     case 13: return loop ? pick(['paperhands', 'btfd']) : fn ? `cashout ${expr(2)}` : `dyor ${expr(1)}, ${expr(1)}`;
-    default: return `jb ${pick(['f', 'g'])}(a, b = ${expr(1)})\n${stmts(d - 1, 1 + rnd(2), false, true)}cashout ${expr(2)}\nbj`;
+    default: return `jb ${pick(['f', 'g'])}(a${hint()}, b${hint()} = ${expr(1)})${hint()}\n${stmts(d - 1, 1 + rnd(2), false, true)}cashout ${expr(2)}\nbj`;
   }
+}
+
+// A function with every kind of hint, doing mostly valid maths. Random code
+// usually stops at an error, which would leave the fast paths untested.
+function typed() {
+  const numbers = ['i', 'x', 'a', 'b', 'c', 'j', 'q.x', 'q.y', 'q.k', 'T', 'm.r'];
+  const at = () => pick(['0', '1', 'j', 'i', 'j % 3', 'i + j', '2', 'len(w) - 1']);
+  const n = (d) => {
+    const e = () => n(d - 1 - rnd(2));
+    if (d <= 0) return pick([...numbers, ...numbers, '0', '1', '3', '0.5', '2.0', '1.25', '-1', `w[${at()}]`, `d[${at()}]`, `d[${at()}]`]);
+    return pick([() => `(${e()} ${pick(['+', '-', '*', '+', '-', '*', '/', '%'])} ${e()})`, () => `(${e()} ${pick(['+', '-', '*'])} ${e()})`,
+      () => `-${e()}`, () => `${pick(['abs', 'cos', 'sin', 'sqrt', 'floor'])}(${e()})`, () => `${pick(['min', 'max'])}(${e()}, ${e()})`,
+      () => `half(${e()})`, () => `Q(${e()}, j).x`, () => e()])();
+  };
+  const test = () => `(${n(1)} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${n(1)})`;
+  const op = () => pick(['=', '=', '+=', '-=', '*=', '/=', '%=']);
+  const line = (d) => pick([
+    () => `rotate ${pick(['a', 'b', 'c', 'a', 'b', 'i', 'x', 'T'])} ${op()} ${n(2)}`,
+    () => `rotate ${pick(['w', 'd', 'd'])}[${at()}] ${op()} ${n(2)}`,
+    () => `rotate q.${pick(['x', 'y', 'k'])} ${op()} ${n(2)}`,
+    () => `shill [${n(2)}, ${n(1)}, a, b, c]`,
+    () => `shill ${test()} ${pick(['and', 'or'])} not ${test()}`,
+    () => `allin ${pick(['a', 'b', 'c'])}${hint()} = ${n(2)}`,
+    () => (d ? `ape ${test()} jb\n${line(d - 1)}\nbj fade jb\n${line(d - 1)}\nbj` : line(0)),
+    () => (d ? `airdrop ${pick(['j', 'a', 'c'])} in ${pick(['3', 'i', 'w', 'd', 'j'])} jb\n${line(d - 1)}\n${line(d - 1)}\nbj` : line(0)),
+    () => `degen jb\n${line(0)}\nbj cooked e jb\nshill e\nbj`,
+    () => `allin z = jb (y${hint()} = ${n(1)}) rotate ${pick(['a', 'b', 'i'])} ${op()} y; cashout a bj\nshill z()`,
+  ])();
+  const args = () => `${pick(['0', '1', '2', '5', '-7', '9007199254740991', '9007199254740993', '2.0', 'i'])}, ${pick(['1', '0.5', '2.0', '-3.25', '0', '1' + '0'.repeat(76), '"s"'])}, wholes([1, 2, 3]), decimals([1, 0.5, 9]), Q(1.5, 2)`;
+  return `allin T: ${pick(['whole = 3', 'decimal = 2', 'decimal = 0.5'])}\njb half(v: decimal): decimal cashout v / 2 bj\n` +
+    `jb t(i: whole, x: decimal, w: wholes, d: decimals, q: Q)${hint()}\nallin j = 1\nallin a = ${n(1)}\nallin b = ${n(1)}\nallin c = ${n(0)}\n` +
+    `${Array.from({ length: 2 + rnd(6) }, () => line(2)).join('\n')}\ncashout ${n(2)}\nbj\n` +
+    Array.from({ length: 3 }, () => `degen jb shill t(${args()}) bj cooked e jb shill e bj\n`).join('');
 }
 
 const count = Number(process.argv[2]) || 20000;
 let clean = 0, compared = 0, bad = 0;
 for (let i = 0; i < count; i++) {
   const code = 'fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\nallin w = wholes([3, 1, 2])\nallin d = decimals([2, 0.5])\n' +
+    'mint Q(x: decimal, y: whole = 2, k = 1)\nallin q = Q(1)\n' +
     'jb f(n = 1) cashout n bj\njb g(n) cashout [n] bj\n' +
+    typed() +
     // Most statements are caught, so one error doesn't end the program.
     Array.from({ length: 4 + rnd(8) }, () => (rnd(5) ? `degen jb\n${stmt(3, false, false)}\nbj cooked e jb\nshill e\nbj` : stmt(1, false, false))).join('\n');
   const results = [];

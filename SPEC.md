@@ -1,4 +1,4 @@
-# JBBJabber, version 0.4 (draft)
+# JBBJabber, version 0.5 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -73,6 +73,23 @@ rotate p.hp -= 5
 - `type(p)` is `"Player"`. `keys(p)` and `airdrop` give the field names in order.
 - `==` between two of them is an error. `same(a, b)` asks if they are the very same one.
 
+## Hints
+
+```
+jb move(b: Ball, dt: decimal): decimal
+allin lives: whole = 3
+mint Ball(x: decimal, y: decimal, name = "ball")
+```
+
+- A hint says what a variable, field or answer has to be. They're always optional, and code without them doesn't change.
+- They can go on arguments, answers, `allin` and `mint` fields.
+- Types: `whole` `decimal` `num` `str` `bool` `list` `bag` `wholes` `decimals`, anything minted at the top level of a file, or `phys.Ball` from a fork.
+- They're checked every time: when a function is called or cashes out, and at each `rotate`. The wrong type is an error.
+- Where a `decimal` is wanted, a whole number becomes one. Nothing else is converted.
+- A `whole` stays between -9007199254740991 and 9007199254740991. Maths with one that goes past that is an error, so leave the hint off for bigger numbers. The same goes for variables that get their value from one.
+- A hinted name at the top level can only be made once.
+- Hints make maths much faster, because the compiler can skip checks. Inside a function it works out the rest: with `n: whole`, `airdrop i in n` makes `i` whole too. Give top level variables their own hints.
+
 ## Modules
 
 ```
@@ -122,7 +139,7 @@ rugged: divided by zero (line 2 of lib, from your line 2)
 
 ## Differences between versions
 
-- The Motoko version is at 0.1: no decimals, packed lists, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
+- The Motoko version is at 0.1: no decimals, packed lists, hints, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.
 - `sin` and `cos` may differ in the last digits between machines. This has to be fixed before version 1.

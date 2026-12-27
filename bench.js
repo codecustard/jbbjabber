@@ -18,6 +18,20 @@ const JOBS = {
       cashout out
     bj
     allin c = multiply(make(120), make(120), 120); allin s = 0.0; airdrop v in c jb rotate s += v bj; shill s`,
+  'matrices, hints, 120 x 120': `jb make(n: whole): decimals allin m = decimals(n * n); airdrop i in n * n jb rotate m[i] = (i / n * (i % n) % 7) / 7.0 bj; cashout m bj
+    jb multiply(a: decimals, b: decimals, n: whole): decimals
+      allin out = decimals(n * n)
+      airdrop i in n jb airdrop j in n jb
+        allin t = 0.0
+        airdrop k in n jb rotate t += a[i * n + k] * b[k * n + j] bj
+        rotate out[i * n + j] = t
+      bj bj
+      cashout out
+    bj
+    allin c = multiply(make(120), make(120), 120); allin s = 0.0; airdrop v in c jb rotate s += v bj; shill s`,
+  'fields and calls, hints, 2M': `mint V(x: decimal, y: decimal, vx: decimal = 1.5, vy: decimal = 0.5)
+    jb move(v: V, dt: decimal) rotate v.x += v.vx * dt; rotate v.y += v.vy * dt bj
+    allin v = V(0, 0); airdrop i in 2000000 jb move(v, 0.016) bj; shill v`,
   'fields and calls, 2M': `mint V(x, y, vx = 1.5, vy = 0.5)
     jb move(v, dt) rotate v.x += v.vx * dt; rotate v.y += v.vy * dt bj
     allin v = V(0.0, 0.0); airdrop i in 2000000 jb move(v, 0.016) bj; shill v`,

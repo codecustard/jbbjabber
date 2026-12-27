@@ -87,7 +87,12 @@
     return out;
   }
 
-  const TYPES = new Set(['num', 'str', 'bool', 'list', 'bag', 'jb', 'fork', 'wholes', 'decimals']);
+  const TYPES = new Set(['num', 'str', 'bool', 'list', 'bag', 'jb', 'fork', 'wholes', 'decimals', 'whole', 'decimal']);
+  // What a hint can say, besides the name of something minted, and how errors put it.
+  const HINTS = {
+    whole: 'a whole number', decimal: 'a decimal', num: 'a num', str: 'a str', bool: 'bullish or bearish',
+    list: 'a list', bag: 'a bag', wholes: 'a wholes list', decimals: 'a decimals list',
+  };
 
   // ---- parser: expressions are { e: kind, line, ... }, statements { s: kind, line, ... } ----
 
@@ -184,26 +189,34 @@
       return expected('a value');
     };
 
-    // `(a, b = 1)`: names, and a default or null for each.
+    // `: whole`, `: Player` or `: phys.Ball`, or nothing.
+    const hint = () => {
+      if (!accept('sym', ':')) return null;
+      if (cur().k !== 'id') expected('a type');
+      const l = line(), name = ident();
+      return accept('sym', '.') ? { of: name, name: ident(), line: l } : { of: null, name, line: l };
+    };
+    // `(a, b: whole = 1)`: names, and a hint and a default, or null, for each.
     const signature = () => {
-      const params = [], defaults = [];
+      const params = [], defaults = [], hints = [];
       expect('sym', '(');
       list(')', () => {
         const l = line(), name = ident();
         if (params.includes(name)) failAt(`'${name}' is listed twice`, l);
+        hints.push(hint());
         const value = accept('sym', '=') ? expr() : null;
         if (!value && defaults.some(Boolean)) failAt(`'${name}' needs a default too, because it comes after one`, l);
         params.push(name); defaults.push(value);
       });
-      return { params, defaults };
+      return { params, defaults, hints };
     };
     const def = (name) => {
-      const sig = signature();
+      const l = line(), sig = signature(), returns = hint();
       inside++;
       const body = block();
       inside--;
       expect('kw', 'bj');
-      return { name, ...sig, body };
+      return { name, ...sig, returns, body, line: l };
     };
     const atEnd = () => cur().k === 'nl' || cur().k === 'eof' || is('kw', 'bj');
     const block = () => nested(() => {
@@ -242,9 +255,9 @@
       const kw = cur().k === 'kw' ? cur().v : '';
       if (kw === 'allin') {
         next();
-        const name = ident();
+        const name = ident(), h = hint();
         expect('sym', '=');
-        return { s: 'allin', name, x: expr() };
+        return { s: 'allin', name, hint: h, x: expr() };
       }
       if (kw === 'rotate') {
         next();
@@ -299,7 +312,7 @@
         next();
         const name = ident();
         if (TYPES.has(name)) failAt(`'${name}' is already a type`, l);
-        return { s: 'mint', def: { name, ...signature(), body: [], mint: true } };
+        return { s: 'mint', def: { name, ...signature(), returns: null, body: [], mint: true } };
       }
       if (kw === 'paperhands' || kw === 'btfd') { next(); return { s: kw }; }
       if (kw === 'jb' && toks[p + 1] && toks[p + 1].k === 'id') {
@@ -373,6 +386,202 @@
       if (f.rights && !f.rights.has(n)) rug(`${f.name} isn't trusted with ${n}, so it can't pass it on`, st.line);
     }
     return { main, prelude: pre, files: [...files.values()] };
+  }
+
+  // ---- types: works out what it can before running, for both engines ----
+  //
+  // Resolves the hints and marks the tree. x.t is an expression's type and var.t a
+  // variable's, or null when only running it will tell:
+  //   'decimal', 'bool', 'wholes', 'decimals', or the type a mint makes
+  //   'whole'   a whole number that is, or came from, a hinted whole. Never past
+  //             9007199254740991: maths that would go past it is an error
+  //   'small'   a whole number that fits, but with no hint behind it, so maths
+  //             on it can still grow into a big number
+  // Without hints this changes nothing about what a program does.
+  const isWhole = (t) => t === 'whole' || t === 'small';
+  const isNumber = (t) => isWhole(t) || t === 'decimal';
+  const known = (hint) => (typeof hint === 'string' && ['num', 'str', 'list', 'bag'].includes(hint) ? null : hint);
+  const mathType = (a, b) => (!isNumber(a) || !isNumber(b) ? null
+    : a === 'decimal' || b === 'decimal' ? 'decimal' : a === 'whole' || b === 'whole' ? 'whole' : null);
+
+  // natives: builtin name -> argument count.
+  function infer(linked, natives, hostNames) {
+    const { files, prelude } = linked;
+    let file, changed;
+    const others = (f) => (prelude && f !== prelude ? [...f.direct, prelude] : f.direct);
+    const declared = (f, name) => f.ast.filter((st) => (st.s === 'allin' ? st.name : st.def && st.def.name) === name);
+    const join = (v, t) => {
+      const was = v.t;
+      if (v.hint || was === null) return;
+      v.t = was === undefined || was === t ? t : isWhole(was) && isWhole(t) ? 'whole' : null;
+      if (v.t !== was) changed = true;
+    };
+
+    const resolve = (h) => {
+      if (!h || h.name === undefined || h.fields) return h;
+      if (!h.of && Object.hasOwn(HINTS, h.name)) return h.name;
+      const m = h.of && file.aliases.get(h.of);
+      if (h.of && !m) rug(`there's no fork called '${h.of}'${suggest(h.of, file.aliases.keys())}`, h.line);
+      const mints = (f, all) => f.ast.filter((st) => st.s === 'mint' && (all || st.launch));
+      const near = h.of ? mints(m, false) : [...mints(file, true), ...others(file).flatMap((f) => mints(f, false))];
+      const own = h.of ? near : mints(file, true);
+      let found = own.filter((st) => st.def.name === h.name);
+      if (!found.length) found = near.filter((st) => st.def.name === h.name);
+      if (!found.length) rug(`there's no type called '${h.name}'${suggest(h.name, [...(h.of ? [] : Object.keys(HINTS)), ...near.map((st) => st.def.name)])}`, h.line);
+      if (found.length > 1) rug(`there's more than one type called '${h.name}'`, h.line);
+      return typeOfMint(found[0].def);
+    };
+    const typeOfMint = (def) => def.type || (def.type = { name: def.name, fields: def.params, hints: null });
+
+    // The top level statement a name or fork.name is sure to mean, or null.
+    const meaning = (x, sc) => {
+      let m, name;
+      if (x.e === 'name' && !find(sc, x.name)) {
+        name = x.name;
+        const homes = [...(file.own.has(name) || file.aliases.has(name) ? [file] : []), ...others(file).filter((f) => f.launched.has(name))];
+        if (homes.length !== 1 || natives.has(name)) return null;
+        [m] = homes;
+      } else if (x.e === 'index' && x.a.e === 'name' && !find(sc, x.a.name) && x.i.e === 'lit' && file.aliases.has(x.a.name)) {
+        m = file.aliases.get(x.a.name);
+        name = x.i.v;
+        if (!m.launched.has(name)) return null;
+      } else return null;
+      const all = declared(m, name);
+      return all.length === 1 && (all[0].s === 'allin' ? all[0].v && all[0].v.hint : !m.rotated.has(name)) ? all[0] : null;
+    };
+    const find = (sc, name) => { while (sc && sc.name !== name) sc = sc.next; return sc && sc.v; };
+    const isNative = (x, sc) => x.e === 'name' && !find(sc, x.name) && natives.has(x.name) && !hostNames.has(x.name) &&
+      !file.own.has(x.name) && !file.aliases.has(x.name) && !others(file).some((f) => f.launched.has(x.name));
+
+    function type(x, sc) { return (x.t = typeAt(x, sc)); }
+    function typeAt(x, sc) {
+      switch (x.e) {
+        case 'lit':
+          return typeof x.v === 'boolean' ? 'bool' : isDec(x.v) ? 'decimal' : typeof x.v === 'number' ? 'small' : null;
+        case 'name': {
+          const v = find(sc, x.name), st = v ? null : meaning(x, sc);
+          return v ? v.t : st && st.s === 'allin' ? st.v.t : null;
+        }
+        case 'bin': {
+          const a = type(x.a, sc), b = type(x.b, sc);
+          return '+-*/%'.includes(x.op) ? mathType(a, b) : 'bool';
+        }
+        case 'and': case 'or': type(x.a, sc); type(x.b, sc); return 'bool';
+        case 'not': type(x.a, sc); return 'bool';
+        case 'neg': { const t = type(x.a, sc); return isNumber(t) ? t : null; }
+        case 'index': {
+          const a = type(x.a, sc), st = meaning(x, sc);
+          type(x.i, sc);
+          if (st) return st.s === 'allin' ? st.v.t : null;
+          if (a === 'decimals') return 'decimal';
+          if (a === 'wholes') return 'small';
+          if (a && a.fields && x.i.e === 'lit' && a.hints) return known(a.hints[a.fields.indexOf(x.i.v)] || null);
+          return null;
+        }
+        case 'list': x.xs.forEach((y) => type(y, sc)); return null;
+        case 'bag': x.kvs.forEach((kv) => kv.forEach((y) => type(y, sc))); return null;
+        case 'jb': func(x.def, sc); return null;
+        case 'call': {
+          const ts = x.args.map((y) => type(y, sc)), n = x.f.name;
+          type(x.f, sc);
+          x.native = isNative(x.f, sc) && natives.get(n) === ts.length;
+          if (x.native) {
+            if (n === 'len') return 'small';
+            if (n === 'wholes' || n === 'decimals') return n;
+            if (n === 'sqrt' || n === 'sin' || n === 'cos') return 'decimal';
+            if (n === 'abs') return isNumber(ts[0]) ? ts[0] : null;
+            if ((n === 'min' || n === 'max') && isNumber(ts[0]) && ts[0] === ts[1]) return ts[0];
+            return null;
+          }
+          const st = meaning(x.f, sc);
+          return st && st.s === 'mint' ? typeOfMint(st.def) : st && st.s === 'def' ? known(st.def.returns) : null;
+        }
+      }
+    }
+
+    function func(def, sc) {
+      hints(def);
+      def.params.forEach((name, i) => {
+        if (def.defaults[i]) type(def.defaults[i], sc);
+        sc = { name, v: def.vars[i], next: sc };
+      });
+      block(def.body, sc, false);
+    }
+    function hints(def) {
+      if (def.vars) return;
+      def.hints = def.hints.map(resolve);
+      def.returns = resolve(def.returns);
+      def.vars = def.hints.map((h) => ({ hint: h, t: known(h) }));
+      if (def.mint) typeOfMint(def).hints = def.hints.some(Boolean) ? def.hints : null;
+    }
+
+    function block(stmts, sc, top) {
+      const declare = (name, v) => { if (!top) sc = { name, v, next: sc }; };
+      for (const st of stmts) {
+        switch (st.s) {
+          case 'expr': case 'shill': type(st.x, sc); break;
+          case 'cashout': if (st.x) type(st.x, sc); break;
+          case 'dyor': type(st.cond, sc); if (st.msg) type(st.msg, sc); break;
+          case 'allin': {
+            const t = type(st.x, sc);
+            variable(st);
+            if (!top) join(st.v, t);
+            declare(st.name, st.v);
+            break;
+          }
+          case 'ape': type(st.cond, sc); block(st.yes, sc, false); block(st.no, sc, false); break;
+          case 'hodl': type(st.cond, sc); block(st.body, sc, false); break;
+          case 'airdrop': {
+            const t = type(st.xs, sc);
+            st.v = st.v || { hint: null };
+            join(st.v, isWhole(t) ? t : t === 'decimals' ? 'decimal' : t === 'wholes' ? 'small' : null);
+            block(st.body, { name: st.name, v: st.v, next: sc }, false);
+            break;
+          }
+          case 'degen':
+            block(st.body, sc, false);
+            block(st.rescue, { name: st.name, v: { hint: null, t: null }, next: sc }, false);
+            break;
+          case 'def': case 'mint': declare(st.def.name, { hint: null, t: null }); func(st.def, sc); break;
+          case 'rotate': {
+            const { target, op, x } = st, t = type(x, sc);
+            if (target.e === 'index') { type(target.a, sc); type(target.i, sc); break; }
+            // Changing a variable: v is what's known about it, t the type of its new value.
+            const own = declared(file, target.name);
+            st.v = find(sc, target.name) || (own.length === 1 && own[0].s === 'allin' && own[0].v) || { hint: null, t: null };
+            st.t = op ? mathType(st.v.t, t) : t;
+            join(st.v, st.t);
+          }
+        }
+      }
+    }
+    const variable = (st) => {
+      if (st.v) return;
+      const h = resolve(st.hint);
+      st.v = { hint: h, t: h ? known(h) : undefined };
+    };
+
+    const rotated = (x, out) => {
+      if (x === null || typeof x !== 'object') return out;
+      if (x.s === 'rotate' && x.target.e === 'name') out.add(x.target.name);
+      for (const k in x) if (k !== 'line') rotated(x[k], out);
+      return out;
+    };
+    // Top level names first, so files can use each other's in any order.
+    for (file of files) file.rotated = rotated(file.ast, new Set());
+    for (file of files) for (const st of file.ast) {
+      if (st.s === 'def' || st.s === 'mint') hints(st.def);
+      if (st.s !== 'allin') continue;
+      variable(st);
+      if (!st.hint) st.v.t = null;
+      else if (declared(file, st.name).length > 1) rug(`'${st.name}' has a type, so it can only be made once`, st.line);
+    }
+    // A variable's type depends on what's put in it, which depends on other
+    // variables. Types only ever get vaguer, so this settles.
+    do {
+      changed = false;
+      for (file of files) block(file.ast, null, true);
+    } while (changed);
   }
 
   // ", did you mean 'x'?" if a known name is a small typo away.
@@ -577,6 +786,17 @@
       return null;
     };
     const theirs = (name, owner, line) => rug(`'${name}' belongs to ${owner}, so you can't rotate it`, line);
+    // Checks a value against a hint. A whole number becomes a decimal if that's
+    // what's wanted. who says what needs it, like "f needs a to be".
+    const fit = (v, hint, who, line = callLines[calls - 1]) => {
+      if (hint === null) return v;
+      if (hint === 'decimal' && isNum(v)) return decimal(Number(v));
+      if (hint === 'whole' ? Number.isInteger(v) : hint.fields ? v instanceof Coin && v.type === hint : typeOf(v) === hint) return v;
+      const got = hint === 'whole' && isNum(v) ? show(v) : typeOf(v);
+      return rug(`${who} ${hint.fields ? `a ${hint.name}` : HINTS[hint]}, got ${got}`, line);
+    };
+    const within = (v, line) => (typeof v === 'bigint' ? rug('number too bullish for a whole', line) : v);
+    const fieldHint = (type, k) => (type.hints ? type.hints[type.fields.indexOf(k)] : null);
     // Checks a value before it goes in a packed list.
     const fits = (list, v, line) => {
       if (list instanceof Float64Array) return Number(asNum(v, 'a decimals list', line));
@@ -590,7 +810,7 @@
       else if (a instanceof Coin) {
         const k = asKey(i, line), old = a.v['$' + k];
         if (old === undefined) noField(a, k, line);
-        a.v['$' + k] = updated(old);
+        a.v['$' + k] = fit(updated(old), fieldHint(a.type, k), `${a.type.name}.${k} needs to be`, line);
       } else if (a instanceof Module) theirs(asKey(i, line), a.name, line);
       else rug(`can't rotate inside a ${typeOf(a)}`, line);
     };
@@ -657,7 +877,7 @@
 
     function compound(x, env, line) {
       switch (x.e) {
-        case 'bin': { const a = evaluate(x.a, env); return binary(x.op, a, evaluate(x.b, env), line); }
+        case 'bin': { const a = evaluate(x.a, env); const r = binary(x.op, a, evaluate(x.b, env), line); return x.t === 'whole' ? within(r, line) : r; }
         case 'call': { const f = evaluate(x.f, env); return call(f, x.args.map((a) => evaluate(a, env)), line); }
         case 'index': {
           const a = evaluate(x.a, env);
@@ -690,12 +910,15 @@
       if (f.fn) result = f.fn(...args);
       else {
         let env = f.env;
-        def.params.forEach((p, i) => { env = { name: p, v: i < args.length ? args[i] : evaluate(def.defaults[i], env), next: env }; });
+        def.params.forEach((p, i) => {
+          const v = i < args.length ? args[i] : evaluate(def.defaults[i], env), hint = def.hints[i];
+          env = { name: p, v: fit(v, hint, `${name} needs ${p} to be`), hint, next: env };
+        });
         if (def.mint) result = mint(def, env);
         else {
           const r = block(def.body, env, false);
           if (r !== NEXT && r.f !== 'cashout') rug('paperhands/btfd outside a loop', line);
-          result = r === NEXT ? null : r.v;
+          result = r === NEXT ? fit(null, def.returns, `${name} needs to cashout`, def.line) : fit(r.v, def.returns, `${name} needs to cashout`, r.line);
         }
       }
       calls--;
@@ -708,16 +931,15 @@
     };
     const makeFunction = (def, env) => {
       def.least = def.defaults.filter((d) => !d).length;
-      if (def.mint) def.type = def.type || { name: def.name, fields: def.params };
       return { def, env };
     };
 
     function block(stmts, env, top) {
       if (depth >= MAX.depth) throw new Fault('overleveraged: too much recursion', stmts.length ? stmts[0].line : 0);
       depth++;
-      const declare = (name, v) => {
-        if (top) env.globals.set(name, { v });
-        else env = { name, v, next: env };
+      const declare = (name, v, hint = null) => {
+        if (top) env.globals.set(name, { v, hint });
+        else env = { name, v, hint, next: env };
       };
       for (const st of stmts) {
         const line = st.line;
@@ -725,7 +947,7 @@
         let flow = NEXT;
         switch (st.s) {
           case 'expr': evaluate(st.x, env); break;
-          case 'allin': declare(st.name, evaluate(st.x, env)); break;
+          case 'allin': declare(st.name, fit(evaluate(st.x, env), st.v.hint, `${st.name} needs to be`, line), st.v.hint); break;
           case 'rotate': rotate(st, env, line); break;
           case 'shill': say(evaluate(st.x, env), line); break;
           case 'ape': flow = block(asBool(evaluate(st.cond, env), 'ape', line) ? st.yes : st.no, env, false); break;
@@ -749,7 +971,7 @@
             }
             break;
           }
-          case 'cashout': flow = { f: 'cashout', v: st.x ? evaluate(st.x, env) : null }; break;
+          case 'cashout': flow = { f: 'cashout', v: st.x ? evaluate(st.x, env) : null, line }; break;
           case 'dyor':
             if (!asBool(evaluate(st.cond, env), 'dyor', line))
               failed(st.msg ? evaluate(st.msg, env) : undefined, line);
@@ -781,11 +1003,12 @@
       return NEXT;
     }
 
-    function rotate({ target, op, x }, env, line) {
+    function rotate({ target, op, x, t }, env, line) {
       if (target.e === 'name') {
         const slot = ownSlot(env, target.name, line);
         const old = slot.v, v = evaluate(x, env);
-        slot.v = op ? binary(op, old, v, line) : v;
+        const now = op ? binary(op, old, v, line) : v;
+        slot.v = fit(op && t === 'whole' ? within(now, line) : now, slot.hint || null, `${target.name} needs to be`, line);
         return;
       }
       const a = evaluate(target.a, env), i = evaluate(target.i, env), v = evaluate(x, env);
@@ -978,7 +1201,7 @@
         return binary('/', a, b, l);
       },
       mod(a, b, l) {
-        if ((a | 0) === a && (b | 0) === b && b !== 0) return a % b || 0;
+        if (typeof a === 'number' && typeof b === 'number' && (a | 0) === a && (b | 0) === b && b !== 0) return a % b || 0;
         return binary('%', a, b, l);
       },
       eq: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a === b : equal(a, b, l)),
@@ -1002,11 +1225,21 @@
       set(a, i, v, l) {
         if (typeof i === 'number' && a !== null && a[i] !== undefined) {
           if (a instanceof Array) { a[i] = v; return; }
-          if (a instanceof Int32Array && (v | 0) === v) { a[i] = v; return; }
+          if (a instanceof Int32Array && typeof v === 'number' && (v | 0) === v) { a[i] = v; return; }
           if (a instanceof Float64Array) { const n = inside(v); if (n === n) { a[i] = n; return; } }
         }
         put(a, i, () => v, l);
       },
+      // For code whose types are known. raw takes a decimal out of its box.
+      made, fit, SAFE,
+      raw: (v) => (typeof v === 'number' ? v : v.v),
+      asDecimal: (v, who, l) => (typeof v === 'number' ? v : Number(fit(v, 'decimal', who, l))),
+      asWhole: (v, who, l) => (typeof v === 'number' && whole1(v) ? v : fit(v, 'whole', who, l)),
+      divide(a, b, l) { const n = a / b; return n - n === 0 ? n : Number(arith('/', made(a), made(b), l)); },
+      divideWhole: (a, b, l) => (b === 0 ? rug('divided by zero', l) : Math.trunc(a / b) + 0),
+      modulo: (a, b, l) => (b === 0 ? rug('divided by zero', l) : a % b + 0),
+      toobig: (l) => rug('number too bullish', l),
+      toowhole: (l) => rug('number too bullish for a whole', l),
       setop: (a, i, v, op, l) => put(a, i, (old) => op(old, v, l), l),
       items(v, line) {
         if (v instanceof Array || isPacked(v)) return v;
@@ -1064,9 +1297,12 @@
     ({ error, line, trail } = guard(() => {
       linked = link(prog, host.modules || {}, hostNames, host.prelude);
       ({ prelude } = linked);
+      const arity = new Map([...natives].map(([k, slot]) => [k, slot.v.arity]));
+      infer(linked, arity, hostNames);
       if (host.compiler) {
-        const arity = new Map([...natives].map(([k, slot]) => [k, slot.v.arity]));
-        host.compiler.build(host.compiler.toJS(linked, arity, hostNames))(R)();
+        const js = host.compiler.toJS(linked, arity, hostNames);
+        R.types = linked.types;
+        host.compiler.build(js)(R)();
         return;
       }
       for (const f of linked.files) f.globals = new Map();
