@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
-const { start, Dec } = require('../js/jbbj.js');
+const { start, decimal } = require('../js/jbbj.js');
 const compiler = require('../js/compile.js');
 const { LESSONS, grade } = require('../learn/lessons.js');
 
@@ -45,7 +45,7 @@ for (const game of ['blank', 'pong', 'bags']) {
   };
   const s = start(read(game), { natives, modules: { jbbjodot: read('jbbjodot'), render: read('render') }, prelude: 'render', compiler, liquidity: 3e7 });
   let error = s.error;
-  for (; tick < 300 && !error; tick++) error = s.callAgain(frame, [new Dec(1 / 60)]).error;
+  for (; tick < 300 && !error; tick++) error = s.callAgain(frame, [decimal(1 / 60)]).error;
   check(`game: ${game}`, error, null);
 }
 

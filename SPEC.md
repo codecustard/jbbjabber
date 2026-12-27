@@ -1,4 +1,4 @@
-# JBBJabber, version 0.3 (draft)
+# JBBJabber, version 0.4 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -19,6 +19,7 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | `rekt` | `rekt` | Nothing. Also what a missing bag key gives |
 | `list` | `[1, "two"]` | Shared, not copied, when passed around |
 | `bag` | `{"key": 1}` | String keys. Always listed in key order. Shared like lists |
+| `wholes`, `decimals` | `decimals(100)` | Packed lists. See below |
 | minted | `Player(1, 2)` | Made by a `mint`. Fixed fields. Shared like lists |
 | `fork` | `fork "x" as y` | A module you can reach into. Read only |
 | `jb` | `jb (x) ... bj` | Functions are values and remember the variables around them |
@@ -45,6 +46,20 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | `launch ...` | share the `allin`, `jb` or `mint` that follows with whoever forks this file |
 
 `fade` and `cooked` may start the next line.
+
+## Packed lists
+
+```
+allin grid = wholes(100)
+allin speeds = decimals([1, 2.5, 3])
+rotate grid[5] = 7
+```
+
+- `wholes(n)` and `decimals(n)` make a list of n zeros. Given a list, they pack a copy of it.
+- The length never changes, so there's no `push` or `pop`. The longest is 16,777,216.
+- `wholes` holds whole numbers from -2147483648 to 2147483647. Anything else is an error. `decimals` holds any number, and always gives back a decimal.
+- `a[i]`, `len`, `slice` and `airdrop` work as they do on lists.
+- They take far less memory than a list of the same numbers. Use them for images, sound, 3D models and machine learning.
 
 ## Minted types
 
@@ -83,7 +98,7 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 ## Builtins
 
-`type` `str` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip`
+`type` `str` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip`
 
 `coinflip(lo, hi)` includes both ends. `floor` and `round` give whole numbers.
 
@@ -107,7 +122,7 @@ rugged: divided by zero (line 2 of lib, from your line 2)
 
 ## Differences between versions
 
-- The Motoko version is at 0.1: no decimals, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
+- The Motoko version is at 0.1: no decimals, packed lists, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.
 - `sin` and `cos` may differ in the last digits between machines. This has to be fixed before version 1.

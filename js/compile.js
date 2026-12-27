@@ -129,7 +129,7 @@
             const xs = bind('xs'), i = bind('i'), x = bind(st.name);
             const inner = { name: st.name, js: x, next: sc };
             out += `{ const ${xs} = items(${expr(st.xs, sc)}, ${l});\nfor (let ${i} = 0; ${i} < (typeof ${xs} === 'number' ? ${xs} : ${xs}.length); ${i}++) {\n` +
-              `let ${x} = typeof ${xs} === 'number' ? ${i} : ${xs}[${i}]; tick(${1 + weigh(st.body)}, ${l});\n${block(st.body, inner, { ...at, top: false, loop: true })}} }\n`;
+              `let ${x} = typeof ${xs} === 'number' ? ${i} : at(${xs}, ${i}); tick(${1 + weigh(st.body)}, ${l});\n${block(st.body, inner, { ...at, top: false, loop: true })}} }\n`;
             break;
           }
           case 'degen': {
@@ -194,7 +194,7 @@
     const before = linked.prelude ? run(linked.prelude, 'null') : '';
     const body = before + block(file.ast, null, { top: true, main: true });
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin } = R;\nlet t, r;\n` +
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin } = R;\nlet t, r;\n` +
       `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}return () => { tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 

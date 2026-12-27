@@ -7,12 +7,12 @@ let seed = Number(process.argv[3]) || 1;
 const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
 const pick = (xs) => xs[rnd(xs.length)];
 
-const VARS = ['a', 'b', 'c'], FIELDS = ['x', 'y', 'z'];
+const VARS = ['a', 'b', 'c', 'w', 'd'], FIELDS = ['x', 'y', 'z'];
 const MODULE = 'mint Q(x, y = 3)\nlaunch allin n = 1\nlaunch jb up(d = 1) rotate n += d; cashout n bj\nlaunch jb q(x) cashout Q(x) bj\n' +
   'launch jb bad(x) cashout x / 0 bj';
 
 function expr(d) {
-  if (d <= 0) return pick(['0', '1', '2', '7', '2.5', '0.5', '"s"', '"x"', 'bullish', 'bearish', 'rekt', ...VARS, ...VARS, 'm.n']);
+  if (d <= 0) return pick(['0', '1', '2', '7', '2.5', '0.5', '2.0', '"s"', '"x"', 'bullish', 'bearish', 'rekt', ...VARS, ...VARS, 'm.n']);
   const e = () => expr(d - 1 - rnd(2));
   switch (rnd(16)) {
     case 0: case 1: case 2: return `(${e()} ${pick(['+', '-', '*', '/', '%'])} ${e()})`;
@@ -26,7 +26,7 @@ function expr(d) {
     case 10: return `${pick(VARS)}.${pick(FIELDS)}`;
     case 11: return `${pick(VARS)}[${e()}]`;
     case 12: return `${pick(['f', 'g'])}(${rnd(3) ? e() : ''})`;
-    case 13: return `${pick(['len', 'str', 'type', 'num', 'floor', 'abs', 'keys', 'upper', 'pop'])}(${e()})`;
+    case 13: return `${pick(['len', 'str', 'type', 'num', 'floor', 'abs', 'keys', 'upper', 'pop', 'wholes', 'decimals', 'round', 'sqrt'])}(${e()})`;
     case 14: return `${pick(['same', 'min', 'max', 'push', 'has', 'find', 'split'])}(${e()}, ${e()})`;
     default: return pick([`m.up(${rnd(2) ? e() : ''})`, `m.q(${e()})`, `m.bad(${e()})`, `(jb (a, b = ${e()}) cashout ${e()} bj)(${e()})`]);
   }
@@ -56,7 +56,7 @@ function stmt(d, loop, fn) {
 const count = Number(process.argv[2]) || 20000;
 let clean = 0, compared = 0, bad = 0;
 for (let i = 0; i < count; i++) {
-  const code = 'fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\n' +
+  const code = 'fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\nallin w = wholes([3, 1, 2])\nallin d = decimals([2, 0.5])\n' +
     'jb f(n = 1) cashout n bj\njb g(n) cashout [n] bj\n' +
     // Most statements are caught, so one error doesn't end the program.
     Array.from({ length: 4 + rnd(8) }, () => (rnd(5) ? `degen jb\n${stmt(3, false, false)}\nbj cooked e jb\nshill e\nbj` : stmt(1, false, false))).join('\n');

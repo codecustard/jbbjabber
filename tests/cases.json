@@ -171,5 +171,17 @@
   {"group":"functions and errors","needs":"v0.3","code":"jb a() cashout 1 / 0 bj\njb b() cashout a() bj\ndegen jb b() bj cooked e jb shill e bj\njb c() b() bj\nc()","output":"rugged: divided by zero (line 1)","error":"rugged: divided by zero (line 1)","trail":[["a",2],["b",4],["c",5]]},
   {"group":"mint","needs":"v0.3","code":"mint V(x, y); allin v = V(0.0, 0); airdrop i in 10 jb rotate v.x += 0.5; rotate v.y += i bj; shill v","output":"V{x: 5.0, y: 45}"},
   {"group":"mint","needs":"v0.3","code":"mint P(toString, constructor = 1, __proto__ = 2); allin p = P(5); shill p; shill p.__proto__; shill p.valueOf","output":"P{toString: 5, constructor: 1, __proto__: 2}\n2","error":"rugged: P has no 'valueOf' (line 1)"},
-  {"group":"functions and errors","needs":"v0.3","code":"allin b = {}; shill b.toString; shill b.__proto__; rotate b.__proto__ = 5; shill b","output":"rekt\nrekt\n{__proto__: 5}"}
+  {"group":"functions and errors","needs":"v0.3","code":"allin b = {}; shill b.toString; shill b.__proto__; rotate b.__proto__ = 5; shill b","output":"rekt\nrekt\n{__proto__: 5}"},
+  {"group":"packed lists","needs":"v0.4","code":"allin d = decimals([1, 2.5]); shill d; shill d[0]; shill type(d); shill len(d); airdrop v in d jb shill v / 2 bj","output":"[1.0, 2.5]\n1.0\ndecimals\n2\n0.5\n1.25"},
+  {"group":"packed lists","needs":"v0.4","code":"allin w = wholes(3); rotate w[1] = 7; rotate w[1] += 1; shill w; shill type(w); shill w[-1]","output":"[0, 8, 0]\nwholes","error":"rugged: index -1 but there's only 3 (line 1)"},
+  {"group":"packed lists","needs":"v0.4","code":"allin w = wholes(2); rotate w[0] = 1.5","error":"rugged: a wholes list needs a whole number, got 1.5 (line 1)"},
+  {"group":"packed lists","needs":"v0.4","code":"allin w = wholes(2); rotate w[0] = 2147483648","error":"rugged: 2147483648 doesn't fit in a wholes list (line 1)"},
+  {"group":"packed lists","needs":"v0.4","code":"allin d = decimals(2); rotate d[0] = \"x\"","error":"rugged: a decimals list needs a num, got str (line 1)"},
+  {"group":"packed lists","needs":"v0.4","code":"allin d = decimals(2); shill d[2]","error":"rugged: index 2 but there's only 2 (line 1)"},
+  {"group":"packed lists","needs":"v0.4","code":"shill wholes(-1)","error":"rugged: wholes needs a length from 0 to 16777216 (line 1)"},
+  {"group":"packed lists","needs":"v0.4","code":"allin d = decimals([1, 2, 3]); allin s = slice(d, 1, 3); rotate s[0] = 9; shill s; shill d; shill type(s)","output":"[9.0, 3.0]\n[1.0, 2.0, 3.0]\ndecimals"},
+  {"group":"packed lists","needs":"v0.4","code":"allin d = decimals(1); push(d, 1)","error":"rugged: push needs a list, got decimals (line 1)"},
+  {"group":"decimals","needs":"v0.4","code":"shill 0.5 + 0.5; shill 2.5 * 2; shill 1.5 - 1.5; shill 5.0 / 2; shill 5.0 / 2.5; shill 0.5 + 0.5 == 1; shill type(0.5 + 0.5); shill -2.0; shill 1.0 % 1","output":"1.0\n5.0\n0.0\n2.5\n2.0\nbullish\nnum\n-2.0\n0.0"},
+  {"group":"decimals","needs":"v0.4","code":"allin x = 0.5; airdrop i in 4 jb rotate x *= 2; shill x bj; shill 7 / 2; shill 9007199254740993 + 0; shill 9007199254740991 + 0.5","output":"1.0\n2.0\n4.0\n8.0\n3\n9007199254740993\n9007199254740000"},
+  {"group":"packed lists","needs":"v0.4","code":"allin a = decimals(1); shill a == a","error":"rugged: can't compare a decimals with == (line 1)"}
 ]

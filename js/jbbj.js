@@ -9,7 +9,7 @@
     ('jb bj allin rotate shill cashout airdrop in degen cooked ape fade hodl paperhands btfd dyor ' +
       'and or not bullish bearish rekt fork as trust launch mint').split(' ')
   );
-  const MAX = { source: 1000000, text: 1000000, key: 1000, output: 200000, depth: 1500, trail: 8, calls: 2000, nesting: 60 };
+  const MAX = { source: 1000000, text: 1000000, key: 1000, output: 200000, depth: 1500, trail: 8, calls: 2000, nesting: 60, packed: 16777216 };
   const MAX_NUM = 2n ** 256n;
 
   class Fault extends Error {
@@ -45,7 +45,7 @@
           i++;
           while (i < cs.length && digit(cs[i])) if (++i - s > 77) bad('number too bullish');
           if (word(cs[i])) bad("names can't start with a digit");
-          add('num', new Dec(Number(cs.slice(s, i).join(''))));
+          add('num', decimal(Number(cs.slice(s, i).join(''))));
           continue;
         }
         if (word(cs[i])) bad("names can't start with a digit");
@@ -87,7 +87,7 @@
     return out;
   }
 
-  const TYPES = new Set(['num', 'str', 'bool', 'list', 'bag', 'jb', 'fork']);
+  const TYPES = new Set(['num', 'str', 'bool', 'list', 'bag', 'jb', 'fork', 'wholes', 'decimals']);
 
   // ---- parser: expressions are { e: kind, line, ... }, statements { s: kind, line, ... } ----
 
@@ -393,12 +393,32 @@
 
   // ---- values: number|bigint, string, boolean, null, Array, Map, Coin, Module, { def, env } or { native } ----
 
-  // Whole numbers only. Plain numbers while they're exact, BigInt past that.
-  // Decimals are their own thing, so 7 / 2 is 3 and 7.0 / 2 is 3.5.
+  // How numbers are stored. Whole numbers and decimals never mix by accident, so
+  // 7 / 2 is 3 and 7.0 / 2 is 3.5:
+  //   whole      a plain number, or a BigInt once it's too big to be exact
+  //   decimal    a plain number if it has a fraction, like 2.5. Otherwise it would
+  //              look whole, so 2.0 is a Dec
+  // Most decimals have a fraction, which keeps maths on plain numbers.
   class Dec {
     constructor(v) { this.v = v; }
     valueOf() { return this.v; }
   }
+  const decimal = (v) => (Number.isInteger(v) ? new Dec(v) : v);
+  const isDec = (v) => v instanceof Dec || (typeof v === 'number' && !Number.isInteger(v));
+  // Packed lists: Int32Array for wholes, Float64Array for decimals.
+  const isPacked = (v) => v instanceof Int32Array || v instanceof Float64Array;
+  const unpack = (v, i) => (v instanceof Float64Array ? decimal(v[i]) : v[i]);
+  // Number helpers for compiled code.
+  const SAFE = Number.MAX_SAFE_INTEGER;
+  const whole1 = (n) => Math.floor(n) === n;
+  // Picks the right form for the answer n of a and b, all plain numbers.
+  // Wholes only make wholes, so a fraction anywhere means n is a decimal.
+  const settle = (n, a, b) => (!whole1(n) || (whole1(a) && whole1(b)) ? n : new Dec(n));
+  // For when a or b is a Dec: the number inside, or NaN if it isn't a small number.
+  const inside = (v) => (typeof v === 'number' ? v : v instanceof Dec ? v.v : NaN);
+  const eitherDec = (a, b) => a instanceof Dec || b instanceof Dec;
+  const cmp = (a, b) => eitherDec(a, b) && inside(a) === inside(a) && inside(b) === inside(b);
+  const made = (n) => (whole1(n) ? new Dec(n) : n);
   // Something minted: its type and its fields. Each field is stored under "$" + name.
   class Coin {
     constructor(type, v) { this.type = type; this.v = v; }
@@ -413,10 +433,11 @@
   const isNum = (v) => typeof v === 'number' || typeof v === 'bigint' || v instanceof Dec;
   const isStr = (v) => typeof v === 'string';
   const isJb = (v) => v !== null && typeof v === 'object' && !(v instanceof Array) && !(v instanceof Map) &&
-    !(v instanceof Dec) && !(v instanceof Coin) && !(v instanceof Module);
+    !(v instanceof Dec) && !isPacked(v) && !(v instanceof Coin) && !(v instanceof Module);
   const typeOf = (v) =>
     isNum(v) ? 'num' : isStr(v) ? 'str' : typeof v === 'boolean' ? 'bool' : v === null ? 'rekt'
-      : v instanceof Array ? 'list' : v instanceof Map ? 'bag' : v instanceof Coin ? v.type.name : v instanceof Module ? 'fork' : 'jb';
+      : v instanceof Array ? 'list' : v instanceof Map ? 'bag' : v instanceof Coin ? v.type.name : v instanceof Module ? 'fork'
+        : v instanceof Int32Array ? 'wholes' : v instanceof Float64Array ? 'decimals' : 'jb';
   const isPlain = (v) => v === null || isNum(v) || isStr(v) || typeof v === 'boolean';
   const sortedKeys = (m) => [...m.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const size = (s) => { // characters, not UTF-16 units
@@ -425,6 +446,7 @@
     return n;
   };
 
+  const unpackValue = (list, x) => (list instanceof Float64Array ? decimal(x) : x);
   function show(v) {
     let budget = 2000;
     const go = (v, nested, d) => {
@@ -436,19 +458,22 @@
         budget -= v.length;
         return `"${v}"`;
       }
-      if (v instanceof Dec) return Number.isInteger(v.v) && Math.abs(v.v) < 1e15 ? (v.v || 0).toFixed(1) : String(Number(v.v.toPrecision(12)));
+      if (isDec(v)) {
+        const n = Number(v);
+        return Number.isInteger(n) && Math.abs(n) < 1e15 ? (n || 0).toFixed(1) : String(Number(n.toPrecision(12)));
+      }
       if (isNum(v)) return String(v === 0 ? 0 : v);
       if (v === true) return 'bullish';
       if (v === false) return 'bearish';
       if (v === null) return 'rekt';
       if (v instanceof Module) return `<fork ${v.name}>`;
       if (isJb(v)) return `<jb ${v.def ? v.def.name : v.name}>`;
-      const list = v instanceof Array;
+      const packed = isPacked(v), list = packed || v instanceof Array;
       const coin = v instanceof Coin, name = coin ? v.type.name : '';
       if (d >= 8) return list ? '[...]' : name + '{...}';
       const parts = [];
       for (const x of list ? v : coin ? v.type.fields : sortedKeys(v)) {
-        parts.push(list ? go(x, true, d + 1) : `${x}: ${go(coin ? v.v['$' + x] : v.get(x), true, d + 1)}`);
+        parts.push(list ? go(packed ? unpackValue(v, x) : x, true, d + 1) : `${x}: ${go(coin ? v.v['$' + x] : v.get(x), true, d + 1)}`);
         if (budget === 0) break;
       }
       return list ? `[${parts.join(', ')}]` : `${name}{${parts.join(', ')}}`;
@@ -480,8 +505,8 @@
     const need = (test, kind) => (v, what, line) => (test(v) ? v : rug(`${what} needs ${kind}, got ${typeOf(v)}`, line));
     const asNum = need(isNum, 'a num'), asText = need(isStr, 'a str');
     const asWhole = (v, what, line) =>
-      asNum(v, what, line) instanceof Dec ? rug(`${what} needs a whole number, got ${show(v)}`, line) : v;
-    const mkDec = (v, line) => (Number.isFinite(v) ? new Dec(v) : rug('number too bullish', line));
+      isDec(asNum(v, what, line)) ? rug(`${what} needs a whole number, got ${show(v)}`, line) : v;
+    const mkDec = (v, line) => (Number.isFinite(v) ? decimal(v) : rug('number too bullish', line));
     const asBool = need((v) => typeof v === 'boolean', 'bullish or bearish');
     const asList = need((v) => v instanceof Array, 'a list'), asBag = need((v) => v instanceof Map, 'a bag');
     const asKey = (v, line) => (asText(v, 'bag key', line).length > MAX.key ? rug('bag key too long', line) : v);
@@ -497,14 +522,14 @@
       if (t !== typeOf(b)) return false;
       if (a instanceof Coin) rug(`can't compare a ${t} with ==, use same(a, b)`, line);
       if (t === 'fork') return a === b;
-      if (t === 'list' || t === 'bag' || t === 'jb') rug(`can't compare a ${t} with ==`, line);
-      if (t === 'num') return a === b || Number(a) === Number(b) && (a instanceof Dec || b instanceof Dec);
+      if (t === 'list' || t === 'bag' || t === 'jb' || isPacked(a)) rug(`can't compare a ${t} with ==`, line);
+      if (t === 'num') return a === b || Number(a) === Number(b) && (isDec(a) || isDec(b));
       if (t === 'str' && a.length === b.length) charge(a.length / 8, line);
       return a === b;
     };
     const arith = (op, x, y, line) => {
       if ((op === '/' || op === '%') && y == 0) rug('divided by zero', line);
-      if (x instanceof Dec || y instanceof Dec) {
+      if (isDec(x) || isDec(y)) {
         const a = Number(x), b = Number(y);
         return mkDec(op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : op === '%' ? a % b : a / b, line);
       }
@@ -536,6 +561,7 @@
     const noField = (coin, k, line) => rug(`${coin.type.name} has no '${k}'${suggest(k, coin.type.fields)}`, line);
     const index = (a, i, line) => {
       if (a instanceof Array) return a[position(i, a.length, line)];
+      if (isPacked(a)) return unpack(a, position(i, a.length, line));
       if (a instanceof Map) { const k = asKey(i, line); return a.has(k) ? a.get(k) : null; }
       if (a instanceof Coin) { const k = asKey(i, line), v = a.v['$' + k]; return v === undefined ? noField(a, k, line) : v; }
       if (a instanceof Module) {
@@ -551,8 +577,15 @@
       return null;
     };
     const theirs = (name, owner, line) => rug(`'${name}' belongs to ${owner}, so you can't rotate it`, line);
+    // Checks a value before it goes in a packed list.
+    const fits = (list, v, line) => {
+      if (list instanceof Float64Array) return Number(asNum(v, 'a decimals list', line));
+      const n = asWhole(v, 'a wholes list', line);
+      return n >= -2147483648 && n <= 2147483647 ? Number(n) : rug(`${n} doesn't fit in a wholes list`, line);
+    };
     const put = (a, i, updated, line) => {
       if (a instanceof Array) { const at = position(i, a.length, line); a[at] = updated(a[at]); }
+      else if (isPacked(a)) { const at = position(i, a.length, line); a[at] = fits(a, updated(unpack(a, at)), line); }
       else if (a instanceof Map) { const k = asKey(i, line); a.set(k, updated(a.has(k) ? a.get(k) : null)); }
       else if (a instanceof Coin) {
         const k = asKey(i, line), old = a.v['$' + k];
@@ -771,6 +804,7 @@
       };
       if (isNum(v)) { asWhole(v, 'airdrop', line); for (let i = 0; i < v && give(i); i++); }
       else if (v instanceof Array) { for (let i = 0; i < v.length && give(v[i]); i++); }
+      else if (isPacked(v)) { for (let i = 0; i < v.length && give(unpack(v, i)); i++); }
       else if (v instanceof Map) { charge(v.size, line); for (const k of sortedKeys(v)) if (!give(k)) break; }
       else if (v instanceof Coin) { for (const k of v.type.fields) if (!give(k)) break; }
       else if (isStr(v)) { for (const c of v) if (!give(c)) break; }
@@ -792,7 +826,7 @@
       return s.length <= 78 && /^[+-]?[0-9]+$/.test(s) ? mkNum(BigInt(s.replace('+', '')), l) : null;
     });
     native('len', 1, ([v], l) =>
-      isStr(v) ? size(v) : v instanceof Array ? v.length : v instanceof Map ? v.size
+      isStr(v) ? size(v) : v instanceof Array || isPacked(v) ? v.length : v instanceof Map ? v.size
         : rug(`len needs a str, list or bag, got ${typeOf(v)}`, l));
     native('push', 2, ([xs, v], l) => { asList(xs, 'push', l).push(v); return xs; });
     native('pop', 1, ([xs], l) => (asList(xs, 'pop', l).length ? xs.pop() : null));
@@ -816,7 +850,7 @@
         charge(cost(lo, hi), l);
         return lo < hi ? xs.slice(lo, hi) : xs.slice(0, 0);
       };
-      if (v instanceof Array) return cut(v, (lo, hi) => Math.max(0, hi - lo));
+      if (v instanceof Array || isPacked(v)) return cut(v, (lo, hi) => Math.max(0, hi - lo));
       if (isStr(v)) return cut([...v], (_, hi) => hi).join('');
       return rug(`slice needs a str or list, got ${typeOf(v)}`, l);
     });
@@ -855,25 +889,44 @@
     math('cos', Math.cos);
     math('sqrt', Math.sqrt);
     const whole = (name, f) => native(name, 1, ([v], l) =>
-      asNum(v, name, l) instanceof Dec ? norm(BigInt(f(v.v))) : v);
+{
+      if (!isDec(asNum(v, name, l))) return v;
+      const n = f(Number(v));
+      return Number.isSafeInteger(n) ? n || 0 : norm(BigInt(n));
+    });
     whole('floor', Math.floor);
     whole('round', Math.round);
     native('abs', 1, ([v], l) => (asNum(v, 'abs', l) < 0 ? (v instanceof Dec ? new Dec(-v.v) : -v) : v));
     native('min', 2, ([a, b], l) => (asNum(a, 'min', l) <= asNum(b, 'min', l) ? a : b));
     native('max', 2, ([a, b], l) => (asNum(a, 'max', l) >= asNum(b, 'max', l) ? a : b));
+    // Packed lists: a fixed length, numbers only. From a length, or from a list.
+    const packed = (name, Kind) => native(name, 1, ([v], l) => {
+      if (isNum(v)) {
+        const n = asWhole(v, name, l);
+        if (n < 0 || n > MAX.packed) rug(`${name} needs a length from 0 to ${MAX.packed}`, l);
+        charge(Number(n) / 8, l);
+        return new Kind(Number(n));
+      }
+      if (!(v instanceof Array) && !isPacked(v)) rug(`${name} needs a length or a list, got ${typeOf(v)}`, l);
+      charge(v.length, l);
+      const list = new Kind(v.length);
+      for (let i = 0; i < v.length; i++) list[i] = fits(list, isPacked(v) ? unpack(v, i) : v[i], l);
+      return list;
+    });
+    packed('wholes', Int32Array);
+    packed('decimals', Float64Array);
     // A whole number from lo to hi, both included.
     native('coinflip', 2, ([lo, hi], l) => {
       const a = Number(asWhole(lo, 'coinflip', l)), b = Number(asWhole(hi, 'coinflip', l));
       return a > b ? rug('coinflip needs the small number first', l) : a + Math.floor(random() * (b - a + 1));
     });
-    const check = { rug, num: (v, what, l) => Number(asNum(v, what, l)), text: asText, list: asList, bag: asBag, show, dec: (n) => new Dec(n),
+    const check = { rug, num: (v, what, l) => Number(asNum(v, what, l)), text: asText, list: asList, bag: asBag, show, dec: decimal,
       jb: (v, what, l) => (isJb(v) ? v : rug(`${what} needs a jb, got ${typeOf(v)}`, l)) };
     const hostNames = new Set(Object.keys(host.natives || {}));
     for (const [name, [arity, f]] of Object.entries(host.natives || {})) native(name, arity, (args, l) => f(args, l, check));
 
     // ---- what compiled code calls ----
 
-    const SAFE = Number.MAX_SAFE_INTEGER, plain = (n) => n <= SAFE && n >= -SAFE;
     function func(name, params, least, fn) { return { def: { name, params, least }, n: params.length, least, fn }; }
     function enter(f, n, line) { // true if f is a compiled function that takes n arguments
       if (f === null || typeof f !== 'object' || f.fn === undefined || n > f.n || n < f.least) return false;
@@ -888,36 +941,81 @@
     const R = {
       Dec, Coin, func, call, key: asKey,
       N: Object.fromEntries([...natives].map(([k, slot]) => [k, slot.v])),
-      add(a, b, l) { if (typeof a === 'number' && typeof b === 'number') { const n = a + b; if (plain(n)) return n; } return binary('+', a, b, l); },
-      sub(a, b, l) { if (typeof a === 'number' && typeof b === 'number') { const n = a - b; if (plain(n)) return n; } return binary('-', a, b, l); },
-      mul(a, b, l) { if (typeof a === 'number' && typeof b === 'number') { const n = a * b; if (plain(n)) return n === 0 ? 0 : n; } return binary('*', a, b, l); },
-      div: (a, b, l) => binary('/', a, b, l),
-      mod(a, b, l) { if (typeof a === 'number' && typeof b === 'number' && b !== 0) { const n = a % b; return n === 0 ? 0 : n; } return binary('%', a, b, l); },
+      add(a, b, l) {
+        if (typeof a === 'number' && typeof b === 'number') {
+          const n = a + b;
+          if ((a | 0) === a && (b | 0) === b) return n;
+          if (n <= SAFE && n >= -SAFE) return settle(n, a, b);
+        }
+        if (eitherDec(a, b)) { const n = inside(a) + inside(b); if (n - n === 0) return made(n); }
+        return binary('+', a, b, l);
+      },
+      sub(a, b, l) {
+        if (typeof a === 'number' && typeof b === 'number') {
+          const n = a - b;
+          if ((a | 0) === a && (b | 0) === b) return n;
+          if (n <= SAFE && n >= -SAFE) return settle(n, a, b);
+        }
+        if (eitherDec(a, b)) { const n = inside(a) - inside(b); if (n - n === 0) return made(n); }
+        return binary('-', a, b, l);
+      },
+      mul(a, b, l) {
+        if (typeof a === 'number' && typeof b === 'number') {
+          const n = a * b;
+          if ((a | 0) === a && (b | 0) === b && n <= SAFE && n >= -SAFE) return n || 0;
+          if (n <= SAFE && n >= -SAFE) return n === 0 && whole1(a) && whole1(b) ? 0 : settle(n, a, b);
+        }
+        if (eitherDec(a, b)) { const n = inside(a) * inside(b); if (n - n === 0) return made(n); }
+        return binary('*', a, b, l);
+      },
+      div(a, b, l) {
+        if (typeof a === 'number' && typeof b === 'number' && b !== 0) {
+          if ((a | 0) === a && (b | 0) === b) return Math.trunc(a / b) || 0;
+          const n = a / b;
+          if (n - n === 0 && !(whole1(a) && whole1(b))) return made(n);
+        }
+        if (eitherDec(a, b)) { const y = inside(b), n = inside(a) / y; if (y !== 0 && n - n === 0) return made(n); }
+        return binary('/', a, b, l);
+      },
+      mod(a, b, l) {
+        if ((a | 0) === a && (b | 0) === b && b !== 0) return a % b || 0;
+        return binary('%', a, b, l);
+      },
       eq: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a === b : equal(a, b, l)),
       ne: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a !== b : !equal(a, b, l)),
-      lt: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a < b : binary('<', a, b, l)),
-      le: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a <= b : binary('<=', a, b, l)),
-      gt: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a > b : binary('>', a, b, l)),
-      ge: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a >= b : binary('>=', a, b, l)),
+      lt: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a < b : cmp(a, b) ? inside(a) < inside(b) : binary('<', a, b, l)),
+      le: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a <= b : cmp(a, b) ? inside(a) <= inside(b) : binary('<=', a, b, l)),
+      gt: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a > b : cmp(a, b) ? inside(a) > inside(b) : binary('>', a, b, l)),
+      ge: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a >= b : cmp(a, b) ? inside(a) >= inside(b) : binary('>=', a, b, l)),
       yes: (v, what, l) => v === true || (v !== false && asBool(v, what, l)),
       neg,
       get(a, i, l) {
-        if (a instanceof Array && typeof i === 'number' && i >= 0 && i < a.length) return a[i];
+        if (typeof i === 'number') {
+          // A fraction finds nothing here and gets its error from index.
+          if (a instanceof Array) { const v = a[i]; if (v !== undefined) return v; }
+          else if (a instanceof Int32Array) { const v = a[i]; if (v !== undefined) return v; }
+          else if (a instanceof Float64Array) { const v = a[i]; if (v !== undefined) return made(v); }
+        }
         if (a instanceof Map && typeof i === 'string') { const v = a.get(i); if (v !== undefined) return v; }
         return index(a, i, l);
       },
       set(a, i, v, l) {
-        if (a instanceof Array && typeof i === 'number' && i >= 0 && i < a.length) a[i] = v;
-        else put(a, i, () => v, l);
+        if (typeof i === 'number' && a !== null && a[i] !== undefined) {
+          if (a instanceof Array) { a[i] = v; return; }
+          if (a instanceof Int32Array && (v | 0) === v) { a[i] = v; return; }
+          if (a instanceof Float64Array) { const n = inside(v); if (n === n) { a[i] = n; return; } }
+        }
+        put(a, i, () => v, l);
       },
       setop: (a, i, v, op, l) => put(a, i, (old) => op(old, v, l), l),
       items(v, line) {
-        if (v instanceof Array) return v;
+        if (v instanceof Array || isPacked(v)) return v;
         if (isNum(v)) return Number(asWhole(v, 'airdrop', line));
         if (v instanceof Map) { charge(v.size, line); return sortedKeys(v); }
         if (v instanceof Coin) return v.type.fields;
         return isStr(v) ? [...v] : rug(`can't airdrop to a ${typeOf(v)}`, line);
       },
+      at: (xs, i) => (xs instanceof Float64Array ? decimal(xs[i]) : xs[i]),
       tick(n, line) { steps += n; if (steps > liquidity) broke(line); },
       say,
       cash(v) { if (v !== null) out.push(`sold at ${show(v)}. then it pumped.`); },
@@ -1007,7 +1105,7 @@
     return lines.join('\n');
   };
 
-  const api = { run, start, showTrail, Dec, KEYWORDS };
+  const api = { run, start, showTrail, decimal, KEYWORDS };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jbbj = api;
 })(typeof self !== 'undefined' ? self : this);
