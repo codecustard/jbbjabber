@@ -1,0 +1,401 @@
+nfa Digits. A neural net that learns to read numbers while you watch.
+nfa Draw a digit on the paper. Everything here, the learning too, is jbbj.
+fork "jbbjodot"
+seed(8)
+
+nfa ---- ink: a drawing is a cloud of dots, x and y from 0.0 to 1.0 ----
+
+allin MOST = 1500
+mint Ink(x: decimals, y: decimals, n: whole = 0)
+jb blank() cashout Ink(decimals(MOST), decimals(MOST)) bj
+
+jb dot(i: Ink, x: decimal, y: decimal)
+  ape i.n >= MOST jb cashout bj
+  rotate i.x[i.n] = x
+  rotate i.y[i.n] = y
+  rotate i.n += 1
+bj
+jb stroke(i: Ink, x0: decimal, y0: decimal, x1: decimal, y1: decimal)
+  allin dx = x1 - x0
+  allin dy = y1 - y0
+  allin steps: whole = floor(sqrt(dx * dx + dy * dy) / 0.025) + 1
+  airdrop s in steps + 1 jb dot(i, x0 + dx * s / steps, y0 + dy * s / steps) bj
+bj
+nfa Part of an oval. Angles are in turns: 0 is right, 0.25 is down, 0.5 is left.
+jb curve(i: Ink, x: decimal, y: decimal, rx: decimal, ry: decimal, from: decimal, to: decimal)
+  airdrop s in 31 jb
+    allin a = (from + (to - from) * s / 30) * 6.283185307
+    dot(i, x + cos(a) * rx, y + sin(a) * ry)
+  bj
+bj
+
+nfa ---- practice: made-up handwriting, so there's no end of examples ----
+
+jb rnd(lo: decimal, hi: decimal): decimal
+  cashout lo + (hi - lo) * coinflip(0, 1000) / 1000
+bj
+
+jb write(i, digit)
+  allin way = coinflip(1, 3)
+  ape digit == 0 jb
+    allin a = rnd(-0.95, -0.55)
+    curve(i, 0.5, 0.5, rnd(0.26, 0.48), 0.5, a, a + rnd(0.93, 1.08))
+  bj fade ape digit == 1 jb
+    stroke(i, 0.5, 0, 0.5, 1)
+    ape way == 1 jb stroke(i, rnd(0.2, 0.36), rnd(0.15, 0.32), 0.5, 0) bj
+    ape way == 2 and coinflip(1, 2) == 1 jb
+      stroke(i, 0.3, 0.22, 0.5, 0)
+      stroke(i, 0.25, 1, 0.75, 1)
+    bj
+  bj fade ape digit == 2 jb
+    allin r = rnd(0.18, 0.32)
+    allin w = rnd(0.2, 0.42)
+    allin side = rnd(0.0, 0.12)
+    curve(i, 0.5, r, w, r, rnd(-0.52, -0.34), side)
+    allin a = side * 6.283185307
+    allin x = 0.5 + cos(a) * w
+    allin y = r + sin(a) * r
+    allin foot = rnd(-0.05, 0.3)
+    allin tail = rnd(0.7, 1.35)
+    ape way == 1 jb
+      nfa With a little loop in the bottom corner.
+      stroke(i, x, y, foot + 0.12, 0.9)
+      curve(i, foot + 0.06, 0.88, rnd(0.08, 0.22), rnd(0.06, 0.16), 0, 0.8)
+      stroke(i, foot + 0.1, 0.82, tail, rnd(0.88, 1.08))
+    bj fade jb
+      stroke(i, x, y, foot, 1)
+      stroke(i, foot, 1, tail, rnd(0.88, 1.05))
+    bj
+  bj fade ape digit == 3 jb
+    allin mid = rnd(0.42, 0.52)
+    ape way == 1 jb
+      stroke(i, 0.12, 0, 0.8, 0)
+      stroke(i, 0.8, 0, 0.42, mid - 0.05)
+    bj fade jb
+      curve(i, 0.42, mid / 2, 0.36, mid / 2, rnd(-0.48, -0.34), 0.22)
+    bj
+    curve(i, 0.42, (1 + mid) / 2, rnd(0.28, 0.48), (1 - mid) / 2, -0.24, rnd(0.24, 0.46))
+  bj fade ape digit == 4 jb
+    allin x = rnd(0.6, 0.78)
+    allin y = rnd(0.55, 0.7)
+    ape way == 1 jb
+      stroke(i, x, 0, 0.05, y)
+      stroke(i, x, 0, x, 1)
+    bj fade jb
+      stroke(i, rnd(0.15, 0.35), rnd(0.0, 0.1), rnd(0.04, 0.16), y)
+      stroke(i, x, rnd(0.0, 0.3), x - rnd(-0.04, 0.12), 1)
+    bj
+    stroke(i, 0.08, y, rnd(0.84, 1.05), y)
+  bj fade ape digit == 5 jb
+    allin top = rnd(0.26, 0.48)
+    stroke(i, rnd(0.65, 1.25), rnd(-0.08, 0.04), 0.22, rnd(0.0, 0.05))
+    stroke(i, 0.22, 0.02, rnd(0.12, 0.22), top)
+    curve(i, 0.42, (top + 0.98) / 2, rnd(0.26, 0.48), (1.02 - top) / 2 + 0.02, rnd(-0.42, -0.3), rnd(0.2, 0.42))
+  bj fade ape digit == 6 jb
+    allin r = rnd(0.15, 0.29)
+    allin w = rnd(0.24, 0.42)
+    curve(i, 0.5 - w + 0.68, 1 - r, 0.68, 1 - r, -0.5, rnd(-0.36, -0.25))
+    curve(i, 0.5, 1 - r, w, r, -0.5, rnd(0.38, 0.6))
+  bj fade ape digit == 7 jb
+    allin x = rnd(0.8, 0.95)
+    stroke(i, 0.08, rnd(0.0, 0.08), x, 0)
+    ape way == 1 jb
+      stroke(i, x, 0, 0.5, 0.5)
+      stroke(i, 0.5, 0.5, rnd(0.34, 0.45), 1)
+    bj fade jb
+      stroke(i, x, 0, rnd(0.22, 0.45), 1)
+    bj
+    ape way == 2 jb stroke(i, 0.28, 0.5, 0.82, rnd(0.45, 0.52)) bj
+  bj fade ape digit == 8 jb
+    ape way == 1 jb
+      allin r = rnd(0.2, 0.26)
+      curve(i, 0.5, r, rnd(0.2, 0.34), r, 0.25, 1.25)
+      curve(i, 0.5, 0.5 + r, rnd(0.24, 0.42), 0.5 - r, -0.25, 0.75)
+    bj fade jb
+      nfa One line that crosses itself in the middle, not always closed.
+      allin wide = rnd(0.2, 0.38)
+      allin from = rnd(0.0, 1.2)
+      allin gap = rnd(-0.3, 0.7)
+      airdrop s in 70 jb
+        allin t = from + s * (6.283 - gap) / 69
+        dot(i, 0.5 + wide * sin(t * 2), 0.5 - 0.5 * cos(t))
+      bj
+    bj
+  bj fade jb
+    allin r = rnd(0.2, 0.28)
+    allin x = 0.82
+    curve(i, 0.46, r, 0.36, r, 0, rnd(0.9, 1.06))
+    ape way == 1 jb
+      curve(i, 0.36, 0.55, 0.46, 0.45, -0.07, rnd(0.22, 0.38))
+    bj fade jb
+      stroke(i, x, r * 0.8, rnd(0.55, 0.84), 1)
+    bj
+  bj
+
+  nfa Now make it messy: lean it, squash it, bend it, grow one half, and wobble the
+  nfa lines. Most people lean to the right.
+  allin lean = rnd(-0.25, 0.75)
+  allin turn = rnd(-0.2, 0.2)
+  allin squash = rnd(0.6, 1.35)
+  allin bend = rnd(-0.35, 0.35)
+  allin grow = rnd(-0.45, 0.45)
+  allin side = rnd(-0.35, 0.35)
+  allin w1 = rnd(0.0, 0.06)
+  allin w2 = rnd(0.0, 0.06)
+  allin p1 = rnd(0.0, 6.28)
+  allin p2 = rnd(0.0, 6.28)
+  airdrop k in i.n jb
+    allin x = (i.x[k] - 0.5) * squash
+    allin y = i.y[k] - 0.5
+    rotate x = x * (1 + side * y * 2) + w1 * sin(y * 8 + p1) - y * lean + bend * y * y
+    rotate y = y + grow * (y * y - 0.25) + w2 * sin(x * 8 + p2)
+    rotate i.x[k] = x * cos(turn) - y * sin(turn)
+    rotate i.y[k] = x * sin(turn) + y * cos(turn)
+  bj
+bj
+
+nfa ---- eyes: the dots become a 14 by 14 picture ----
+
+allin SIDE = 14
+allin INPUTS = SIDE * SIDE
+
+nfa Always moved to the middle and made the same size, so it doesn't matter where
+nfa or how big you draw.
+jb look_at(i: Ink, view: decimals)
+  allin side: whole = SIDE
+  airdrop k in len(view) jb rotate view[k] = 0 bj
+  ape i.n == 0 jb cashout bj
+  allin xs: decimals = i.x
+  allin ys: decimals = i.y
+  allin x0 = 1000000.0
+  allin x1 = -1000000.0
+  allin y0 = 1000000.0
+  allin y1 = -1000000.0
+  airdrop k in i.n jb
+    rotate x0 = min(x0, xs[k])
+    rotate x1 = max(x1, xs[k])
+    rotate y0 = min(y0, ys[k])
+    rotate y1 = max(y1, ys[k])
+  bj
+  allin big = 10.4 / max(0.05, max(x1 - x0, y1 - y0))
+  airdrop k in i.n jb
+    allin x = (xs[k] - (x0 + x1) / 2) * big + 7.0
+    allin y = (ys[k] - (y0 + y1) / 2) * big + 7.0
+    allin c: whole = floor(x) - 1
+    allin r: whole = floor(y) - 1
+    airdrop a in 3 jb
+      airdrop b in 3 jb
+        allin col = c + b
+        allin row = r + a
+        ape col >= 0 and col < side and row >= 0 and row < side jb
+          allin dx = col + 0.5 - x
+          allin dy = row + 0.5 - y
+          allin ink = min(1.0, 1.45 - sqrt(dx * dx + dy * dy))
+          ape ink > view[row * side + col] jb rotate view[row * side + col] = ink bj
+        bj
+      bj
+    bj
+  bj
+bj
+
+nfa ---- the net: 196 pixels, 40 in the middle, 10 answers ----
+
+allin MIDDLE = 40
+mint Net(a: decimals, a0: decimals, b: decimals, b0: decimals, mid: decimals, out: decimals, slip: decimals)
+
+jb new_net()
+  allin n = Net(decimals(INPUTS * MIDDLE), decimals(MIDDLE), decimals(MIDDLE * 10), decimals(10), decimals(MIDDLE), decimals(10), decimals(MIDDLE))
+  nfa Starts as random noise. It knows nothing.
+  airdrop i in len(n.a) jb rotate n.a[i] = rnd(-0.15, 0.15) bj
+  airdrop i in len(n.b) jb rotate n.b[i] = rnd(-0.3, 0.3) bj
+  cashout n
+bj
+
+nfa e to the power of x. The language doesn't have one, so: a short sum, squared up.
+jb power(x: decimal): decimal
+  ape x < -20.0 jb cashout 0 bj
+  allin t = x / 64
+  allin e = 1.0 + t * (1.0 + t / 2 * (1.0 + t / 3 * (1.0 + t / 4)))
+  airdrop i in 6 jb rotate e *= e bj
+  cashout e
+bj
+
+nfa Pixels in, ten chances out. They add up to 1.
+jb think(n: Net, view: decimals)
+  allin a: decimals = n.a
+  allin b: decimals = n.b
+  allin mid: decimals = n.mid
+  allin out: decimals = n.out
+  allin m: whole = len(mid)
+  airdrop h in m jb rotate mid[h] = n.a0[h] bj
+  airdrop i in len(view) jb
+    allin v = view[i]
+    ape v > 0.0 jb
+      airdrop h in m jb rotate mid[h] += v * a[i * m + h] bj
+    bj
+  bj
+  airdrop d in 10 jb rotate out[d] = n.b0[d] bj
+  airdrop h in m jb
+    ape mid[h] > 0.0 jb
+      airdrop d in 10 jb rotate out[d] += mid[h] * b[h * 10 + d] bj
+    bj fade jb rotate mid[h] = 0 bj
+  bj
+  allin top = out[0]
+  airdrop d in 10 jb rotate top = max(top, out[d]) bj
+  allin sum = 0.0
+  airdrop d in 10 jb
+    rotate out[d] = power(out[d] - top)
+    rotate sum += out[d]
+  bj
+  airdrop d in 10 jb rotate out[d] /= sum bj
+bj
+
+nfa All of machine learning, more or less: guess, see how wrong each part was, and
+nfa nudge every number a little the other way.
+jb learn(n: Net, view: decimals, answer: whole, speed: decimal)
+  allin a: decimals = n.a
+  allin b: decimals = n.b
+  allin mid: decimals = n.mid
+  allin out: decimals = n.out
+  allin slip: decimals = n.slip
+  allin m: whole = len(mid)
+  rotate out[answer] -= 1
+  airdrop h in m jb
+    allin wrong = 0.0
+    ape mid[h] > 0.0 jb
+      airdrop d in 10 jb
+        rotate wrong += out[d] * b[h * 10 + d]
+        rotate b[h * 10 + d] -= speed * out[d] * mid[h]
+      bj
+    bj
+    rotate slip[h] = wrong * speed
+  bj
+  airdrop d in 10 jb rotate n.b0[d] -= speed * out[d] bj
+  airdrop h in m jb rotate n.a0[h] -= slip[h] bj
+  airdrop i in len(view) jb
+    allin v = view[i]
+    ape v > 0.0 jb
+      airdrop h in m jb rotate a[i * m + h] -= v * slip[h] bj
+    bj
+  bj
+bj
+
+jb best(out)
+  allin top = 0
+  airdrop d in 10 jb ape out[d] > out[top] jb rotate top = d bj bj
+  cashout top
+bj
+
+nfa ---- the page ----
+
+allin LESSONS = 30000
+allin net = new_net()
+allin seen = 0
+allin right = 0.0
+allin sample = blank()
+allin sample_is = 0
+allin view = decimals(INPUTS)
+allin mine = blank()
+allin my_view = decimals(INPUTS)
+allin last = rekt
+allin idle = 0
+allin bars = decimals(10)
+
+jb practice(times)
+  airdrop i in times jb
+    rotate sample = blank_again(sample)
+    rotate sample_is = coinflip(0, 9)
+    write(sample, sample_is)
+    look_at(sample, view)
+    think(net, view)
+    allin hit = 0.0
+    ape best(net.out) == sample_is jb rotate hit = 1.0 bj
+    rotate right += (hit - right) * 0.004
+    nfa Big steps at first, then smaller and smaller.
+    learn(net, view, sample_is, 0.03 * (1.02 - 1.0 * seen / LESSONS))
+    rotate seen += 1
+  bj
+bj
+jb blank_again(i)
+  rotate i.n = 0
+  cashout i
+bj
+
+jb start_over()
+  rotate net = new_net()
+  rotate seen = 0
+  rotate right = 0.0
+bj
+
+jb button(name, x, w)
+  rect(x, 214, w, 20, "#ffd60a")
+  text(name, x + w / 2, 228, 9, "#0b0b0f")
+bj
+
+every_frame(jb (dt)
+  ape seen < LESSONS jb practice(20) bj
+
+  allin p = pointer()
+  rotate idle += 1
+  ape p.down jb
+    allin x = (p.x - 14) / 180
+    allin y = (p.y - 26) / 180
+    ape p.y > 210 jb
+      ape pressed("action") and p.x < 104 jb rotate mine = blank() bj
+      ape pressed("action") and p.x >= 110 and p.x < 200 jb start_over() bj
+    bj fade ape x > 0 and x < 1 and y > 0 jb
+      nfa Wait a moment and the next stroke starts a new digit.
+      ape last == rekt and idle > 80 jb rotate mine = blank() bj
+      ape last != rekt jb stroke(mine, last[0], last[1], x, y) bj fade jb dot(mine, x, y) bj
+      rotate last = [x, y]
+      rotate idle = 0
+    bj
+  bj fade jb rotate last = rekt bj
+  ape pressed("down") jb rotate mine = blank() bj
+  ape pressed("up") jb start_over() bj
+
+  clear("#0b0b0f")
+  rect(14, 26, 180, 180, "#fffdf5")
+  allin drawn = mine.n > 0
+  ape drawn jb
+    look_at(mine, my_view)
+    think(net, my_view)
+    airdrop k in mine.n jb circle(14 + mine.x[k] * 180, 26 + mine.y[k] * 180, 4, "#0b0b0f") bj
+  bj fade ape seen < LESSONS jb
+    airdrop k in sample.n jb circle(104 + sample.x[k] * 84, 108 + sample.y[k] * 84, 3, "#cfcabb") bj
+    text("draw a digit here", 104, 198, 9, "#6b675c")
+  bj fade jb
+    text("draw a digit here", 104, 120, 9, "#6b675c")
+  bj
+
+  allin guess = best(net.out)
+  airdrop d in 10 jb
+    allin want = 0.0
+    ape drawn jb rotate want = net.out[d] bj
+    rotate bars[d] += (want - bars[d]) * 0.25
+    allin color = "#46464f"
+    ape drawn and d == guess jb rotate color = "#ffd60a" bj
+    text(d, 208, 38 + d * 14, 9, "#fffdf5")
+    rect(218, 30 + d * 14, 88, 9, "#1b1b22")
+    rect(218, 30 + d * 14, bars[d] * 88, 9, color)
+  bj
+
+  nfa What the net gets to see: 14 by 14 pixels.
+  allin eyes = view
+  ape drawn jb rotate eyes = my_view bj
+  airdrop k in INPUTS jb
+    allin g = floor(eyes[k] * 255)
+    fill(204 + k % SIDE * 3, 176 + k / SIDE * 3, 207 + k % SIDE * 3, 179 + k / SIDE * 3, g * 65793)
+  bj
+  ape drawn jb
+    text(guess, 282, 210, 34, "#ffd60a")
+  bj fade jb
+    text($"{floor(right * 100)}%", 280, 196, 18, "#fffdf5")
+    text("right so far", 278, 210, 9, "#a09e95")
+  bj
+
+  ape seen < LESSONS jb text($"learning: {seen} of {LESSONS}", 104, 18, 9, "#fffdf5") bj
+  fade jb text("done learning", 104, 18, 9, "#8fe3a4") bj
+  button("clear", 14, 86)
+  button("forget it all", 108, 86)
+bj)
