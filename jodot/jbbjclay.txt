@@ -1,0 +1,469 @@
+nfa JBBJclay: build 3D models with short programs. README.md is the guide.
+nfa Sizes are in meters and turns in degrees. x goes right, y up, and z towards you,
+nfa so the front of a model faces +z. Godot and .glb files work the same way.
+fork "jbbj3d"
+
+nfa points holds x, y, z in turn. faces holds three points and a color, and the points
+nfa go counterclockwise seen from outside.
+launch mint Shape(points: decimals, faces: wholes)
+allin PLAIN = 12105912
+
+nfa ---- inside: collecting points and faces ----
+
+allin ps = []
+allin fs = []
+jb start()
+  rotate ps = []
+  rotate fs = []
+bj
+jb point(x, y, z)
+  push(ps, x); push(ps, y); push(ps, z)
+  cashout len(ps) / 3 - 1
+bj
+nfa Leaves out triangles that have two corners in the same place.
+jb face(a, b, c, color = PLAIN)
+  ape a == b or b == c or a == c jb cashout bj
+  push(fs, a); push(fs, b); push(fs, c); push(fs, color)
+bj
+jb quad(a, b, c, d, color = PLAIN)
+  face(a, b, c, color)
+  face(a, c, d, color)
+bj
+jb done() cashout Shape(decimals(ps), wholes(fs)) bj
+jb radians(degrees) cashout degrees * 0.017453292519943295 bj
+
+nfa ---- making shapes ----
+
+nfa A box with its middle at 0, 0, 0. soft cuts the edges, so they catch the light.
+launch jb box(w, h, d, soft = 0.0)
+  dyor w > 0 and h > 0 and d > 0, "a box needs sizes above 0"
+  start()
+  allin half = [w / 2.0, h / 2.0, d / 2.0]
+  allin cut = min(soft + 0.0, min(half[0], min(half[1], half[2])) * 0.9)
+  allin at = [0, 0, 0]
+  nfa Corner i has three points, one for each side it touches, or one if nothing's cut.
+  allin corners = map([0, 1, 2, 3, 4, 5, 6, 7], jb (i)
+    allin signs = [i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1]
+    allin own = []
+    airdrop side in 3 jb
+      airdrop k in 3 jb
+        allin far = half[k]
+        ape k != side jb rotate far = far - cut bj
+        rotate at[k] = far * signs[k]
+      bj
+      ape cut > 0.0 or side == 0 jb push(own, point(at[0], at[1], at[2])) bj fade jb push(own, own[0]) bj
+    bj
+    cashout own
+  bj)
+  nfa Turns a face round if it looks at the middle.
+  jb outward(a, b, c)
+    allin p = map([a, b, c], jb (i) cashout [ps[i * 3], ps[i * 3 + 1], ps[i * 3 + 2]] bj)
+    allin n = cross(p[0], p[1], p[2])
+    ape n[0] * (p[0][0] + p[1][0] + p[2][0]) + n[1] * (p[0][1] + p[1][1] + p[2][1]) + n[2] * (p[0][2] + p[1][2] + p[2][2]) > 0 jb face(a, b, c) bj
+    fade jb face(a, c, b) bj
+  bj
+  jb both(a, b, c, d) outward(a, b, c); outward(a, c, d) bj
+  allin step = [1, 2, 4]
+  airdrop side in 3 jb
+    allin u = step[(side + 1) % 3]
+    allin v = step[(side + 2) % 3]
+    airdrop end in 2 jb
+      allin i = end * step[side]
+      both(corners[i][side], corners[i + u][side], corners[i + u + v][side], corners[i + v][side])
+    bj
+    ape cut > 0.0 jb
+      nfa The strips along the edges that run this way.
+      allin s1 = (side + 1) % 3
+      allin s2 = (side + 2) % 3
+      airdrop i in [0, u, v, u + v] jb
+        both(corners[i][s1], corners[i][s2], corners[i + step[side]][s2], corners[i + step[side]][s1])
+      bj
+    bj
+  bj
+  ape cut > 0.0 jb airdrop c in corners jb outward(c[0], c[1], c[2]) bj bj
+  cashout done()
+bj
+
+nfa Clay on a wheel: spins an outline round the y axis. Each step of the outline is
+nfa [radius, height] or [radius, height, color], from the top down. Open ends get a lid.
+nfa ribs makes that many bulges, like a pumpkin's, and deep is how deep they go.
+launch jb turned(outline, sides = 12, ribs = 0, deep = 0.12)
+  dyor len(outline) > 1 and sides > 2, "turned needs 2 steps and 3 sides or more"
+  start()
+  allin rings = map(outline, jb (o)
+    ape o[0] == 0 jb cashout [point(0, o[1], 0)] bj
+    allin ring = []
+    airdrop k in sides jb
+      allin a = k * 6.283185307179586 / sides
+      allin r = o[0] * (1.0 - deep * (0.5 - 0.5 * cos(a * ribs)))
+      push(ring, point(r * cos(a), o[1], r * sin(a)))
+    bj
+    cashout ring
+  bj)
+  jb color_at(j) ape len(outline[j]) > 2 jb cashout number_of(outline[j][2]) bj; cashout PLAIN bj
+  airdrop j in len(rings) - 1 jb
+    allin top = rings[j]
+    allin low = rings[j + 1]
+    airdrop k in sides jb
+      allin n = k + 1
+      quad(top[k % len(top)], top[n % len(top)], low[n % len(low)], low[k % len(low)], color_at(j))
+    bj
+  bj
+  allin last = len(rings) - 1
+  ape len(rings[0]) > 1 jb lid(rings[0], [0, outline[0][1], 0], bullish, color_at(0)) bj
+  ape len(rings[last]) > 1 jb lid(rings[last], [0, outline[last][1], 0], bearish, color_at(last)) bj
+  cashout done()
+bj
+jb lid(ring, middle, flip, color = PLAIN)
+  allin m = point(middle[0], middle[1], middle[2])
+  airdrop k in len(ring) jb
+    ape flip jb face(m, ring[(k + 1) % len(ring)], ring[k], color) bj
+    fade jb face(m, ring[k], ring[(k + 1) % len(ring)], color) bj
+  bj
+bj
+
+nfa A pipe along a list of places, each [x, y, z]. r is how far its corners are from the
+nfa middle. With 4 sides it's a bar, lying flat.
+launch jb tube(path, r, sides = 8)
+  dyor len(path) > 1 and sides > 2, "a tube needs 2 places and 3 sides or more"
+  start()
+  allin n = [0.0, 1.0, 0.0]
+  allin rings = []
+  airdrop i in len(path) jb
+    nfa Which way it's going, halfway between the piece before and the piece after.
+    allin back = path[max(0, i - 1)]
+    allin on = path[min(len(path) - 1, i + 1)]
+    allin here = path[i]
+    allin along = unit([on[0] - back[0], on[1] - back[1], on[2] - back[2]])
+    ape i > 0 and i < len(path) - 1 jb
+      allin before = unit([here[0] - back[0], here[1] - back[1], here[2] - back[2]])
+      allin after_ = unit([on[0] - here[0], on[1] - here[1], on[2] - here[2]])
+      rotate along = unit([before[0] + after_[0], before[1] + after_[1], before[2] + after_[2]])
+    bj
+    ape i == 0 and abs(along[1]) > 0.99 jb rotate n = [0.0, 0.0, 1.0] bj
+    nfa n stays as it was, except for what it has to lean to be square to the pipe.
+    allin lean = n[0] * along[0] + n[1] * along[1] + n[2] * along[2]
+    rotate n = unit([n[0] - along[0] * lean, n[1] - along[1] * lean, n[2] - along[2] * lean])
+    allin b = cross([0.0, 0.0, 0.0], along, n)
+    allin ring = []
+    airdrop k in sides jb
+      allin a = (k + 0.5) * 6.283185307179586 / sides
+      allin c = cos(a) * r
+      allin s = sin(a) * r
+      push(ring, point(here[0] + n[0] * c + b[0] * s, here[1] + n[1] * c + b[1] * s, here[2] + n[2] * c + b[2] * s))
+    bj
+    push(rings, ring)
+  bj
+  airdrop j in len(rings) - 1 jb
+    airdrop k in sides jb quad(rings[j][k], rings[j][(k + 1) % sides], rings[j + 1][(k + 1) % sides], rings[j + 1][k]) bj
+  bj
+  lid(rings[0], path[0], bullish)
+  lid(rings[len(rings) - 1], path[len(path) - 1], bearish)
+  cashout done()
+bj
+
+nfa Cloth. f(u, v) says where each part of it is, as [x, y, z], with u and v going from
+nfa 0.0 to 1.0. It has no thickness, but you can see it from both sides.
+launch jb sheet(across, down, f)
+  start()
+  airdrop back in 2 jb
+    allin first = len(ps) / 3
+    airdrop j in down + 1 jb
+      airdrop i in across + 1 jb
+        allin p = f(i / (across + 0.0), j / (down + 0.0))
+        point(p[0], p[1], p[2])
+      bj
+    bj
+    airdrop j in down jb
+      airdrop i in across jb
+        allin a = first + j * (across + 1) + i
+        allin under_ = a + across + 1
+        ape back == 0 jb quad(a, under_, under_ + 1, a + 1) bj fade jb quad(a, a + 1, under_ + 1, under_) bj
+      bj
+    bj
+  bj
+  cashout done()
+bj
+
+nfa ---- changing shapes: each gives a new one and leaves the old one alone ----
+
+nfa Puts every point through f(x, y, z), which gives [x, y, z].
+jb each_point(s, f)
+  allin p = s.points
+  allin out = decimals(len(p))
+  airdrop i in len(p) / 3 jb
+    allin to = f(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])
+    rotate out[i * 3] = to[0]
+    rotate out[i * 3 + 1] = to[1]
+    rotate out[i * 3 + 2] = to[2]
+  bj
+  cashout Shape(out, s.faces)
+bj
+launch jb move(s, x, y, z) cashout each_point(s, jb (a, b, c) cashout [a + x, b + y, c + z] bj) bj
+nfa Turns round 0, 0, 0: first about x, then y, then z.
+launch jb turn(s, x, y = 0, z = 0)
+  allin cx = cos(radians(x)); allin sx = sin(radians(x))
+  allin cy = cos(radians(y)); allin sy = sin(radians(y))
+  allin cz = cos(radians(z)); allin sz = sin(radians(z))
+  cashout each_point(s, jb (a, b, c)
+    allin b1 = b * cx - c * sx
+    allin c1 = b * sx + c * cx
+    allin a2 = a * cy + c1 * sy
+    allin c2 = c1 * cy - a * sy
+    cashout [a2 * cz - b1 * sz, a2 * sz + b1 * cz, c2]
+  bj)
+bj
+nfa Curls something that lies along x, so its two ends come up. degrees is how far it
+nfa turns from one end to the other. It needs points along the way to bend at.
+launch jb bend(s, degrees)
+  ape degrees == 0 jb cashout s bj
+  allin low = 1000000000.0
+  allin high = -1000000000.0
+  airdrop i in len(s.points) / 3 jb
+    rotate low = min(low, s.points[i * 3])
+    rotate high = max(high, s.points[i * 3])
+  bj
+  allin r = (high - low) / radians(degrees)
+  allin mid = (low + high) / 2
+  cashout each_point(s, jb (a, b, c)
+    allin t = (a - mid) / r
+    cashout [mid + (r - b) * sin(t), r - (r - b) * cos(t), c]
+  bj)
+bj
+nfa Adds its reflection on the other side of x = 0.
+launch jb mirror(s)
+  allin other = each_point(s, jb (a, b, c) cashout [-a, b, c] bj)
+  allin f = wholes(s.faces)
+  airdrop i in len(f) / 4 jb
+    rotate f[i * 4 + 1] = s.faces[i * 4 + 2]
+    rotate f[i * 4 + 2] = s.faces[i * 4 + 1]
+  bj
+  cashout join_shapes([s, Shape(other.points, f)])
+bj
+jb number_of(c) ape type(c) == "str" jb cashout ink(c) bj; cashout c bj
+nfa Paints all of it. c is "#e10600", or a name like "gold".
+launch jb color(s, c)
+  allin f = wholes(s.faces)
+  allin n = number_of(c)
+  airdrop i in len(f) / 4 jb rotate f[i * 4 + 3] = n bj
+  cashout Shape(s.points, f)
+bj
+
+nfa ---- putting them together ----
+
+nfa One shape from a list of them.
+launch jb join_shapes(shapes)
+  allin np = 0
+  allin nf = 0
+  airdrop s in shapes jb
+    rotate np += len(s.points)
+    rotate nf += len(s.faces)
+  bj
+  allin p = decimals(np)
+  allin f = wholes(nf)
+  rotate np = 0
+  rotate nf = 0
+  airdrop s in shapes jb
+    add(p, f, s.points, s.faces, np, nf)
+    rotate np += len(s.points)
+    rotate nf += len(s.faces)
+  bj
+  cashout Shape(p, f)
+bj
+jb add(p: decimals, f: wholes, from_p: decimals, from_f: wholes, at_p: whole, at_f: whole)
+  airdrop i in len(from_p) jb rotate p[at_p + i] = from_p[i] bj
+  allin first: whole = at_p / 3
+  airdrop i in len(from_f) / 4 jb
+    airdrop k in 3 jb rotate f[at_f + i * 4 + k] = from_f[i * 4 + k] + first bj
+    rotate f[at_f + i * 4 + 3] = from_f[i * 4 + 3]
+  bj
+bj
+nfa f(0), f(1) and so on, n of them, as one shape.
+launch jb repeat(n, f)
+  allin all = []
+  airdrop i in n jb push(all, f(i)) bj
+  cashout join_shapes(all)
+bj
+
+nfa ---- finishing ----
+
+jb unit(a)
+  allin l = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+  ape l == 0 jb cashout [0.0, 0.0, 0.0] bj
+  cashout [a[0] / l, a[1] / l, a[2] / l]
+bj
+nfa Square to the triangle a, b, c, and as long as twice its area.
+jb cross(a, b, c)
+  allin ux = b[0] - a[0]; allin uy = b[1] - a[1]; allin uz = b[2] - a[2]
+  allin vx = c[0] - a[0]; allin vy = c[1] - a[1]; allin vz = c[2] - a[2]
+  cashout [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+bj
+
+nfa points, normals and faces are for drawing and saving. paints lists the colors, and
+nfa inks and the fourth number of a face say which one.
+launch mint Model(points: decimals, normals: decimals, inks: wholes, faces: wholes, paints: list)
+
+nfa Works out which way every corner faces. Triangles that meet at less than 50 degrees
+nfa blend into each other, and sharper edges stay sharp. A point on a sharp edge, or
+nfa between two colors, becomes several.
+launch jb finish(s)
+  allin p = s.points
+  allin f = s.faces
+  allin count = len(f) / 4
+  allin places = {}
+  allin paints = []
+  allin paint_of = wholes(count)
+  airdrop i in count jb
+    allin k = str(f[i * 4 + 3])
+    ape not has(places, k) jb
+      rotate places[k] = len(paints)
+      push(paints, f[i * 4 + 3])
+    bj
+    rotate paint_of[i] = places[k]
+  bj
+  allin points = decimals(count * 9)
+  allin normals = decimals(count * 9)
+  allin inks = wholes(count * 3)
+  allin faces = wholes(count * 4)
+  allin n = corners(p, f, paint_of, points, normals, inks, faces, count)
+  cashout Model(slice(points, 0, n * 3), slice(normals, 0, n * 3), slice(inks, 0, n), faces, paints)
+bj
+jb corners(p: decimals, f: wholes, paint_of: wholes, points: decimals, normals: decimals, inks: wholes, faces: wholes, count: whole): whole
+  nfa Each triangle's own direction, twice as long as its area, and its length.
+  allin d = decimals(count * 4)
+  airdrop i in count jb
+    allin a: whole = f[i * 4] * 3
+    allin b: whole = f[i * 4 + 1] * 3
+    allin c: whole = f[i * 4 + 2] * 3
+    allin ux = p[b] - p[a]
+    allin uy = p[b + 1] - p[a + 1]
+    allin uz = p[b + 2] - p[a + 2]
+    allin vx = p[c] - p[a]
+    allin vy = p[c + 1] - p[a + 1]
+    allin vz = p[c + 2] - p[a + 2]
+    allin x = uy * vz - uz * vy
+    allin y = uz * vx - ux * vz
+    allin z = ux * vy - uy * vx
+    rotate d[i * 4] = x
+    rotate d[i * 4 + 1] = y
+    rotate d[i * 4 + 2] = z
+    rotate d[i * 4 + 3] = sqrt(x * x + y * y + z * z)
+  bj
+  nfa Which triangles touch each point: first says where a point's own part of touch begins.
+  allin many: whole = len(p) / 3
+  allin first = wholes(many + 1)
+  airdrop i in count jb airdrop k in 3 jb rotate first[f[i * 4 + k] + 1] += 1 bj bj
+  airdrop i in many jb rotate first[i + 1] += first[i] bj
+  allin next = wholes(many)
+  allin touch = wholes(count * 3)
+  airdrop i in count jb airdrop k in 3 jb
+    allin v: whole = f[i * 4 + k]
+    rotate touch[first[v] + next[v]] = i
+    rotate next[v] += 1
+  bj bj
+  nfa made holds the new points that came from each old one, laid out the same way.
+  allin made = wholes(count * 3)
+  allin new = wholes(many)
+  allin total: whole = 0
+  airdrop i in count jb
+    allin dx = d[i * 4]
+    allin dy = d[i * 4 + 1]
+    allin dz = d[i * 4 + 2]
+    allin near = 0.6427 * d[i * 4 + 3]
+    allin paint: whole = paint_of[i]
+    airdrop k in 3 jb
+      allin v: whole = f[i * 4 + k]
+      allin from: whole = first[v]
+      allin x = dx
+      allin y = dy
+      allin z = dz
+      airdrop j in first[v + 1] - from jb
+        allin o: whole = touch[from + j] * 4
+        allin ox = d[o]
+        allin oy = d[o + 1]
+        allin oz = d[o + 2]
+        ape o != i * 4 and dx * ox + dy * oy + dz * oz > near * d[o + 3] jb
+          rotate x += ox
+          rotate y += oy
+          rotate z += oz
+        bj
+      bj
+      allin l = sqrt(x * x + y * y + z * z)
+      ape l > 0.0 jb
+        rotate x /= l
+        rotate y /= l
+        rotate z /= l
+      bj fade jb rotate y = 1.0 bj
+      nfa Is there a new point like this already?
+      allin is: whole = -1
+      airdrop j in new[v] jb
+        allin o: whole = made[from + j]
+        ape inks[o] == paint jb
+          allin n: whole = o * 3
+          ape abs(normals[n] - x) + abs(normals[n + 1] - y) + abs(normals[n + 2] - z) < 0.0001 jb
+            rotate is = o
+            paperhands
+          bj
+        bj
+      bj
+      ape is < 0 jb
+        rotate is = total
+        rotate total += 1
+        rotate made[from + new[v]] = is
+        rotate new[v] += 1
+        airdrop c in 3 jb rotate points[is * 3 + c] = p[v * 3 + c] bj
+        rotate normals[is * 3] = x
+        rotate normals[is * 3 + 1] = y
+        rotate normals[is * 3 + 2] = z
+        rotate inks[is] = paint
+      bj
+      rotate faces[i * 4 + k] = is
+    bj
+    rotate faces[i * 4 + 3] = paint
+  bj
+  cashout total
+bj
+
+nfa The smallest and the largest x, y and z: [[x, y, z], [x, y, z]].
+launch jb bounds(m)
+  allin low = [1000000000.0, 1000000000.0, 1000000000.0]
+  allin high = [-1000000000.0, -1000000000.0, -1000000000.0]
+  airdrop i in len(m.points) jb
+    rotate low[i % 3] = min(low[i % 3], m.points[i])
+    rotate high[i % 3] = max(high[i % 3], m.points[i])
+  bj
+  cashout [low, high]
+bj
+nfa The same model for JBBJ3D to draw, with its middle at 0, 0, 0.
+launch jb show(m)
+  allin b = bounds(m)
+  allin p = decimals(len(m.points))
+  allin n = decimals(len(m.points))
+  airdrop i in len(p) / 3 jb
+    airdrop k in 3 jb
+      rotate p[i * 3 + k] = m.points[i * 3 + k] - (b[0][k] + b[1][k]) / 2
+      rotate n[i * 3 + k] = m.normals[i * 3 + k]
+    bj
+    nfa JBBJ3D's z goes the other way.
+    rotate p[i * 3 + 2] *= -1
+    rotate n[i * 3 + 2] *= -1
+  bj
+  nfa So its triangles go round the other way too.
+  allin f = wholes(m.faces)
+  airdrop i in len(f) / 4 jb
+    rotate f[i * 4 + 1] = m.faces[i * 4 + 2]
+    rotate f[i * 4 + 2] = m.faces[i * 4 + 1]
+  bj
+  allin paints = map(m.paints, jb (c) cashout hex(c) bj)
+  cashout mesh(p, n, f, shades_of(paints))
+bj
+jb hex(c)
+  allin out = ""
+  airdrop k in 6 jb
+    rotate out = slice("0123456789abcdef", c % 16, c % 16 + 1) + out
+    rotate c = c / 16
+  bj
+  cashout "#" + out
+bj
+nfa What give_model needs to save it as a .glb file.
+launch jb parts(m) cashout [m.points, m.normals, map(m.inks, jb (i) cashout m.paints[i] bj), m.faces] bj

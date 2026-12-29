@@ -17,7 +17,9 @@ h1,h2,h3{font-family:Anton,Impact,"Arial Narrow Bold",sans-serif;font-weight:400
 h2{font-size:clamp(32px,5vw,46px)}h3{font-size:22px}p{margin:0;max-width:68ch}
 .band{padding:clamp(28px,4vw,52px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
 button{font:700 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid #5d5d66;border-radius:6px;background:none;color:#fffdf5;cursor:pointer}
-button.go{background:var(--yellow);color:#0b0b0f;border-color:var(--yellow)}
+button.go,a.go{background:var(--yellow);color:#0b0b0f;border-color:var(--yellow)}
+a.go{display:inline-flex;align-items:center;font:700 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;text-decoration:none}
+a.go[hidden]{display:none}
 :focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
 code,pre,textarea{font-variant-ligatures:none}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -45,6 +47,7 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
 .given strong{margin-right:auto}
 .ed{border:2px solid #46464f;border-radius:8px;overflow:hidden;background:#17171d}
 .tabs{display:flex;border-bottom:2px solid #46464f}.tabs button{border:0;border-radius:0;font-size:15px;color:#b9b6aa}.tabs [aria-pressed=true]{color:#0b0b0f;background:#fffdf5}
+.tabs{overflow-x:auto}.tabs button{flex:none}
 .pad{overflow:auto;height:min(68vh,640px)}
 .stack{display:grid;width:max-content;min-width:100%;min-height:100%}
 .stack>*{grid-area:1/1;margin:0;padding:12px 14px;border:0;font:16px/1.500 var(--mono);white-space:pre;tab-size:2}
@@ -65,9 +68,10 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
       <button data-k="left" aria-label="Left"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M15 2v16L3 10z"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M5 2v16l12-8z"/></svg></button></div><div><button data-k="up" aria-label="Up"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M2 15h16L10 3z"/></svg></button><button data-k="down" aria-label="Down"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M2 5h16l-8 12z"/></svg></button><button class="act" data-k="action">Action</button></div></div>
     <div class="bar"><button class="go" id="run">Run</button><button id="pause">Pause</button><button id="replay">Replay</button><button id="reset">Undo my edits</button><span class="stat" id="stat"></span></div>
     <pre class="log" id="log" role="log"></pre>
+    <div class="given" id="model" hidden><div class="bar"><strong id="model-name"></strong><a class="go" id="model-file">Download</a></div></div>
     <div class="given" id="given" hidden><div class="bar"><strong id="given-name"></strong><button class="go" id="given-copy">Copy</button></div><pre id="given-text" tabindex="0"></pre></div>
   </div>
-  <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button><button id="tab-jbbjtorch" aria-pressed="false">JBBJTorch</button></div>
+  <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button><button id="tab-jbbjtorch" aria-pressed="false">JBBJTorch</button><button id="tab-jbbj3d" aria-pressed="false">JBBJ3D</button><button id="tab-jbbjclay" aria-pressed="false">JBBJclay</button></div>
     <div class="pad"><div class="stack"><pre id="paint" aria-hidden="true"></pre><textarea id="code" aria-label="Game code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div></div>
 </div></section>
 
@@ -86,6 +90,7 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 <script src="compile.js"></script>
 <script src="gpu.js"></script>
 <script src="sound.js"></script>
+<script src="glb.js"></script>
 <script src="play.js"></script>
 <script src="check.js"></script>
 <script src="expected.js"></script>
@@ -93,7 +98,7 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['digits', 'Digits (AI)'], ['pixels', 'Pixels (draw)'], ['sounds', 'Sound board'], ['tiny', 'Tiny platformer'], ['blank', 'Blank game']];
+const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['stall', 'Market stall (3D)'], ['digits', 'Digits (AI)'], ['pixels', 'Pixels (draw)'], ['sounds', 'Sound board'], ['tiny', 'Tiny platformer'], ['blank', 'Blank game']];
 const REF = [
   ['Drawing: the renderer, in jbbj', [
     ['clear(color)', 'Fills the screen. Colors are "#ffd60a", or names like "red", "sky" and "gold".'],
@@ -148,6 +153,16 @@ const REF = [
     ['torch.score(ai, inputs, answers)', 'How often it is right, from 0.0 to 1.0.'],
     ['torch.pack(ai), torch.unpack(text)', 'A net as text, to save and load. See Digits, and the JBBJTorch tab.'],
   ]],
+  ['3D: fork "jbbjclay" as clay', [
+    ['clay.box(w, h, d, soft)', 'A box, in meters. soft cuts its edges so they catch the light.'],
+    ['clay.turned([[radius, height], ...], sides)', 'Clay on a wheel: barrels, pots, apples. From the top down.'],
+    ['clay.tube([[x, y, z], ...], r, sides)', 'A pipe along some places. With 4 sides it is a bar.'],
+    ['clay.sheet(across, down, f)', 'Cloth. f(u, v) says where each part of it is.'],
+    ['clay.move, clay.turn, clay.bend, clay.mirror', 'Each gives a new shape. Turns are in degrees.'],
+    ['clay.color(s, "red")', 'Paints all of a shape.'],
+    ['clay.join_shapes([a, b]), clay.repeat(n, f)', 'One shape out of many.'],
+    ['give_model("stall", clay.parts(clay.finish(s)))', 'Shows a button that saves it as a .glb file. See Market stall.'],
+  ]],
   ['New in the language', [
     ['0.5', 'Decimals. 7 / 2 is still 3, and 7.0 / 2 is 3.5.'],
     ['mint Player(x, y, hp = 3)', 'A new type. Player(10, 20) makes one, and p.hp reads a field. A misspelled field is an error.'],
@@ -199,6 +214,17 @@ const host = {
   gpu,
   load(k) { try { mem[slot(k)] ??= JSON.parse(localStorage.getItem(slot(k))); } catch {} return mem[slot(k)] ?? null; },
   save(k, v) { mem[slot(k)] = v; try { localStorage.setItem(slot(k), JSON.stringify(v)); } catch {} },
+  // A 3D model, as a file for Godot, Blender and the like.
+  giveModel(name, parts) {
+    const file = `${name.replace(/[^\w -]+/g, '').trim() || 'model'}.glb`, data = makeGlb(name, parts), a = $('model-file');
+    if (a.href) URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }));
+    a.download = file;
+    $('model').hidden = false;
+    // Pages shown inside another one often can't save files.
+    a.hidden = self !== top;
+    $('model-name').textContent = `${file}, ${Math.ceil(data.length / 1024)} KB${a.hidden ? ". This view can't save files" : ''}`;
+  },
   give(name, text) {
     $('given').hidden = false;
     $('given-name').textContent = name;
@@ -226,7 +252,7 @@ try { compiler.build('return 1')(); } catch { compiler = null; }
 function boot(from = null) {
   cancelAnimationFrame(raf);
   speaker.quiet(); speaker.hold(false);
-  paused = false; $('pause').textContent = 'Pause'; $('log').textContent = ''; $('given').hidden = true;
+  paused = false; $('pause').textContent = 'Pause'; $('log').textContent = ''; $('given').hidden = $('model').hidden = true;
   for (const k of BUTTONS) keys[k] = fresh[k] = false;
   paint();
   next = from && jodot.inputs(from);
@@ -302,8 +328,8 @@ for (const b of $('pads').querySelectorAll('button')) {
 
 // ---- editor ----
 
-const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch'];
-const BUILT = new Set(['every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch', 'jbbj3d', 'jbbjclay'];
+const BUILT = new Set(['every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';
@@ -399,7 +425,7 @@ const start = async (data) => {
   if (!s) try { s = JSON.parse(localStorage.getItem('jbbjodot')); } catch {}
   edits = (s && s.edits) || {};
   try {
-    await Promise.all(['jbbjodot', 'render', 'jbbjtorch', ...GAMES.map((x) => x[0])].map(async (f) => {
+    await Promise.all([...TABS.slice(1), ...GAMES.map((x) => x[0])].map(async (f) => {
       const r = await fetch(f + '.txt');
       if (!r.ok) throw new Error(f);
       src[f] = (await r.text()).trimEnd() + '\n';

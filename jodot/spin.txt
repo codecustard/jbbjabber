@@ -1,8 +1,7 @@
-nfa Spin. A 3D renderer in one file, with no 3D help from the browser.
+nfa Spin. Three models, drawn by JBBJ3D with no 3D help from the browser.
 nfa Drag to turn it. Up and down zoom, left and right change the model.
 fork "jbbjodot"
-
-nfa ---- colors: 32 shades of each, from shadow to shine ----
+fork "jbbj3d"
 
 allin paints = ["#a5632a", "#ffd60a", "#fffdf5", "#0b0b0f", "#e10600", "#d99a55", "#ff8fc7", "#8fd3ff", "#4fae5a", "#cfcabb"]
 allin BAG = 0
@@ -14,20 +13,11 @@ allin DOUGH = 5
 allin PINK = 6
 allin ROCK = 9
 
-allin shades: wholes = wholes(len(paints) * 32)
-airdrop i in len(paints) jb
-  allin c = ink(paints[i])
-  airdrop s in 32 jb
-    nfa The first 24 go from dark to the color, the last 8 from there to white.
-    allin dark = mix(ink("#120c24"), c, 40 + min(s, 23) * 9)
-    rotate shades[i * 32 + s] = mix(dark, 16777215, max(0, s - 23) * 22)
-  bj
-bj
+allin shades = shades_of(paints)
 
 nfa ---- models: points, and triangles that join them ----
 
-nfa points and normals hold x, y, z in turn. faces holds three points and a color.
-mint Model(name, points: decimals, normals: decimals, faces: wholes)
+mint Model(name, mesh)
 
 allin points = []
 allin faces = []
@@ -67,7 +57,7 @@ jb finish(name)
   bj
   rotate points = []
   rotate faces = []
-  cashout Model(name, p, n, f)
+  cashout Model(name, mesh(p, n, f, shades))
 bj
 
 allin TURN = 6.283185307179586
@@ -209,98 +199,9 @@ jb moon()
   cashout finish("the moon, finally")
 bj
 
-nfa ---- the renderer ----
-
-nfa How near the closest thing drawn at each pixel is. Bigger is nearer.
-allin depth: decimals = decimals(320 * 240)
-
-nfa Turns every point and puts it on the screen. out holds four numbers a point:
-nfa where it is across and down, how near it is, and how lit it is.
-jb place(m, out: decimals, yaw: decimal, pitch: decimal, away: decimal)
-  allin p: decimals = m.points
-  allin n: decimals = m.normals
-  allin cy = cos(yaw)
-  allin sy = sin(yaw)
-  allin cp = cos(pitch)
-  allin sp = sin(pitch)
-  allin count: whole = len(p) / 3
-  airdrop i in count jb
-    allin at = i * 3
-    allin z = p[at + 2] * cy - p[at] * sy
-    allin near = 1.0 / (p[at + 1] * sp + z * cp + away)
-    rotate out[i * 4] = 160.0 + (p[at] * cy + p[at + 2] * sy) * 300.0 * near
-    rotate out[i * 4 + 1] = 120.0 - (p[at + 1] * cp - z * sp) * 300.0 * near
-    rotate out[i * 4 + 2] = near
-
-    nfa The light is up, to the left and behind you.
-    allin nz = n[at + 2] * cy - n[at] * sy
-    allin lit = (n[at + 1] * cp - nz * sp) * 0.6 - (n[at] * cy + n[at + 2] * sy) * 0.48 - (n[at + 1] * sp + nz * cp) * 0.64
-    allin glow = 5.0 + max(0.0, lit) * 18.0
-    ape lit > 0.86 jb rotate glow += (lit - 0.86) * 56.0 bj
-    rotate out[i * 4 + 3] = glow
-  bj
-bj
-
-nfa Fills one triangle. Each edge gets a number that's positive on its inside, so
-nfa a pixel is in the triangle when all three are.
-jb triangle(a: whole, b: whole, c: whole, color: whole, v: decimals, near: decimals, colors: wholes)
-  allin ax = v[a]
-  allin ay = v[a + 1]
-  allin bx = v[b]
-  allin by = v[b + 1]
-  allin cx = v[c]
-  allin cy = v[c + 1]
-  allin area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-  ape area < 0.01 jb cashout bj
-  allin x0: whole = max(0, floor(min(ax, min(bx, cx))))
-  allin x1: whole = min(319, floor(max(ax, max(bx, cx))) + 1)
-  allin y0: whole = max(0, floor(min(ay, min(by, cy))))
-  allin y1: whole = min(239, floor(max(ay, max(by, cy))) + 1)
-
-  nfa How much each number changes for one step right, and at the start of a row.
-  allin da = (by - cy) / area
-  allin db = (cy - ay) / area
-  allin z = v[c + 2]
-  allin za = v[a + 2] - z
-  allin zb = v[b + 2] - z
-  allin l = v[c + 3]
-  allin la = v[a + 3] - l
-  allin lb = v[b + 3] - l
-  allin y: whole = y0
-  hodl y <= y1 jb
-    allin wa = ((cx - bx) * (y - by) - (cy - by) * (x0 - bx)) / area
-    allin wb = ((ax - cx) * (y - cy) - (ay - cy) * (x0 - cx)) / area
-    allin i: whole = y * 320 + x0
-    allin stop: whole = i + x1 - x0
-    hodl i <= stop jb
-      ape wa >= 0.0 and wb >= 0.0 and wa + wb <= 1.0 jb
-        allin d = z + wa * za + wb * zb
-        ape d > near[i] jb
-          rotate near[i] = d
-          rotate px[i] = colors[color + floor(l + wa * la + wb * lb + (i + y) % 2 * 0.5)]
-        bj
-      bj
-      rotate wa += da
-      rotate wb += db
-      rotate i += 1
-    bj
-    rotate y += 1
-  bj
-bj
-
-jb render(m, out: decimals, near: decimals)
-  allin f: wholes = m.faces
-  allin count: whole = len(f) / 4
-  airdrop i in count jb
-    triangle(f[i * 4] * 4, f[i * 4 + 1] * 4, f[i * 4 + 2] * 4, f[i * 4 + 3] * 32, out, near, shades)
-  bj
-bj
-
 nfa ---- the show ----
 
 allin models = [money_bag(), donut(), moon()]
-allin spots = []
-airdrop m in models jb push(spots, decimals(len(m.points) / 3 * 4)) bj
 allin which = 0
 allin yaw = 0.0
 allin pitch = -0.35
@@ -334,9 +235,7 @@ every_frame(jb (dt)
   rotate pitch = max(-1.4, min(pitch + push_y, 1.4))
 
   airdrop y in 24 jb fill(0, y * 10, 320, y * 10 + 10, backdrop[y]) bj
-  rotate depth = decimals(320 * 240)
   allin m = models[which]
-  place(m, spots[which], yaw, pitch, away)
-  render(m, spots[which], depth)
-  text($"{m.name}: {len(m.faces) / 4} triangles", 160, 228, 9, "#fffdf5")
+  draw_meshes([m.mesh], yaw, pitch, away)
+  text($"{m.name}: {len(m.mesh.faces) / 4} triangles", 160, 228, 9, "#fffdf5")
 bj)

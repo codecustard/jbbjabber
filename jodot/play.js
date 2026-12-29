@@ -32,6 +32,7 @@
   // host: what the page does with it, all optional: beep(pitch, secs), save(k, v),
   // sound(part), hum(name, wave, pitch, volume),
   // give(name, text): text for the player to copy,
+  // giveModel(name, { points, normals, colors, faces }): a 3D model to download,
   // load(k), gpu(shader, inputs, px): draws and gives true, or false if it can't;
   // loads: from a recording, instead of calling host.load.
   function play({ jbbj, compiler, code, modules, seed = Math.floor(Math.random() * 2 ** 53), host = {}, loads = null }) {
@@ -113,6 +114,16 @@
         if (host.give) host.give(name, text);
         return null;
       }],
+      give_model: [2, ([name, parts], l, c) => {
+        c.text(name, 'give_model', l);
+        const p = c.list(parts, 'give_model', l), [points, normals, colors, faces] = p, many = points && points.length;
+        const fits = p.length === 4 && points instanceof Float64Array && normals instanceof Float64Array && faces instanceof Int32Array && Array.isArray(colors)
+          && many > 0 && many % 3 === 0 && normals.length === many && colors.length === many / 3 && faces.length > 0 && faces.length % 4 === 0
+          && colors.every((x) => Number.isInteger(x) && x >= 0 && x <= 0xffffff) && faces.every((x, i) => i % 4 === 3 || (x >= 0 && x < many / 3));
+        if (!fits) c.rug('give_model needs what clay.parts(model) gives', l);
+        if (host.giveModel) host.giveModel(name, { points, normals, colors, faces });
+        return null;
+      }],
       save: [2, ([k, v], l, c) => {
         c.text(k, 'save', l);
         if (typeof v !== 'number' && typeof v !== 'string' && typeof v !== 'boolean') c.rug('save keeps a whole num, a str or a bool', l);
@@ -129,12 +140,12 @@
 
     // draw_frame runs as often as the screen can show it, which differs between devices.
     // So nothing in it may change how the game goes, or a recording would come out different.
-    for (const k of ['every_frame', 'draw_frame', 'after', 'pressed', 'beep', 'sound', 'hum', 'give', 'save', 'load']) {
+    for (const k of ['every_frame', 'draw_frame', 'after', 'pressed', 'beep', 'sound', 'hum', 'give', 'give_model', 'save', 'load']) {
       const [n, f] = natives[k];
       natives[k] = [n, (args, l, c) => (drawing ? c.rug(`${k} belongs in every_frame. draw_frame is only for drawing`, l) : f(args, l, c))];
     }
 
-    const session = jbbj.start(code, { natives, modules, prelude: 'render', compiler, liquidity: 3e7, seed });
+    const session = jbbj.start(code, { natives, modules, prelude: 'render', compiler, liquidity: compiler ? 1e8 : 3e7, seed });
     Object.assign(game, {
       tape, first: session, draws: Boolean(drawer),
       // Is there anything left to do?

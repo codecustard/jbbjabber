@@ -16,6 +16,18 @@
   const SLOT = { steps: 0, limit: 1, depth: 2, heap: 3, end: 4, site: 5, a: 6, b: 7 };
   const CALLS = 64; // where the calls we're in are kept, 4 bytes each
 
+  // Is x sure to be small, because of min and max with plain numbers in them?
+  function range(x) {
+    if (x.e === 'lit' && !Number.isNaN(Number(x.v)) && typeof x.v !== 'boolean' && typeof x.v !== 'string') return [Number(x.v), Number(x.v)];
+    if (x.e === 'neg') { const [a, b] = range(x.a); return [-b, -a]; }
+    if (x.e === 'call' && x.native && (x.f.name === 'min' || x.f.name === 'max')) {
+      const [a, b] = x.args.map(range), f = Math[x.f.name];
+      return [f(a[0], b[0]), f(a[1], b[1])];
+    }
+    return [-Infinity, Infinity];
+  }
+  const clamped = (x) => range(x).every((v) => Math.abs(v) < 2 ** 52);
+
   class No extends Error {}
   const no = (why, line) => { throw new No(`${why} (line ${line})`); };
 
@@ -36,6 +48,8 @@
       walk(st.def.body, (x) => {
         if (x.global) { info.needs.add(x.global); if (x.global.fixed === undefined) { info.outer.add(x.global); if (!x.global.hint) info.guess = true; } }
         if ((x.e === 'bin' || x.s === 'rotate' && x.target.e === 'name') && '+-*'.includes(x.op || ' ') && (x.t === 'int' || x.t === 'small') && !x.strict) info.guess = true;
+        // A decimal that's rounded can be too big a whole number for here, unless it's clamped first.
+        if (x.e === 'call' && x.native && (x.f.name === 'floor' || x.f.name === 'round') && x.args[0].t === 'decimal' && !clamped(x.args[0])) info.guess = true;
         if (x.direct) { info.calls.add(x.direct.def); info.needs.add(x.direct); }
         if (x.s === 'airdrop' || x.s === 'hodl') info.loops = true;
       });
@@ -339,6 +353,14 @@
             const [p, y] = once(args[0]), [q, z] = once(args[1]);
             return seq([...p, ...q], { op: 'pick', c: bin(name === 'min' ? 'le' : 'ge', y, z, 'b'), a: y, b: z, t: 'i' });
           }
+          if ((name === 'floor' || name === 'round') && 'if'.includes(args[0].t)) {
+            if (args[0].t === 'i') return args[0];
+            const [p, y] = once(args[0]), [q, low] = once({ op: 'floor', a: y, t: 'f' }), half = { op: 'const', t: 'f', v: 0.5 };
+            const n = name === 'floor' ? low : { op: 'pick', c: bin('ge', bin('sub', y, low), half, 'b'), a: bin('add', low, { op: 'const', t: 'f', v: 1 }), b: low, t: 'f' };
+            if (clamped(x.args[0])) return seq([...p, ...q], { op: 'toI', a: n, t: 'i' });
+            const [r, m] = once(n);
+            return seq([...p, ...q, ...r, unless(bin('le', { op: 'abs', a: m, t: 'f' }, { op: 'const', t: 'f', v: 9007199254740991 }, 'b'), fail(WHOLE, l))], { op: 'toI', a: m, t: 'i' });
+          }
           if (name === 'len') return { op: 'len', a: 'wd'.includes(args[0].t) ? args[0] : no('only packed lists so far', l), t: 'i' };
           if (name === 'abs' && 'if'.includes(args[0].t)) {
             if (args[0].t === 'f') return { op: 'abs', a: args[0], t: 'f' };
@@ -466,6 +488,8 @@
         case 'get': return [0x20, ...u(x.n)];
         case 'seq': return [...x.stmts.flatMap(stmt), ...expr(x.x)];
         case 'toF': return [...expr(x.a), 0xb9];
+        case 'toI': return [...expr(x.a), 0xb0];
+        case 'floor': return [...expr(x.a), 0x9c];
         case 'not': return [...expr(x.a), 0x45];
         case 'neg': return [...expr(x.a), ...(x.t === 'V' ? [0xfd, 0xed, 1] : [0x9a])];
         case 'both': return [...expr(x.a), 0xfd, 0x14];
