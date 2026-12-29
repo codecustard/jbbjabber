@@ -23,7 +23,7 @@ draw_frame(jb () clear("sky"); draw_meshes([seen], yaw, -0.3, 3.0) bj)
 - Meters, and degrees for turns. x is right, y is up, and the front faces +z. Stand it on y = 0.
 - Every step gives a new shape and leaves the old one alone, so keep what it gives you.
 - Make a part around 0, 0, 0, then turn it, then move it.
-- `7 / 2` is `3` in jbbj. Hint your sizes, `allin WIDE: decimal = 4`, and write `7.0 / 2` for a half.
+- `/` gives a decimal and `//` a whole number: `7 / 2` is `3.5`, `7 // 2` is `3`. Use `//` for places in a list and for counts.
 - Work out places from a few sizes at the top, so changing one still gives a model that fits.
 
 **Make a shape**

@@ -85,6 +85,7 @@ const LESSONS = [
       inputs: Array.from({ length: 100 }, (_, i) => String(i + 1)),
       grader(out, input) {
         const calls = [...out.matchAll(/is it (\d+)\?/g)].map((m) => m[1]);
+        if (/is it \d+\.\d/.test(out)) return 'It called a number with a decimal point. Divide with // and it stays whole.';
         const said = /called it in (\d+)$/.exec(out);
         if (!said) return 'With a top of ' + input + ', the last line should say "called it in" and the number of calls.';
         if (calls[calls.length - 1] !== input) return `With a top of ${input}, the bot's last call has to be ${input}.`;
@@ -92,8 +93,8 @@ const LESSONS = [
         if (calls.length > 7) return `With a top of ${input}, it took ${calls.length} calls. The limit is 7.`;
         return null;
       },
-      solutionFrom: ['allin call = low', 'allin call = (low + high) / 2'],
-      hint: 'Every wrong call tells you "higher" or "lower". Call the middle and each answer throws away half the numbers. The middle of low and high is (low + high) / 2.',
+      solutionFrom: ['allin call = low', 'allin call = (low + high) // 2'],
+      hint: 'Every wrong call tells you "higher" or "lower". Call the middle and each answer throws away half the numbers. The middle of low and high is (low + high) // 2. The double slash divides and drops what is left over, so a call is never 50.5.',
       win: 'That trick is called binary search. It finds one name in a sorted list of a million in about 20 looks, and databases lean on the same idea. You built it in lesson 1.',
     },
   },
@@ -102,14 +103,15 @@ const LESSONS = [
     title: 'Going all in',
     lead: 'A variable is a name for a value. Use allin to create one and rotate to change it. After that, the name works anywhere the value would.',
     points: [
-      ['num', 'a number, like 5 or -200. Whole numbers stay whole, so 7 / 2 is 3. Write 7.0 / 2 to get 3.5.'],
+      ['num', 'a number, like 5, -200 or 2.5.'],
+      ['7 / 2', 'is 3.5. Dividing with / always gives a decimal. Use // to drop what is left over and get a whole number, so 7 // 2 is 3.'],
       ['str', 'text, short for string. "5" is a str, even though it looks like a number.'],
-      ['rotate x += 3', 'is short for rotate x = x + 3. It also works with -=, *=, /= and %=.'],
+      ['rotate x += 3', 'is short for rotate x = x + 3. It also works with -=, *=, /=, //= and %=.'],
       ['input()', 'is what the user typed. It is always text, so wrap it in num( ) to do maths with it.'],
     ],
     demo: {
-      code: 'allin coins = 5\nallin price = 20\nshill "worth: " + coins * price\n\nrotate coins += 3\nshill "bought the dip: " + coins * price\n\nshill type(coins)\nshill type("5")\nshill 7 / 2',
-      python: 'coins = 5\nprice = 20\nprint("worth: " + str(coins * price))\n\ncoins += 3\nprint("bought the dip: " + str(coins * price))\n\nprint(type(coins))\nprint(type("5"))\nprint(7 // 2)',
+      code: 'allin coins = 5\nallin price = 20\nshill "worth: " + coins * price\n\nrotate coins += 3\nshill "bought the dip: " + coins * price\n\nshill type(coins)\nshill type("5")\nshill 7 / 2\nshill 7 // 2',
+      python: 'coins = 5\nprice = 20\nprint("worth: " + str(coins * price))\n\ncoins += 3\nprint("bought the dip: " + str(coins * price))\n\nprint(type(coins))\nprint(type("5"))\nprint(7 / 2)\nprint(7 // 2)',
       note: 'Python uses = for both creating and changing. jbbj makes you say which one you mean, so a typo becomes an error and not a second variable.',
     },
     fixes: [
@@ -264,30 +266,30 @@ const LESSONS = [
       },
       {
         id: 'functions-2', title: 'Said it, didn\'t give it', goal: 'The fee is a quarter. It should print 75 and nothing else.',
-        code: 'jb fee(amount)\n  shill amount / 4\nbj\n\nshill 100 - fee(100)', solution: 'jb fee(amount)\n  cashout amount / 4\nbj\n\nshill 100 - fee(100)', tests: [{ out: '75' }],
+        code: 'jb fee(amount)\n  shill amount // 4\nbj\n\nshill 100 - fee(100)', solution: 'jb fee(amount)\n  cashout amount // 4\nbj\n\nshill 100 - fee(100)', tests: [{ out: '75' }],
         must: [[/fee\s*\(\s*100\s*\)/, 'Keep the last line using fee(100).']],
         hint: 'It shows 25 on the screen, but 100 - needs a value to take away. One word is wrong.',
       },
       {
         id: 'functions-3', title: 'One argument short', goal: 'It should print 10 and then 40. When nobody says a percent, it should be 5.',
-        code: 'jb cut(amount, percent)\n  cashout amount * percent / 100\nbj\n\nshill cut(200)\nshill cut(200, 20)', solution: 'jb cut(amount, percent = 5)\n  cashout amount * percent / 100\nbj\n\nshill cut(200)\nshill cut(200, 20)', tests: [{ out: '10\n40' }],
+        code: 'jb cut(amount, percent)\n  cashout amount * percent // 100\nbj\n\nshill cut(200)\nshill cut(200, 20)', solution: 'jb cut(amount, percent = 5)\n  cashout amount * percent // 100\nbj\n\nshill cut(200)\nshill cut(200, 20)', tests: [{ out: '10\n40' }],
         must: [[/shill cut\(200\)/, 'Leave shill cut(200) as it is. Change the function so it works.']],
         hint: 'Give percent a default, the way greet has word = "gm".',
       },
     ],
     build: {
       id: 'functions-build', title: 'The cope machine',
-      goal: 'Finish grow. Every year it adds percent of the coins to the coins, and after all the years it cashes out how many there are. Everything stays a whole number.',
+      goal: 'Finish grow. Every year it adds percent of the coins to the coins, and after all the years it cashes out how many there are. Everything stays a whole number, so divide with //.',
       input: '100',
       expect: 'after 1 year: 107\nafter 10 years: 190\nafter 30 years: 717',
       code: 'jb grow(coins, percent, years)\n  nfa your code here\nbj\n\nallin coins = num(input())\nshill "after 1 year: " + grow(coins, 7, 1)\nshill "after 10 years: " + grow(coins, 7, 10)\nshill "after 30 years: " + grow(coins, 7, 30)',
-      solution: 'jb grow(coins, percent, years)\n  airdrop year in years jb\n    rotate coins += coins * percent / 100\n  bj\n  cashout coins\nbj\n\nallin coins = num(input())\nshill "after 1 year: " + grow(coins, 7, 1)\nshill "after 10 years: " + grow(coins, 7, 10)\nshill "after 30 years: " + grow(coins, 7, 30)',
+      solution: 'jb grow(coins, percent, years)\n  airdrop year in years jb\n    rotate coins += coins * percent // 100\n  bj\n  cashout coins\nbj\n\nallin coins = num(input())\nshill "after 1 year: " + grow(coins, 7, 1)\nshill "after 10 years: " + grow(coins, 7, 10)\nshill "after 30 years: " + grow(coins, 7, 30)',
       tests: [100, 0, 1000, 12345].map((n) => {
         const grow = (c, years) => { for (let i = 0; i < years; i++) c += Math.floor((c * 7) / 100); return c; };
         return { in: String(n), out: `after 1 year: ${grow(n, 1)}\nafter 10 years: ${grow(n, 10)}\nafter 30 years: ${grow(n, 30)}` };
       }),
       must: [[/jb grow\s*\(/, 'Keep grow as a function.']],
-      hint: 'Loop once per year. Inside, the new coins are coins * percent / 100, so add that on. The cashout goes after the loop: inside it, you would leave after one year.',
+      hint: 'Loop once per year. Inside, the new coins are coins * percent // 100, so add that on. The cashout goes after the loop: inside it, you would leave after one year.',
       win: 'Three times the years gave you far more than three times the growth, because the extra coins grow too. That is compound interest. No real thing goes up 7% every single year, which is why it is called the cope machine.',
     },
   },
@@ -353,7 +355,7 @@ const LESSONS = [
       ['dyor test, "why"', 'breaks it on purpose if the test is bearish. Use it to stop bad numbers before they do damage.'],
     ],
     demo: {
-      code: 'jb share(coins, people)\n  dyor people > 0, "nobody to share with"\n  cashout coins / people\nbj\n\nairdrop word in ["4", "lots", "0", "5"] jb\n  degen jb\n    shill share(100, num(word))\n  bj cooked e jb\n    shill e\n  bj\nbj\nshill "still alive"',
+      code: 'jb share(coins, people)\n  dyor people > 0, "nobody to share with"\n  cashout coins // people\nbj\n\nairdrop word in ["4", "lots", "0", "5"] jb\n  degen jb\n    shill share(100, num(word))\n  bj cooked e jb\n    shill e\n  bj\nbj\nshill "still alive"',
       python: 'def share(coins, people):\n    assert people > 0, "nobody to share with"\n    return coins // people\n\nfor word in ["4", "lots", "0", "5"]:\n    try:\n        print(share(100, int(word)))\n    except Exception as e:\n        print(e)\nprint("still alive")',
       note: 'Two of the four broke, and the program carried on. Look at "lots": num doesn\'t complain, it just gives rekt, and line 2 breaks when it compares that with 0. Python stops at the conversion instead, and words its messages differently.',
     },

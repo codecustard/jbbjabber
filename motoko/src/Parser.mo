@@ -136,7 +136,8 @@ module {
         label go loop {
           let op : Ast.Op = switch (peek()) {
             case (#sym "*") #mul;
-            case (#sym "/") #div;
+            case (#sym "//") #div;
+            case (#sym "/") return failAt("this version has no decimals, so use // to divide", line());
             case (#sym "%") #mod;
             case _ break go;
           };
@@ -321,7 +322,8 @@ module {
               case (#sym "+=") ?#add;
               case (#sym "-=") ?#sub;
               case (#sym "*=") ?#mul;
-              case (#sym "/=") ?#div;
+              case (#sym "//=") ?#div;
+              case (#sym "/=") return failAt("this version has no decimals, so use // to divide", line());
               case (#sym "%=") ?#mod;
               case _ null;
             };

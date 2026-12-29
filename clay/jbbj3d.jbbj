@@ -22,7 +22,7 @@ nfa points and normals hold x, y, z in turn. faces holds three points and a colo
 nfa a place in the paints that shades were made from. Points go clockwise, seen from
 nfa outside. spots is room to work in.
 launch mint Mesh(points: decimals, normals: decimals, faces: wholes, shades: wholes, spots: decimals)
-launch jb mesh(points, normals, faces, shades) cashout Mesh(points, normals, faces, shades, decimals(len(points) / 3 * 4)) bj
+launch jb mesh(points, normals, faces, shades) cashout Mesh(points, normals, faces, shades, decimals(len(points) // 3 * 4)) bj
 
 nfa ---- the renderer ----
 
@@ -36,7 +36,7 @@ jb place(p: decimals, n: decimals, out: decimals, yaw: decimal, pitch: decimal, 
   allin sy = sin(yaw)
   allin cp = cos(pitch)
   allin sp = sin(pitch)
-  allin count: whole = len(p) / 3
+  allin count: whole = len(p) // 3
   airdrop i in count jb
     allin at = i * 3
     allin z = p[at + 2] * cy - p[at] * sy
@@ -106,7 +106,7 @@ jb triangle(a: whole, b: whole, c: whole, color: whole, v: decimals, near: decim
 bj
 
 jb render(f: wholes, out: decimals, near: decimals, shades: wholes)
-  allin count: whole = len(f) / 4
+  allin count: whole = len(f) // 4
   airdrop i in count jb
     triangle(f[i * 4] * 4, f[i * 4 + 1] * 4, f[i * 4 + 2] * 4, f[i * 4 + 3] * 32, out, near, shades)
   bj

@@ -164,7 +164,7 @@ const REF = [
     ['give_model("stall", clay.parts(clay.finish(s)))', 'Shows a button that saves it as a .glb file. See Market stall.'],
   ]],
   ['New in the language', [
-    ['0.5', 'Decimals. 7 / 2 is still 3, and 7.0 / 2 is 3.5.'],
+    ['7 / 2, 7 // 2', '3.5 and 3. / always gives a decimal, and // drops what is left over. Before 0.10, / did both jobs.'],
     ['mint Player(x, y, hp = 3)', 'A new type. Player(10, 20) makes one, and p.hp reads a field. A misspelled field is an error.'],
     ['shader glow(x, y) jb ... bj', 'Works out the color of one pixel and cashes out rgb(red, green, blue), each from 0.0 to 1.0. Numbers and maths only. For looks, never for scores or rules.'],
     ['$"hp {p.hp}"', 'Puts values inside text. Any maths or call works between { and }.'],

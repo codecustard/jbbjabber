@@ -3,7 +3,9 @@
 // language rules (types, errors, step limit) live in the runtime it calls, R.
 (function (root) {
   const wasm = typeof module !== 'undefined' ? require('./wasm.js') : root.jbbjWasm;
-  const OPS = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'mod', '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
+  const OPS = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '//': 'idiv', '%': 'mod', '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
+
+  const DIVIDES = new Set(['/', '//', '%']);
 
   const MAX_CALLS = 2000; // as in jbbj.js
 
@@ -97,7 +99,7 @@
         if (op === '%') return nonzero ? `(${a} % ${b})` : `remainder(${a}, ${b}, ${l})`;
         return `((d = ${a} ${op} ${b}) - d === 0 ? d : toobig(${l}))`;
       }
-      if (op === '/') return nonzero ? `(Math.trunc(${a} / ${b}) + 0)` : `divideWhole(${a}, ${b}, ${l})`;
+      if (op === '//') return nonzero ? `(Math.trunc(${a} / ${b}) + 0)` : `divideWhole(${a}, ${b}, ${l})`;
       if (op === '%') return nonzero ? `(${a} % ${b} + 0)` : `modulo(${a}, ${b}, ${l})`;
       return `((d = ${a} ${op} ${b}) <= SAFE && d >= -SAFE ? d${op === '*' ? ' + 0' : ''} : toowhole(${l}))`;
     }
@@ -111,15 +113,15 @@
     // ta and tb, by is the tree b came from, and t is what's known about the answer.
     function calc(op, a, ta, b, tb, t, strict, l, by) {
       const slow = (p, q) => `${OPS[op]}(${box(p, ta)}, ${box(q, tb)}, ${l})`;
-      if (t === 'decimal' && (op === '*' || op === '-') && (ta === 'decimal' && !tb || tb === 'decimal' && !ta)) {
+      if (t === 'decimal' && (op === '*' || op === '-' || op === '/') && (ta === 'decimal' && !tb || tb === 'decimal' && !ta)) {
         // One side is a decimal. The other is nearly always some kind of small number.
         const p = temp(), q = temp(), x = ta ? q : p;
         return `(${p} = ${a}, ${q} = ${b}, (typeof ${x} === 'number' || ${x} instanceof Dec) && (d = ${ta ? p : `raw(${p})`} ${op} ${tb ? q : `raw(${q})`}) - d === 0 ? d : raw(${slow(p, q)}))`;
       }
       if (!t || !isNumber(ta) || !isNumber(tb)) return t === 'decimal' ? `raw(${slow(a, b)})` : slow(a, b);
       if (t === 'decimal') return maths(op, ta === 'int' ? `Number(${a})` : a, tb === 'int' ? `Number(${b})` : b, t, l, by);
-      if (isWhole(ta) && isWhole(tb) && (strict || op === '/' || op === '%')) return maths(op, a, b, 'whole', l, by);
-      if (op === '/' || op === '%') return slow(a, b);
+      if (isWhole(ta) && isWhole(tb) && (strict || op === '//' || op === '%')) return maths(op, a, b, 'whole', l, by);
+      if (op === '//' || op === '%') return slow(a, b);
       // Whole numbers with no hint can grow as big as they like. Nearly all stay small.
       let first = '';
       if (!plain(b)) {
@@ -441,7 +443,7 @@
     function rotateInside({ target: { a, i }, op, x }, sc, l) {
       const o = bind('o'), at = bind('at'), w = bind('w');
       const slow = (k) => (op ? `setop(${o}, ${k}, ${box(w, x.t)}, ${OPS[op]}, ${l})` : `set(${o}, ${k}, ${box(w, x.t)}, ${l})`);
-      if (isPacked(a.t) && isInt(i.t) && (a.t === 'decimals' ? isNumber(x.t) : isInt(x.t) && op !== '/' && op !== '%')) {
+      if (isPacked(a.t) && isInt(i.t) && (a.t === 'decimals' ? isNumber(x.t) && op !== '//' : isInt(x.t) && !DIVIDES.has(op))) {
         const now = op ? `${o}[${at}] ${op} ${w}` : w;
         const ok = a.t === 'decimals' ? (op ? `(d = ${now}) - d === 0` : '') : `${x.t === 'int' ? `typeof ${w} === 'number' && ` : ''}(d = ${now}, (d | 0) === d)`;
         const fast = quick(i, sc), where = fast && i.e === 'bin' ? `(u = ${fast}) <= SAFE ? u : ${code(i, sc)}` : code(i, sc);
@@ -455,8 +457,8 @@
         const free = op ? `${OPS[op]}(${f}, ${box(w, x.t)}, ${l})` : box(w, x.t);
         if (sure && !hint) return `${start}${f} = ${free}; }\n`;
         if (sure && !op && (ft === 'decimal' ? isNumber(x.t) && x.t !== 'int' : ft === 'whole' ? isWhole(x.t) : x.t && ft === x.t)) return `${start}${f} = ${box(w, ft)}; }\n`;
-        if (sure && op && ft === 'decimal' && isNumber(x.t) && x.t !== 'int') return `${start}if ((d = raw(${f}) ${op} ${w}) - d === 0) ${f} = made(d); else ${slow(q(k))}; }\n`;
-        if (sure && op && ft === 'whole' && isWhole(x.t) && op !== '/' && op !== '%') return `${start}if ((d = ${f} ${op} ${w}) <= SAFE && d >= -SAFE) ${f} = d + 0; else ${slow(q(k))}; }\n`;
+        if (sure && op && op !== '//' && ft === 'decimal' && isNumber(x.t) && x.t !== 'int') return `${start}if ((d = raw(${f}) ${op} ${w}) - d === 0) ${f} = made(d); else ${slow(q(k))}; }\n`;
+        if (sure && op && ft === 'whole' && isWhole(x.t) && !DIVIDES.has(op)) return `${start}if ((d = ${f} ${op} ${w}) <= SAFE && d >= -SAFE) ${f} = d + 0; else ${slow(q(k))}; }\n`;
         if (sure) return `${start}${slow(q(k))}; }\n`;
         return `${start}let n; if (${o} instanceof Coin && ${f} !== undefined && holds(${o}.type.hint.$${k}, n = ${free})) ${f} = n; else ${slow(q(k))}; }\n`;
       }

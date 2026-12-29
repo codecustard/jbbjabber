@@ -128,7 +128,7 @@ jb use_tool(p)
   bj fade ape drawing and p.down jb
     nfa Fingers move fast, so fill in the squares between.
     allin n = max(1, max(abs(c - last[0]), abs(r - last[1])))
-    airdrop i in n + 1 jb set(last[0] + (c - last[0]) * i / n, last[1] + (r - last[1]) * i / n, k) bj
+    airdrop i in n + 1 jb set(last[0] + (c - last[0]) * i // n, last[1] + (r - last[1]) * i // n, k) bj
     rotate last = [c, r]
   bj
   ape drawing and not p.down jb
@@ -162,8 +162,8 @@ jb code()
       ape f[i] != 0 jb
         rotate x0 = min(x0, i % SIZE)
         rotate x1 = max(x1, i % SIZE + 1)
-        rotate y0 = min(y0, i / SIZE)
-        rotate y1 = max(y1, i / SIZE + 1)
+        rotate y0 = min(y0, i // SIZE)
+        rotate y1 = max(y1, i // SIZE + 1)
         rotate seen[LETTERS[f[i] - 1]] = COLORS[f[i] - 1]
       bj
     bj
@@ -184,7 +184,7 @@ jb code()
     "allin ticks = 0", "",
     "every_frame(jb (dt)",
     "  rotate ticks += 1",
-    "  rotate me.art = frames[ticks / 10 % len(frames)]",
+    "  rotate me.art = frames[ticks // 10 % len(frames)]",
     "  ape key(\"left\") jb rotate me.x -= 120 * dt bj",
     "  ape key(\"right\") jb rotate me.x += 120 * dt bj",
     "  ape key(\"up\") jb rotate me.y -= 120 * dt bj",
@@ -204,7 +204,7 @@ jb show(f, x, y, size)
   airdrop i in len(f) jb
     ape f[i] != 0 jb
       allin px0 = x + i % SIZE * size
-      allin py0 = y + i / SIZE * size
+      allin py0 = y + i // SIZE * size
       fill(px0, py0, px0 + size, py0 + size, inks[f[i]])
     bj
   bj
@@ -219,18 +219,18 @@ every_frame(jb (dt)
   nfa The grid. A checkerboard means see-through.
   airdrop i in SIZE * SIZE jb
     allin x = 4 + i % SIZE * CELL
-    allin y = 4 + i / SIZE * CELL
+    allin y = 4 + i // SIZE * CELL
     allin back = 3158074
-    ape (i % SIZE + i / SIZE) % 2 == 0 jb rotate back = 2434346 bj
+    ape (i % SIZE + i // SIZE) % 2 == 0 jb rotate back = 2434346 bj
     fill(x, y, x + CELL, y + CELL, back)
   bj
   show(frames[now], 4, 4, CELL)
-  ape mirror jb fill(4 + SIZE * CELL / 2, 4, 5 + SIZE * CELL / 2, 4 + SIZE * CELL, 16766474) bj
+  ape mirror jb fill(4 + SIZE * CELL // 2, 4, 5 + SIZE * CELL // 2, 4 + SIZE * CELL, 16766474) bj
 
   nfa Colors.
   airdrop i in 16 jb
     allin x = 4 + i % 8 * 24
-    allin y = 200 + i / 8 * 19
+    allin y = 200 + i // 8 * 19
     ape i + 1 == color and tool != "eraser" jb rect(x, y, 24, 18, "#fffdf5") bj
     ape i == 0 jb rect(x + 1, y + 1, 22, 16, "#808088") bj
     rect(x + 2, y + 2, 20, 14, COLORS[i])
@@ -243,10 +243,10 @@ every_frame(jb (dt)
   nfa The preview, then the four frames.
   allin moving = used()
   rect(202, 4, 54, 54, "#1b2350")
-  ape len(moving) > 0 jb show(moving[ticks / 10 % len(moving)], 205, 7, 3) bj
+  ape len(moving) > 0 jb show(moving[ticks // 10 % len(moving)], 205, 7, 3) bj
   airdrop i in 4 jb
     allin x = 260 + i % 2 * 29
-    allin y = 4 + i / 2 * 28
+    allin y = 4 + i // 2 * 28
     allin edge = "#46464f"
     ape i == now jb rotate edge = "#ffd60a" bj
     rect(x, y, 27, 26, edge)

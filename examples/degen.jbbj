@@ -1,7 +1,7 @@
 nfa error handling, and selling the exact bottom
 jb risky(x)
   dyor x > 0, "that's a loss"
-  cashout 100 / x
+  cashout 100 // x
 bj
 
 airdrop x in [5, 0, 20] jb

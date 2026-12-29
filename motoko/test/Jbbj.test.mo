@@ -14,7 +14,7 @@ func check(code : Text, output : Text, error : ?Text) {
 };
 
 // arithmetic and precedence
-check("shill 1 + 2 * 3 - 4 / 2", "5", null);
+check("shill 1 + 2 * 3 - 4 // 2", "5", null);
 check("shill (1 + 2) * -3", "-9", null);
 check("shill 10 - 3 - 2", "5", null);
 check("shill 7 % 4", "3", null);
@@ -59,7 +59,7 @@ check("allin a = [1,\n  2,\n  3]; rotate a[1] = \"x\"; push(a, [4]); shill a; sh
 check("allin b = bag(); rotate b[\"z\"] = 1; rotate b[\"a\"] = 2; shill b; shill b[\"no\"]; dump(b, \"a\"); shill keys(b); shill has(b, \"a\")", "{a: 2, z: 1}\nrekt\n[\"z\"]\nbearish", null);
 check("allin a = []; push(a, a); shill len(str(a)) > 0", "bullish", null);
 check("allin b = {\"a\": 1,\n  \"b\": [2]}; shill b; shill {}; shill {\"x\": {\"y\": 3}}[\"x\"][\"y\"]", "{a: 1, b: [2]}\n{}\n3", null);
-check("allin x = 10; rotate x += 5; rotate x *= 2; rotate x -= 6; rotate x /= 5; rotate x %= 3; shill x", "1", null);
+check("allin x = 10; rotate x += 5; rotate x *= 2; rotate x -= 6; rotate x //= 5; rotate x %= 3; shill x", "1", null);
 check("allin a = [1, 2]; rotate a[1] += 5; allin b = {\"k\": \"v\"}; rotate b[\"k\"] += \"!\"; shill a; shill b", "[1, 7]\n{k: \"v!\"}", null);
 
 // airdrop
@@ -72,7 +72,7 @@ check("allin fs = []; airdrop i in 3 jb push(fs, jb () cashout i bj) bj; shill f
 check("allin b = {\"a\": 1}; airdrop k in b jb rotate b[k + k] = 1 bj; shill len(b)", "2", null);
 
 // degen / cooked
-check("degen jb shill 1 / 0 bj cooked why jb shill \"ngmi: \" + why bj; shill \"alive\"", "ngmi: rugged: divided by zero (line 1)\nalive", null);
+check("degen jb shill 1 // 0 bj cooked why jb shill \"ngmi: \" + why bj; shill \"alive\"", "ngmi: rugged: divided by zero (line 1)\nalive", null);
 check("degen jb shill 1 bj cooked e jb shill 2 bj", "1", null);
 check("degen jb dyor bearish, \"nope\" bj cooked e jb shill e bj", "dyor failed: nope (line 1)", null);
 check("degen jb degen jb x bj cooked e jb y bj bj cooked e jb shill e bj", "rugged: 'y' was never real (line 1)", null);
@@ -96,7 +96,7 @@ check("shill {1: 2}", "", ?"rugged: bag key needs a str, got num (line 1)");
 check("split(\"a\", \"\")", "", ?"rugged: split needs a separator (line 1)");
 check("shill 1\nshill x", "1", ?"rugged: 'x' was never real (line 2)");
 check("rotate x = 1", "", ?"rugged: can't rotate 'x', you never went allin (line 1)");
-check("shill 1 / 0", "", ?"rugged: divided by zero (line 1)");
+check("shill 1 // 0", "", ?"rugged: divided by zero (line 1)");
 check("shill [1][1]", "", ?"rugged: index 1 but there's only 1 (line 1)");
 check("shill 1 + []", "", ?"rugged: can't do that with num and list (line 1)");
 check("ape 1 jb bj", "", ?"rugged: ape needs bullish or bearish, got num (line 1)");
@@ -123,5 +123,10 @@ check("\n\nape bullish jb\nshill 1", "", ?"bad tokenomics: expected 'bj', got en
 check("bj", "", ?"bad tokenomics: expected a statement, got 'bj' (line 1)");
 check("shill @", "", ?"bad tokenomics: no idea what '@' is (line 1)");
 check("rotate 1 = 2", "", ?"bad tokenomics: can only rotate a name or an index (line 1)");
+
+// division
+check("shill 7 // 2; shill -7 // 2; shill 7 // -2; shill -7 % 2; shill 2 + 9 // 2 * 2; shill 1 // 5", "3\n-3\n-3\n-1\n10\n0", null);
+check("shill 123456789012345678901234567890 // 10; allin xs = [5, 9]; rotate xs[1] //= 2; shill xs[3 // 2]", "12345678901234567890123456789\n4", null);
+check("shill \"a\" // 2", "", ?"rugged: can't do that with str and num (line 1)");
 
 Debug.print(debug_show count # " tests passed. wagmi");

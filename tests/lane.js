@@ -24,7 +24,7 @@ const CASES = [
   [`jb f(w: wholes, n: whole, m: whole): whole airdrop a in n jb airdrop b in m jb cashout w[n * m] + 0 * n bj bj; cashout 0 bj`, w, 2 ** 32, 2 ** 32],
   [W('airdrop i in 3 jb rotate w[i * n] = i bj;'), w, -1],
   // Which error comes first.
-  ['jb m(n: whole): wholes cashout wholes(n) bj\njb f(n: whole): whole cashout m(n)[1 / (n - n)] + n bj', -1],
+  ['jb m(n: whole): wholes cashout wholes(n) bj\njb f(n: whole): whole cashout m(n)[1 // (n - n)] + n bj', -1],
   ['jb f(d: decimals, x: decimal): decimal cashout x * x + d[9] bj', [1.5], 1e300],
   ['jb f(d: decimals, x: decimal): decimal cashout d[9] + x * x bj', [1.5], 1e300],
   ['jb f(x: decimal, y: decimal): decimal cashout x * x * y + 1 bj', 1e300, 0],
@@ -40,10 +40,10 @@ const CASES = [
   ['jb f(n: whole): whole allin t: whole = 0; airdrop i in n jb rotate t += 1 bj; cashout t bj', -S],
   ['jb f(n: whole): whole hodl n > 0 jb bj; cashout 0 bj', 1],
   ['jb f(n: whole): whole allin t: whole = 0; airdrop i in n jb airdrop j in n jb ape j > i jb paperhands bj; ape j == 1 jb btfd bj; rotate t += 1 bj bj; cashout t bj', 6],
-  ['jb a(x: whole): whole cashout 1 / x bj\njb b(x: whole): whole\n cashout a(x) + 1 bj\njb f(x: whole): whole\n cashout b(x - 1) bj', 1],
+  ['jb a(x: whole): whole cashout 1 // x bj\njb b(x: whole): whole\n cashout a(x) + 1 bj\njb f(x: whole): whole\n cashout b(x - 1) bj', 1],
   ['jb f(n: whole): whole cashout f(n + 1) bj', 0],
   ['jb f(n: whole): whole ape n > 5 jb cashout 1 bj bj', 9], ['jb f(n: whole): whole cashout n * n bj', 94906267], ['jb f(n: whole): whole cashout n * n bj', 94906265],
-  ['jb f(w: wholes, n: whole): wholes rotate w[0] = n; cashout w bj', w, 2 ** 31], ['jb f(n: whole): decimals cashout decimals(n) bj', 16777217], ['jb f(n: whole): whole cashout -n / 2 + -n % 3 bj', 7],
+  ['jb f(w: wholes, n: whole): wholes rotate w[0] = n; cashout w bj', w, 2 ** 31], ['jb f(n: whole): decimals cashout decimals(n) bj', 16777217], ['jb f(n: whole): whole cashout -n // 2 + -n % 3 bj', 7],
   // Names from outside, before and after they're made or changed.
   ['allin G: decimals = decimals([1, 2.5])\nallin K = 3\nallin H = -0.5\njb f(n: whole): decimal allin s = 0.0; airdrop i in n jb rotate G[i] += H * K; rotate s += G[i] bj; cashout s bj', 2],
   ['allin T: whole = 1\njb f(n: whole): whole airdrop i in 1 jb bj; cashout T + n bj\nshill f(1); rotate T = 5; shill f(1)', 1],
@@ -123,7 +123,7 @@ const CASES = [
   ['jb f(x: decimal, y: decimal): decimal airdrop z in 1 jb bj; cashout max(abs(x), y) bj', -0, -0],
   ['jb f(n: whole): decimal airdrop j in n jb rotate A[j] = B[j] / A[0] bj; cashout A[4] bj\nallin A: decimals = decimals([2, 4, 6, 8, 10])\nallin B: decimals = decimals([2, 4, 6, 8, 10])\nshill f(5); shill A', 5],
 ];
-const MODULES = { m: 'launch allin BIG = 100\nlaunch jb half(n: whole): whole\n  airdrop i in 1 jb bj\n  cashout 10 / n\nbj' };
+const MODULES = { m: 'launch allin BIG = 100\nlaunch jb half(n: whole): whole\n  airdrop i in 1 jb bj\n  cashout 10 // n\nbj' };
 
 const value = (v) => (v !== null && typeof v === 'object' ? ('v' in v ? ['d', v.v] : [v.constructor.name, ...v]) : [v]).map((x) => (Object.is(x, -0) ? '-0' : x));
 // Runs code, then f(...args), one of the three ways.
@@ -159,11 +159,11 @@ function program() {
     const at = () => pick([() => pick(['0', '1', '2']), () => pick([...W, ...fixed]), () => (fixed.length ? `${pick(fixed)} * ${pick(['a', 'b', '2', pick(fixed)])} + ${pick([...fixed, '1'])}` : 'a'), () => whole(1), () => (fixed.length ? `${pick(fixed)} + ${pick(fixed)}` : 'b'),
       () => (fixed.length ? `(${pick(fixed)} * ${pick(['a', 'b'])}) * ${pick(fixed)}` : '0')])();
     const whole = (d) => (d <= 0 ? pick([...W, ...W, ...fixed, `len(${pick(['w', 'd', 'D'])})`]) : pick([
-      () => `(${whole(d - 1)} ${pick(['+', '-', '*', '/', '%'])} ${pick([whole(d - 1), String(rnd(9)), '1'])})`, () => `(${whole(d - 1)} ${pick(['+', '-', '*'])} ${whole(d - 1)})`,
+      () => `(${whole(d - 1)} ${pick(['+', '-', '*', '//', '%'])} ${pick([whole(d - 1), String(rnd(9)), '1'])})`, () => `(${whole(d - 1)} ${pick(['+', '-', '*'])} ${whole(d - 1)})`,
       () => `-${whole(d - 1)}`, () => `abs(${whole(d - 1)})`, () => `${pick(['min', 'max'])}(${whole(d - 1)}, ${pick(W)})`, () => `(w[${at()}] + a)`, () => call('whole', d) || whole(0), () => whole(0), () => `${pick(['floor', 'round'])}(${dec(d - 1)})`, () => `${pick(['floor', 'round'])}(max(-9.0, min(${dec(d - 1)}, 1000.0)))`])());
     const dec = (d) => (d <= 0 ? pick([...F, ...F, '0.5', '2.0', '1.25', '0.0']) : pick([
       () => `(${dec(d - 1)} ${pick(['+', '-', '*', '/'])} ${pick([dec(d - 1), whole(d - 1)])})`, () => `(${whole(d - 1)} ${pick(['+', '-', '*', '/'])} ${dec(d - 1)})`,
-      () => `-${dec(d - 1)}`, () => `${pick(['abs', 'sin', 'cos', 'sqrt', 'exp', 'log'])}(${dec(d - 1)})`, () => `${pick(['min', 'max', 'atan2'])}(${dec(d - 1)}, ${dec(0)})`, () => `(${dec(d - 1)} % ${dec(0)})`, () => `D[${at()}]`, () => `sqrt(${whole(0)})`, () => `d[${at()}]`, () => call('decimal', d) || dec(0)])());
+      () => `(${whole(d - 1)} / ${whole(d - 1)})`, () => `-${dec(d - 1)}`, () => `${pick(['abs', 'sin', 'cos', 'sqrt', 'exp', 'log'])}(${dec(d - 1)})`, () => `${pick(['min', 'max', 'atan2'])}(${dec(d - 1)}, ${dec(0)})`, () => `(${dec(d - 1)} % ${dec(0)})`, () => `D[${at()}]`, () => `sqrt(${whole(0)})`, () => `d[${at()}]`, () => call('decimal', d) || dec(0)])());
     const bool = (d) => (d <= 0 ? pick(['bullish', 'bearish', `${whole(0)} < ${pick(['3', whole(0)])}`]) : pick([
       () => `(${whole(1)} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${pick([whole(1), dec(1)])})`, () => `(${dec(1)} ${pick(['<', '<=', '>', '>=', '=='])} ${dec(1)})`,
       () => `(${bool(d - 1)} ${pick(['and', 'or'])} ${bool(d - 1)})`, () => `(not ${bool(d - 1)})`])());
@@ -178,7 +178,7 @@ function program() {
     const stmt = (d, loop) => pick([
       () => { const n = `v${++id}`, s = `allin ${n}: whole = ${whole(2)}`; W = [...W, n]; return s; },
       () => { const n = `v${++id}`, s = `allin ${n}${pick(['', ': decimal'])} = ${dec(2)}`; F = [...F, n]; return s; },
-      () => `rotate ${pick(W.filter((v) => v !== 'W' && v !== 'K'))} ${pick(['=', '+=', '-=', '*=', '/=', '%='])} ${whole(1)}`, () => `rotate ${pick(F.filter((v) => v !== 'G' && v !== 'H'))} ${pick(['=', '+=', '-=', '*=', '/='])} ${pick([dec(1), whole(1)])}`,
+      () => `rotate ${pick(W.filter((v) => v !== 'W' && v !== 'K'))} ${pick(['=', '+=', '-=', '*=', '//=', '%='])} ${whole(1)}`, () => `rotate ${pick(F.filter((v) => v !== 'G' && v !== 'H'))} ${pick(['=', '+=', '-=', '*=', '/='])} ${pick([dec(1), whole(1)])}`,
       () => `rotate d[${at()}] ${pick(['=', '+=', '*=', '/='])} ${pick([dec(1), whole(1)])}`, () => `rotate w[${at()}] = ${whole(1)}`, () => `rotate d[${at()}] = ${dec(2)}`,
       () => (d ? `ape ${bool(1)} ${body(d - 1, loop)}${rnd(2) ? ` fade ${body(d - 1, loop)}` : ''}` : `rotate x = ${dec(1)}`),
       () => { if (!d) return `rotate a = ${whole(1)}`; const n = `v${++id}`, over = pick(counts), was = [W, fixed]; fixed = [...fixed, n]; if (!rnd(4)) W = [...W, n]; const s = `airdrop ${n} in ${over} ${body(d - 1, true)}`; [W, fixed] = was; return s; },

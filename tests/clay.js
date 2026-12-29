@@ -55,7 +55,7 @@ function check() {
   test('not a model', build('give_model("a", [1, 2, 3, 4])').error, 'rugged: give_model needs what clay.parts(model) gives (line 1)');
 
   // The stall, at a few widths.
-  const code = read('clay', 'stall.jbbj'), stall = (w, how) => build(code.replace('WIDE: decimal = 2.5', `WIDE: decimal = ${w}`), how);
+  const code = read('clay', 'stall.jbbj'), stall = (w, how) => build(code.replace('WIDE = 2.5', `WIDE = ${w}`), how);
   for (const w of [1.6, 2.5, 4]) { const r = stall(w); test(`stall ${w} m wide`, r.error || [facts(r.model).holes, facts(r.model).size], [0, [w, 2.6, 1.6]]); }
   const file = (r) => Buffer.from(makeGlb('stall', r.model)).toString('base64'), one = file(stall(2.5));
   test('same file every time', file(build(code, compiler, 99)) === one, true);

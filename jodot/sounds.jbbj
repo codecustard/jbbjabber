@@ -16,7 +16,7 @@ allin river = bearish
 allin speed = 0.3
 allin lit = {}
 jb left(i) cashout 20 + i % 4 * 71 bj
-jb top(i) cashout 60 + i / 4 * 36 bj
+jb top(i) cashout 60 + i // 4 * 36 bj
 
 every_frame(jb (dt)
   airdrop i in len(names) jb

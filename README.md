@@ -69,6 +69,8 @@ This needs [mops](https://mops.one/docs/install), [icp-cli](https://cli.internet
 
 ## Status
 
-Version 0.9. Things will still change before version 1. After that, programs that work keep working.
+Version 0.10. Things will still change before version 1. After that, programs that work keep working.
+
+**Changed in 0.10:** `7 / 2` is now `3.5`, and `6 / 2` is `3.0`. It used to drop what was left over, which `//` does now: `7 // 2` is `3`. If you have an older program, change `/` to `//` wherever it needs a whole number, such as a place in a list or a count.
 
 MIT licensed.

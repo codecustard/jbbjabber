@@ -18,7 +18,7 @@ jb start()
 bj
 jb point(x, y, z)
   push(ps, x); push(ps, y); push(ps, z)
-  cashout len(ps) / 3 - 1
+  cashout len(ps) // 3 - 1
 bj
 nfa Leaves out triangles that have two corners in the same place.
 jb face(a, b, c, color = PLAIN)
@@ -38,12 +38,12 @@ nfa A box with its middle at 0, 0, 0. soft cuts the edges, so they catch the lig
 launch jb box(w, h, d, soft = 0.0)
   dyor w > 0 and h > 0 and d > 0, "a box needs sizes above 0"
   start()
-  allin half = [w / 2.0, h / 2.0, d / 2.0]
+  allin half = [w / 2, h / 2, d / 2]
   allin cut = min(soft + 0.0, min(half[0], min(half[1], half[2])) * 0.9)
   allin at = [0, 0, 0]
   nfa Corner i has three points, one for each side it touches, or one if nothing's cut.
   allin corners = map([0, 1, 2, 3, 4, 5, 6, 7], jb (i)
-    allin signs = [i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1]
+    allin signs = [i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1]
     allin own = []
     airdrop side in 3 jb
       airdrop k in 3 jb
@@ -167,10 +167,10 @@ nfa 0.0 to 1.0. It has no thickness, but you can see it from both sides.
 launch jb sheet(across, down, f)
   start()
   airdrop back in 2 jb
-    allin first = len(ps) / 3
+    allin first = len(ps) // 3
     airdrop j in down + 1 jb
       airdrop i in across + 1 jb
-        allin p = f(i / (across + 0.0), j / (down + 0.0))
+        allin p = f(i / across, j / down)
         point(p[0], p[1], p[2])
       bj
     bj
@@ -191,7 +191,7 @@ nfa Puts every point through f(x, y, z), which gives [x, y, z].
 jb each_point(s, f)
   allin p = s.points
   allin out = decimals(len(p))
-  airdrop i in len(p) / 3 jb
+  airdrop i in len(p) // 3 jb
     allin to = f(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])
     rotate out[i * 3] = to[0]
     rotate out[i * 3 + 1] = to[1]
@@ -219,7 +219,7 @@ launch jb bend(s, degrees)
   ape degrees == 0 jb cashout s bj
   allin low = 1000000000.0
   allin high = -1000000000.0
-  airdrop i in len(s.points) / 3 jb
+  airdrop i in len(s.points) // 3 jb
     rotate low = min(low, s.points[i * 3])
     rotate high = max(high, s.points[i * 3])
   bj
@@ -234,7 +234,7 @@ nfa Adds its reflection on the other side of x = 0.
 launch jb mirror(s)
   allin other = each_point(s, jb (a, b, c) cashout [-a, b, c] bj)
   allin f = wholes(s.faces)
-  airdrop i in len(f) / 4 jb
+  airdrop i in len(f) // 4 jb
     rotate f[i * 4 + 1] = s.faces[i * 4 + 2]
     rotate f[i * 4 + 2] = s.faces[i * 4 + 1]
   bj
@@ -245,7 +245,7 @@ nfa Paints all of it. c is "#e10600", or a name like "gold".
 launch jb color(s, c)
   allin f = wholes(s.faces)
   allin n = number_of(c)
-  airdrop i in len(f) / 4 jb rotate f[i * 4 + 3] = n bj
+  airdrop i in len(f) // 4 jb rotate f[i * 4 + 3] = n bj
   cashout Shape(s.points, f)
 bj
 
@@ -272,8 +272,8 @@ launch jb join_shapes(shapes)
 bj
 jb add(p: decimals, f: wholes, from_p: decimals, from_f: wholes, at_p: whole, at_f: whole)
   airdrop i in len(from_p) jb rotate p[at_p + i] = from_p[i] bj
-  allin first: whole = at_p / 3
-  airdrop i in len(from_f) / 4 jb
+  allin first: whole = at_p // 3
+  airdrop i in len(from_f) // 4 jb
     airdrop k in 3 jb rotate f[at_f + i * 4 + k] = from_f[i * 4 + k] + first bj
     rotate f[at_f + i * 4 + 3] = from_f[i * 4 + 3]
   bj
@@ -309,7 +309,7 @@ nfa between two colors, becomes several.
 launch jb finish(s)
   allin p = s.points
   allin f = s.faces
-  allin count = len(f) / 4
+  allin count = len(f) // 4
   allin places = {}
   allin paints = []
   allin paint_of = wholes(count)
@@ -350,7 +350,7 @@ jb corners(p: decimals, f: wholes, paint_of: wholes, points: decimals, normals: 
     rotate d[i * 4 + 3] = sqrt(x * x + y * y + z * z)
   bj
   nfa Which triangles touch each point: first says where a point's own part of touch begins.
-  allin many: whole = len(p) / 3
+  allin many: whole = len(p) // 3
   allin first = wholes(many + 1)
   airdrop i in count jb airdrop k in 3 jb rotate first[f[i * 4 + k] + 1] += 1 bj bj
   airdrop i in many jb rotate first[i + 1] += first[i] bj
@@ -439,7 +439,7 @@ launch jb show(m)
   allin b = bounds(m)
   allin p = decimals(len(m.points))
   allin n = decimals(len(m.points))
-  airdrop i in len(p) / 3 jb
+  airdrop i in len(p) // 3 jb
     airdrop k in 3 jb
       rotate p[i * 3 + k] = m.points[i * 3 + k] - (b[0][k] + b[1][k]) / 2
       rotate n[i * 3 + k] = m.normals[i * 3 + k]
@@ -450,7 +450,7 @@ launch jb show(m)
   bj
   nfa So its triangles go round the other way too.
   allin f = wholes(m.faces)
-  airdrop i in len(f) / 4 jb
+  airdrop i in len(f) // 4 jb
     rotate f[i * 4 + 1] = m.faces[i * 4 + 2]
     rotate f[i * 4 + 2] = m.faces[i * 4 + 1]
   bj
@@ -461,7 +461,7 @@ jb hex(c)
   allin out = ""
   airdrop k in 6 jb
     rotate out = slice("0123456789abcdef", c % 16, c % 16 + 1) + out
-    rotate c = c / 16
+    rotate c = c // 16
   bj
   cashout "#" + out
 bj

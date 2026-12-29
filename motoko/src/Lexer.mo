@@ -111,7 +111,11 @@ module {
         add(#str(Text.fromIter(List.values(buf))));
       } else {
         let two = if (i + 1 < n) slice(i, i + 2) else "";
-        switch two {
+        if (two == "//") {
+          let whole = i + 2 < n and cs[i + 2] == '=';
+          add(#sym(if whole "//=" else "//"));
+          i += if whole 3 else 2;
+        } else switch two {
           case ("==" or "!=" or "<=" or ">=" or "+=" or "-=" or "*=" or "/=" or "%=") { add(#sym two); i += 2 };
           case _ {
             switch c {

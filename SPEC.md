@@ -1,4 +1,4 @@
-# JBBJabber, version 0.9 (draft)
+# JBBJabber, version 0.10 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -24,14 +24,18 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | `fork` | `fork "x" as y` | A module you can reach into. Read only |
 | `jb` | `jb (x) ... bj` | Functions are values and remember the variables around them |
 
-**Whole numbers stay whole.** `7 / 2` is `3`. If either side is a decimal the answer is one: `7.0 / 2` is `3.5`. Division rounds toward zero, and `%` takes the sign of the left side.
+**Two ways to divide.** `/` always gives a decimal: `7 / 2` is `3.5` and `6 / 2` is `3.0`. `//` divides whole numbers and drops what's left over: `7 // 2` is `3`. It rounds toward zero, so `-7 // 2` is `-3`, where Python says `-4`. `%` takes the sign of the left side. A decimal in `//` is an error.
+
+- Places in a list and `airdrop` counts have to be whole, so use `//` there: `xs[len(xs) // 2]`.
+- With `+`, `-`, `*` and `%`, whole numbers stay whole. If either side is a decimal, so is the answer.
+- Before 0.10, `/` between two whole numbers did what `//` does now.
 
 ## Statements
 
 | Form | Meaning |
 |---|---|
 | `allin x = 1` | create a variable in this block |
-| `rotate x = 2` | change one that exists. Also `+=` `-=` `*=` `/=` `%=`, `rotate a[i] = v`, `rotate b.key = v` |
+| `rotate x = 2` | change one that exists. Also `+=` `-=` `*=` `/=` `//=` `%=`, `rotate a[i] = v`, `rotate b.key = v` |
 | `shill x` | print |
 | `jb f(a, b = 1) ... bj` | define a function. Defaults are worked out at each call and can use earlier arguments |
 | `mint Player(x, y, hp = 100)` | define a type and the function that makes one |
@@ -131,7 +135,7 @@ phys.move(ball)
 
 ## Expressions
 
-Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), then `+ -`, then `* / %`, then unary `-`, then calls, `a[i]` and `a.b`.
+Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), then `+ -`, then `* / // %`, then unary `-`, then calls, `a[i]` and `a.b`.
 
 - `a.b` is `a["b"]`, for bags, minted values and forks.
 - `+` with a string on either side joins them as text.
@@ -178,7 +182,7 @@ JBBJodot runs games in ticks of 1/60 of a second, so a recording is just the cod
 
 ## Differences between versions
 
-- The Motoko version is at 0.1: no `$` text, sorting, copying, comparing lists, decimals, packed lists, hints, shaders, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
+- The Motoko version is at 0.1: no `$` text, sorting, copying, comparing lists, decimals, packed lists, hints, shaders, `a.b`, `mint`, default arguments, modules or maths builtins. Without decimals it can't do `/`, only `//`. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler charges some loops for all their steps before they start: counting loops with nothing in them that prints, leaves early or calls your functions. If that's more than the limit, the loop doesn't start.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.

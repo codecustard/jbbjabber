@@ -17,7 +17,7 @@ function expr(d) {
   switch (rnd(18)) {
     case 16: return `$"a{${e()}}b{${e()}}"`;
     case 17: return `${pick(['sort_by', 'map', 'filter'])}(${rnd(2) ? `[${e()}, ${e()}, ${e()}]` : pick(VARS)}, ${pick(['f', 'g', 'str', `jb (x) cashout ${e()} bj`])})`;
-    case 0: case 1: case 2: return `(${e()} ${pick(['+', '-', '*', '/', '%'])} ${e()})`;
+    case 0: case 1: case 2: return `(${e()} ${pick(['+', '-', '*', '/', '//', '%'])} ${e()})`;
     case 3: return `(${e()} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${e()})`;
     case 4: return `(${e()} ${pick(['and', 'or'])} ${e()})`;
     case 5: return `(not ${e()})`;
@@ -65,12 +65,12 @@ function typed() {
   const n = (d) => {
     const e = () => n(d - 1 - rnd(2));
     if (d <= 0) return pick([...numbers, ...numbers, '0', '1', '3', '0.5', '2.0', '1.25', '-1', `w[${at()}]`, `d[${at()}]`, `d[${at()}]`]);
-    return pick([() => `(${e()} ${pick(['+', '-', '*', '+', '-', '*', '/', '%'])} ${e()})`, () => `(${e()} ${pick(['+', '-', '*'])} ${e()})`,
+    return pick([() => `(${e()} ${pick(['+', '-', '*', '+', '-', '*', '/', '//', '%'])} ${e()})`, () => `(${e()} ${pick(['+', '-', '*'])} ${e()})`,
       () => `-${e()}`, () => `${pick(['abs', 'cos', 'sin', 'sqrt', 'floor'])}(${e()})`, () => `${pick(['min', 'max'])}(${e()}, ${e()})`,
       () => `half(${e()})`, () => `Q(${e()}, j).x`, () => e()])();
   };
   const test = () => `(${n(1)} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${n(1)})`;
-  const op = () => pick(['=', '=', '+=', '-=', '*=', '/=', '%=']);
+  const op = () => pick(['=', '=', '+=', '-=', '*=', '/=', '//=', '%=']);
   const line = (d) => pick([
     () => `rotate ${pick(['a', 'b', 'c', 'a', 'b', 'i', 'x', 'T'])} ${op()} ${n(2)}`,
     () => `rotate ${pick(['w', 'd', 'd'])}[${at()}] ${op()} ${n(2)}`,
@@ -92,7 +92,7 @@ function typed() {
     () => `rotate ${pick(['k', 'u', 'v', 'o', 's'])} ${pick(['+=', '-='])} ${pick(['1', 'v', 'twice(u)'])}`, () => `shill [${spot()}, s, twice(${pick(['u', 'v', 'k', 's'])})]`,
   ])();
   const lines = () => Array.from({ length: 1 + rnd(2) }, deep).join('\n');
-  const grid = `jb twice(x: whole, y${hint()} = ${pick(['1', 'x * 2', '0.5'])}): ${pick(['whole', 'decimal', 'num'])} ape x > ${rnd(9)} jb cashout twice(x - 3${rnd(2) ? ', y' : ''}) bj; cashout x ${pick(['*', '+', '/'])} ${pick(['2', 'y'])} bj\n` +
+  const grid = `jb twice(x: whole, y${hint()} = ${pick(['1', 'x * 2', '0.5'])}): ${pick(['whole', 'decimal', 'num'])} ape x > ${rnd(9)} jb cashout twice(x - 3${rnd(2) ? ', y' : ''}) bj; cashout x ${pick(['*', '+', '/', '//'])} ${pick(['2', 'y'])} bj\n` +
     `jb grid(w: wholes, d: decimals, k: whole, o: whole): decimal\nallin s = 0.0\nairdrop u in ${pick(['k', 'k', 'o', '3', 'len(w)'])} jb\n${lines()}\nairdrop v in ${pick(['k', 'k', '2', 'u'])} jb\n${lines()}\nbj\n${lines()}\nbj\ncashout s\nbj\n` +
     Array.from({ length: 3 }, () => `degen jb shill grid(wholes(${pick(['9', '[1, 2, 3, 4]'])}), decimals([1, 0.5, 9, 2, 0, 3]), ${pick(['0', '1', '2', '3', '2', '-2', '9007199254740991'])}, ${pick(['1', '2', '3', '-1', '9007199254740991', '4503599627370497'])}) bj cooked e jb shill e bj\n`).join('');
   return `allin T: ${pick(['whole = 3', 'decimal = 2', 'decimal = 0.5'])}\njb half(v: decimal): decimal cashout v / 2 bj\n` +

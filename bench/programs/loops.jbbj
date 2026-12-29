@@ -6,7 +6,7 @@ jb longest(limit: whole): whole
     allin n: whole = i + 1
     allin steps: whole = 0
     hodl n != 1 jb
-      ape n % 2 == 0 jb rotate n = n / 2 bj
+      ape n % 2 == 0 jb rotate n = n // 2 bj
       fade jb rotate n = n * 3 + 1 bj
       rotate steps += 1
     bj

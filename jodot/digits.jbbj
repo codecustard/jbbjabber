@@ -292,7 +292,7 @@ every_frame(jb (dt)
   ape drawn jb rotate eyes = my_view bj
   airdrop k in INPUTS jb
     allin g = floor(eyes[k] * 255)
-    fill(204 + k % SIDE * 3, 176 + k / SIDE * 3, 207 + k % SIDE * 3, 179 + k / SIDE * 3, g * 65793)
+    fill(204 + k % SIDE * 3, 176 + k // SIDE * 3, 207 + k % SIDE * 3, 179 + k // SIDE * 3, g * 65793)
   bj
   ape drawn jb
     text(guess, 282, 210, 34, "#ffd60a")

@@ -13,7 +13,7 @@ function program(rnd) {
   // Each function gets one of a few habits, so types often work out and sometimes don't.
   const funcs = [], tops = ['A', 'B', 'C', 'F', 'W', 'D'];
   const expr = (d, vars) => (d <= 0 ? (rnd(25) ? pick([() => pick(vars), () => pick(vars), NUMBER])() : ODD()) : pick([
-    () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*', '*', '/', '%'])} ${expr(d - 1, vars)})`, () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*'])} ${expr(0, vars)})`,
+    () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*', '*', '/', '//', '%'])} ${expr(d - 1, vars)})`, () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*'])} ${expr(0, vars)})`,
     () => `-${expr(0, vars)}`, () => `${pick(['floor', 'round', 'abs', 'sqrt', 'str'])}(${expr(d - 1, vars)})`, () => `${pick(['min', 'max'])}(${expr(d - 1, vars)}, ${expr(0, vars)})`,
     () => `${pick(['W', 'D'])}[${place(vars)}]`, () => `len(${pick(['W', 'D', '"abc"'])})`, () => call(d, vars), () => call(d, vars), () => expr(0, vars),
     () => pick(['m.area(' + expr(0, vars) + ')', 'm.bump(' + expr(0, vars) + ')', 'm.SIZE', 'm.total', 'm.sum(W)', 'm.sum(D)'])])());
@@ -26,7 +26,7 @@ function program(rnd) {
     const change = () => pick(own.filter((v) => !/^i/.test(v)));
     return Array.from({ length: 1 + rnd(3) }, () => pick([
       () => { const n = pick(['x', 'y', 'v']) + ++id, s = `allin ${n} = ${expr(1 + rnd(2), own)}`; own = [...own, n, n]; mine.add(n); return s; },
-      () => `rotate ${change()} ${pick(['=', '+=', '-=', '*=', '/=', '%='])} ${expr(rnd(2), own)}`, () => `rotate ${change()} ${pick(['+=', '*='])} ${expr(0, own)}`,
+      () => `rotate ${change()} ${pick(['=', '+=', '-=', '*=', '/=', '//=', '%='])} ${expr(rnd(2), own)}`, () => `rotate ${change()} ${pick(['+=', '*='])} ${expr(0, own)}`,
       () => `rotate ${pick(['W', 'D'])}[${place(own)}] ${pick(['=', '+=', '*='])} ${expr(1, own)}`,
       () => (d ? `ape ${cond(own)} jb\n${block(d - 1, own, loop, inside)}\nbj${rnd(2) ? ` fade jb\n${block(d - 1, own, loop, inside)}\nbj` : ''}` : `shill ${expr(1, own)}`),
       () => { if (!d) return `shill ${expr(0, own)}`; const n = `i${++id}`; return `airdrop ${n} in ${pick(['3', '4', '2', 'W', 'D', 'len(W)', expr(0, own)])} jb\n${block(d - 1, [...own, n, n], true, inside)}\nbj`; },
@@ -60,9 +60,9 @@ function numbers(rnd) {
   let id = 0;
   const big = () => pick(['1', '2', '3', '5', '7', '1000', '65537', '94906267', '3037000500', '4503599627370496', '9007199254740991']);
   const kinds = ['a', 'b', 'x', 'xs', 'ds'], first = [];
-  const whole = (vars, d) => (d <= 0 ? pick([...vars, ...vars, big(), 'K']) : pick([() => `(${whole(vars, d - 1)} ${pick(['+', '-', '*', '*', '/', '%'])} ${whole(vars, d - 1)})`, () => `xs[${pick(['0', '1', '2', 'i', '3'])}]`, () => whole(vars, 0), () => `abs(${whole(vars, d - 1)})`,
+  const whole = (vars, d) => (d <= 0 ? pick([...vars, ...vars, big(), 'K']) : pick([() => `(${whole(vars, d - 1)} ${pick(['+', '-', '*', '*', '//', '%'])} ${whole(vars, d - 1)})`, () => `xs[${pick(['0', '1', '2', 'i', '3'])}]`, () => whole(vars, 0), () => `abs(${whole(vars, d - 1)})`,
     () => `${pick(['min', 'max'])}(${whole(vars, 0)}, ${whole(vars, 0)})`, () => 'len(ds)', () => (first.length ? `${pick(first)}(${whole(vars, 0)}, ${whole(vars, 0)}, x, xs, ds)` : whole(vars, 0))])());
-  const dec = (vars, d) => (d <= 0 ? pick(['x', 'x', 'G', '0.5', '1.5', '100000000000000000000.0']) : pick([() => `(${dec(vars, d - 1)} ${pick(['+', '-', '*', '/', '%'])} ${pick([dec, whole])(vars, d - 1)})`, () => `ds[${pick(['0', '1', '2', 'i', '4'])}]`, () => `sqrt(${dec(vars, d - 1)})`, () => dec(vars, 0)])());
+  const dec = (vars, d) => (d <= 0 ? pick(['x', 'x', 'G', '0.5', '1.5', '100000000000000000000.0']) : pick([() => `(${dec(vars, d - 1)} ${pick(['+', '-', '*', '/', '%'])} ${pick([dec, whole])(vars, d - 1)})`, () => `ds[${pick(['0', '1', '2', 'i', '4'])}]`, () => `(${whole(vars, d - 1)} / ${whole(vars, 0)})`, () => `sqrt(${dec(vars, d - 1)})`, () => dec(vars, 0)])());
   const func = (name, ret) => {
     const vars = ['a', 'b', 'i', 'n'], out = [];
     for (let k = 1 + rnd(3); k > 0; k--) out.push(pick([
@@ -88,7 +88,7 @@ const TRAPS = [
   'jb f(x: decimal): decimal allin s = 3; airdrop i in 40 jb rotate s = s * 3 bj; cashout s * x bj\nshill f(1.0)', 'jb f(x: decimal): decimal allin s = 3; airdrop i in 40 jb rotate s *= 3 bj; cashout s * x bj\nshill f(1.0)',
   'jb f(a, b = 0.5) cashout a + b bj\nshill [f(1), f(1, 2), f(2, 3)]', 'jb f(a = 2.0) cashout a * 3 bj\nshill [f(), f(1.5), map([1, 2.5], f)]', 'jb f(a = 2.0) cashout a bj\nallin g = f\nshill [g(), g(1), f(4.0)]',
   'jb f(a) ape a > 1 jb cashout 2.0 bj bj\nshill f(2)\nshill f(1)', 'jb f(a) ape a > 1 jb cashout 2 bj bj\nshill f(1)\nshill f(1) + 1', 'jb f(a) ape a > 1 jb cashout 2.0 bj; cashout bj\nshill [f(1), f(2)]',
-  'allin a = 94906267\nallin b = a * a\nshill b * b\nshill [b * b % 1000, b * b / 7, (b * b) * 0.5]', 'jb f(n) cashout n * n * n * n bj\nshill [f(10), f(94906267), f(-3037000500)]',
+  'allin a = 94906267\nallin b = a * a\nshill b * b\nshill [b * b % 1000, b * b // 7, b * b / 7, (b * b) * 0.5]', 'jb f(n) cashout n * n * n * n bj\nshill [f(10), f(94906267), f(-3037000500)]',
   'shill floor(1e0 + 1) ', 'allin x = 100000000000000000000.5 * 10.0\nshill floor(x) + 1\nshill [floor(x) % 7, round(x) == x, floor(x) == floor(x), floor(-0.5), round(-0.4)]',
   'allin n = 1\njb f() rotate n = n + 1; cashout n bj\nshill n + f()\nshill n * (f() + n)\nshill (n + 1) * f()\nallin m = 5\nshill m - f() * m', 'jb go(n) allin k = n; allin up = jb () rotate k = k * 10; cashout k bj; cashout k + up() bj\nshill go(3)',
   'allin big = 4611686018427387904 * 2\nallin d = 9223372036854775808.0\nshill [big == d, d == big, big < d, big != d, big >= d, big / 2.0, big - 0.5]', 'jb f(a, b) cashout [a == b, a < b, a - b] bj\nshill f(9007199254740991, 1.5)\nshill f(9007199254740993, 9007199254740992.0)',
@@ -98,7 +98,7 @@ const TRAPS = [
   'jb f(n) allin s = 0; airdrop i in n jb rotate s = s * 31 + i * 7919 bj; cashout s bj\nshill [f(3), f(10), f(20), f(11), f(12), f(30), f(3)]', 'jb g(n) airdrop i in 1 jb bj; cashout n * n bj\njb f(n) allin s = 0; airdrop i in 3 jb rotate s = g(n + i) bj; cashout s bj\nshill [f(3), f(94906267), f(5), f(3037000500), f(4503599627370496)]',
   'jb f(w, n) airdrop i in n jb rotate w[i] = i * i * 3037000500 bj; cashout 0 bj\nallin w = decimals(4)\nshill f(w, 4); shill w\njb h(w, n) allin s = 1; airdrop i in n jb rotate w[i] += 1; rotate s *= 3037000500 bj; cashout s bj\nshill h(w, 4); shill w; shill h(w, 2); shill w',
   'allin K = 9007199254740993\njb f(n) allin s = 0; airdrop i in n jb rotate s += K bj; cashout s bj\nshill f(3)\nrotate K = 2\nshill f(3)', 'jb f(k, n) allin s = 0; airdrop i in n jb rotate s += k - 9007199254740990 bj; cashout s bj\nshill [f(1, 2), f(9007199254740993, 2), f(9007199254740993 * 3, 2)]',
-  'jb f(n) allin s = 0; airdrop i in n jb rotate s += 10 / (3 - i) bj; cashout s bj\nshill f(3)\ndegen jb shill f(5) bj cooked e jb shill e bj\nf(4)', 'jb f(n) allin s = 0; airdrop i in n jb rotate s += i bj; cashout s bj\nshill f(5)\nshill f(100000)\nshill 1', 'jb f(n) airdrop i in n jb allin z = 1 / (2 - i) bj; cashout 1 bj\nshill f(2)\ndegen jb shill f(100000) bj cooked e jb shill e bj',
+  'jb f(n) allin s = 0; airdrop i in n jb rotate s += 10 // (3 - i) bj; cashout s bj\nshill f(3)\ndegen jb shill f(5) bj cooked e jb shill e bj\nf(4)', 'jb f(n) allin s = 0; airdrop i in n jb rotate s += i bj; cashout s bj\nshill f(5)\nshill f(100000)\nshill 1', 'jb f(n) airdrop i in n jb allin z = 1 / (2 - i) bj; cashout 1 bj\nshill f(2)\ndegen jb shill f(100000) bj cooked e jb shill e bj',
   'jb f(n) ape n < 2 jb cashout n bj; cashout f(n - 1) + f(n - 2) bj\nshill [f(10), f(12)]', 'jb f(n) cashout f(n + 1) bj\ndegen jb f(0) bj cooked e jb shill e bj', 'jb even(n) ape n == 0 jb cashout bullish bj; cashout odd(n - 1) bj\njb odd(n) ape n == 0 jb cashout bearish bj; cashout even(n - 1) bj\nshill [even(10), odd(7), even(3)]',
   'fork "mod" as m\nshill [m.area(3), m.area(1.5, 2), m.bump(2), m.bump(0.5), m.total]\nallin f = m.area\nshill f("a" == "a", 1)', 'fork "mod" as m\nallin all = m\nshill all.area(2.5)\nshill m.area(2)', 'fork "mod"\nshill [area(3), sum([1, 2.5]), sum(wholes([1, 2])), bump(9007199254740991), bump(9007199254740991)]',
   'mint P(x: decimal, n: whole)\nallin p = P(1, 2)\nallin k = 3037000500\nrotate k = k * k\nrotate p.x = k\nshill p\nrotate p.x += k\nshill p\ndegen jb rotate p.n = k bj cooked e jb shill e bj\ndegen jb rotate p.n += k bj cooked e jb shill e bj\nshill P(k, 1)', 'jb f(x: decimal, y) cashout x * y bj\nallin k = 3037000500 * 3037000500 * 4\nshill [f(k, 2), f(1, k), f(0.5, 0.5)]\ndegen jb f("a", 1) bj cooked e jb shill e bj',

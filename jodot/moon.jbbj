@@ -267,11 +267,11 @@ allin foe_art = [
   "l..l..ll..l..l"]
 
 allin stars = []
-airdrop i in 45 jb push(stars, [coinflip(0, 339), coinflip(0, 175), rgb(1, 1, coinflip(6, 10) / 10.0)]) bj
+airdrop i in 45 jb push(stars, [coinflip(0, 339), coinflip(0, 175), rgb(1, 1, coinflip(6, 10) / 10)]) bj
 
 jb hills(speed, y, r, step, color)
   allin shift = floor(camera * speed) % step
-  airdrop i in 320 / step + 3 jb circle(i * step - shift - step / 2, y, r, color) bj
+  airdrop i in 320 // step + 3 jb circle(i * step - shift - step // 2, y, r, color) bj
 bj
 
 jb draw_tiles()
@@ -299,8 +299,8 @@ jb draw_tiles()
           fill(x + 9, y + 9, x + 16, y + 15, clay)
         bj fade ape t == 3 jb
           airdrop k in 8 jb
-            fill(x + 4 - k / 2, y + 8 + k, x + 5 + k / 2, y + 9 + k, steel)
-            fill(x + 12 - k / 2, y + 8 + k, x + 13 + k / 2, y + 9 + k, steel)
+            fill(x + 4 - k // 2, y + 8 + k, x + 5 + k // 2, y + 9 + k, steel)
+            fill(x + 12 - k // 2, y + 8 + k, x + 13 + k // 2, y + 9 + k, steel)
           bj
         bj
       bj
@@ -315,7 +315,7 @@ allin clay = ink("#c4552f")
 allin steel = ink("#cfd6e4")
 
 jb clock_text(t)
-  cashout $"{t / 3600}:{slice(str(100 + t / 60 % 60), 1, 3)}.{t % 60 / 6}"
+  cashout $"{t // 3600}:{slice(str(100 + t // 60 % 60), 1, 3)}.{t % 60 // 6}"
 bj
 
 jb draw_all()
@@ -348,7 +348,7 @@ jb draw_all()
       nfa A spinning coin is just one that gets thinner and wider.
       allin half = 1 + round(abs(sin(ticks * 0.08 + c.x)) * 3)
       rect(c.x - off + 4 - half, c.y, half * 2, 9, "#ffd60a")
-      rect(c.x - off + 4 - half / 2, c.y + 2, max(1, half), 5, "#fff6bf")
+      rect(c.x - off + 4 - half // 2, c.y + 2, max(1, half), 5, "#fff6bf")
     bj
   bj
   airdrop f in foes jb
@@ -359,7 +359,7 @@ jb draw_all()
   bj
 
   allin pose = 0
-  ape hero.grounded and abs(hero.vx) > 20 jb rotate pose = ticks / 6 % 2 bj
+  ape hero.grounded and abs(hero.vx) > 20 jb rotate pose = ticks // 6 % 2 bj
   ape not hero.grounded jb rotate pose = 1 bj
   pixels(poses[str(hero.facing)][pose], skin, floor(hero.x) - off, floor(hero.y), 1)
 
