@@ -1,0 +1,223 @@
+nfa The renderer. Every pixel you see is set by this file.
+nfa The screen is a list of 76800 whole numbers, one color each, row by row.
+
+launch allin px = []
+airdrop i in 320 * 240 jb push(px, 0) bj
+screen(px)
+
+nfa ---- colors ----
+
+allin inks = {"black": 0, "white": 16777215}
+allin solid = 1.0
+
+nfa "#ffd60a" as one number. Remembers the ones it has seen.
+launch jb ink(c)
+  allin n = inks[c]
+  ape n != rekt jb cashout n bj
+  ape len(c) == 4 and c[0] == "#" jb
+    rotate n = ink("#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3])
+    rotate inks[c] = n
+    cashout n
+  bj
+  dyor len(c) == 7 and c[0] == "#", "no such color: " + c
+  rotate n = 0
+  airdrop d in slice(lower(c), 1, 7) jb
+    allin v = find("0123456789abcdef", d)
+    dyor v != rekt, "no such color: " + c
+    rotate n = n * 16 + v
+  bj
+  rotate inks[c] = n
+  cashout n
+bj
+
+airdrop pair in [["red", "#e10600"], ["orange", "#ff8a00"], ["yellow", "#ffd60a"],
+  ["green", "#3f9b4f"], ["blue", "#2f6bff"], ["sky", "#8fd3ff"], ["purple", "#8a4fff"],
+  ["pink", "#ff8fc7"], ["brown", "#a5632a"], ["gray", "#808088"], ["gold", "#c98a00"]] jb
+  rotate inks[pair[0]] = ink(pair[1])
+bj
+
+nfa 1 is solid, 0.5 is half see-through. It lasts until you change it back.
+launch jb opacity(amount)
+  rotate solid = max(0.0, min(amount, 1.0))
+bj
+
+nfa One color mixed over another. a is 0 to 256.
+launch jb mix(under, over, a)
+  allin b = 256 - a
+  allin red = (under / 65536 * b + over / 65536 * a) / 256
+  allin green = (under / 256 % 256 * b + over / 256 % 256 * a) / 256
+  allin blue = (under % 256 * b + over % 256 * a) / 256
+  cashout red * 65536 + green * 256 + blue
+bj
+
+nfa ---- shaders ----
+
+nfa Runs a shader for every pixel. Its first two arguments are the pixel's x and
+nfa y, and inputs are the rest: paint(glow, [time])
+launch jb paint(look, inputs = [])
+  shade(look, inputs)
+bj
+
+nfa For shaders: the color already on the screen.
+launch jb under(x: decimal, y: decimal)
+  cashout px[max(0, min(floor(y), 239)) * 320 + max(0, min(floor(x), 319))]
+bj
+
+nfa ---- shapes: everything ends up in fill ----
+
+nfa Fills from column x0 up to x1, and row y0 up to y1. Whole numbers only.
+launch jb fill(x0, y0, x1, y1, c)
+  ape x0 < 0 jb rotate x0 = 0 bj
+  ape y0 < 0 jb rotate y0 = 0 bj
+  ape x1 > 320 jb rotate x1 = 320 bj
+  ape y1 > 240 jb rotate y1 = 240 bj
+  allin wide = x1 - x0
+  ape wide <= 0 jb cashout bj
+  allin a = 256
+  ape solid < 1 jb rotate a = floor(solid * 256) bj
+  hodl y0 < y1 jb
+    allin i = y0 * 320 + x0
+    allin stop = i + wide
+    ape a == 256 jb
+      hodl i < stop jb
+        rotate px[i] = c
+        rotate i += 1
+      bj
+    bj fade jb
+      hodl i < stop jb
+        rotate px[i] = mix(px[i], c, a)
+        rotate i += 1
+      bj
+    bj
+    rotate y0 += 1
+  bj
+bj
+
+launch jb clear(color)
+  allin was = solid
+  rotate solid = 1.0
+  fill(0, 0, 320, 240, ink(color))
+  rotate solid = was
+bj
+
+launch jb rect(x, y, w, h, color)
+  fill(round(x), round(y), round(x + w), round(y + h), ink(color))
+bj
+
+launch jb circle(x, y, r, color)
+  allin c = ink(color)
+  allin row = max(0, round(y - r))
+  allin stop = min(240, round(y + r))
+  hodl row < stop jb
+    allin dy = row + 0.5 - y
+    allin half = sqrt(max(0, r * r - dy * dy))
+    fill(round(x - half), row, round(x + half), row + 1, c)
+    rotate row += 1
+  bj
+bj
+
+launch jb line(x1, y1, x2, y2, color)
+  allin c = ink(color)
+  allin n = max(1, round(max(abs(x2 - x1), abs(y2 - y1))))
+  allin dx = (x2 - x1 + 0.0) / n
+  allin dy = (y2 - y1 + 0.0) / n
+  airdrop i in min(n, 2000) + 1 jb
+    allin x = floor(x1 + dx * i)
+    allin y = floor(y1 + dy * i)
+    fill(x, y, x + 1, y + 1, c)
+  bj
+bj
+
+nfa A picture from a list of strings, one letter per pixel. Letters that colors
+nfa doesn't mention are see-through.
+launch jb pixels(art, colors, x, y, size)
+  allin top = y + 0.0
+  airdrop row in art jb
+    allin left = x + 0.0
+    airdrop letter in row jb
+      allin c = colors[letter]
+      ape c != rekt jb
+        fill(round(left), round(top), round(left + size), round(top + size), ink(c))
+      bj
+      rotate left += size
+    bj
+    rotate top += size
+  bj
+bj
+
+nfa ---- text ----
+
+nfa The font: 9 rows a letter, top to bottom, the last two below the line.
+nfa Each row is one digit from 0 to v, and its bits are the pixels.
+allin font = {
+  "A": "ehhvhhh00", "B": "fhhfhhf00", "C": "eh111he00", "D": "fhhhhhf00", "E": "v11f11v00",
+  "F": "v11f11100", "G": "eh1thhu00", "H": "hhhvhhh00", "I": "722222700", "J": "s88889600",
+  "K": "h95359h00", "L": "111111v00", "M": "hrllhhh00", "N": "hjjlpph00", "O": "ehhhhhe00",
+  "P": "fhhf11100", "Q": "ehhhl9m00", "R": "fhhf59h00", "S": "u11eggf00", "T": "v44444400",
+  "U": "hhhhhhe00", "V": "hhhhha400", "W": "hhhllrh00", "X": "hha4ahh00", "Y": "hha444400",
+  "Z": "vg8421v00", "a": "00eguhu00", "b": "11fhhhf00", "c": "00e111e00", "d": "gguhhhu00",
+  "e": "00ehv1e00", "f": "c27222200", "g": "00uhhhuge", "h": "11fhhhh00", "i": "101111100",
+  "j": "404444443", "k": "119535900", "l": "111111200", "m": "00bllll00", "n": "00fhhhh00",
+  "o": "00ehhhe00", "p": "00fhhhf11", "q": "00uhhhugg", "r": "00d311100", "s": "00u1egf00",
+  "t": "227222c00", "u": "00hhhhu00", "v": "00hhha400", "w": "00hllla00", "x": "00ha4ah00",
+  "y": "00hhhhuge", "z": "00v842v00", "0": "ehpljhe00", "1": "232222700", "2": "ehgc21v00",
+  "3": "fggeggf00", "4": "999v88800", "5": "v1fgghe00", "6": "e11fhhe00", "7": "vg8844400",
+  "8": "ehhehhe00", "9": "ehhugge00", ".": "000000100", ",": "000002210", "!": "111110100",
+  "?": "ehgc40400", ":": "001001000", ";": "002002210", "-": "000f00000", "+": "044v44000",
+  "=": "00v0v0000", "/": "gg8421100", "*": "052500000", "%": "jj842pp00", "$": "4u5ekf400",
+  "#": "aavavaa00", "(": "211111200", ")": "122222100", "'": "110000000",
+  "\"": "550000000", "[": "311111300", "]": "322222300", "<": "842124800",
+  ">": "124842100", "_": "000000v00", "@": "ehtlt1e00", "&": "6952l9m00", "{": "622122600",
+  "}": "322422300", "|": "111111100", "^": "4ah000000"
+}
+
+nfa Each letter as {"w": width, "dots": [x, y, x, y, ...]}
+allin letters = {" ": {"w": 3, "dots": []}}
+airdrop c in font jb
+  allin dots = []
+  allin w = 0
+  airdrop y in 9 jb
+    allin bits = find("0123456789abcdefghijklmnopqrstuv", font[c][y])
+    airdrop x in 5 jb
+      ape bits % 2 == 1 jb
+        push(dots, x)
+        push(dots, y)
+        rotate w = max(w, x + 1)
+      bj
+      rotate bits /= 2
+    bj
+  bj
+  rotate letters[c] = {"w": w, "dots": dots}
+bj
+
+jb letter_for(c)
+  allin l = letters[c]
+  ape l == rekt jb cashout letters["?"] bj
+  cashout l
+bj
+
+nfa Centered on x and sitting on y. Letters come in whole sizes, so about 9 apart.
+launch jb text(value, x, y, size, color)
+  allin c = ink(color)
+  allin s = max(1, round(size / 9.0))
+  allin cs = chars(str(value))
+  allin wide = -s
+  airdrop ch in cs jb
+    allin l = letter_for(ch)
+    rotate wide += (l.w + 1) * s
+  bj
+  allin left = round(x - wide / 2.0)
+  allin top = round(y) - 7 * s
+  airdrop ch in cs jb
+    allin l = letter_for(ch)
+    allin dots = l.dots
+    allin i = 0
+    hodl i < len(dots) jb
+      allin px0 = left + dots[i] * s
+      allin py0 = top + dots[i + 1] * s
+      fill(px0, py0, px0 + s, py0 + s, c)
+      rotate i += 2
+    bj
+    rotate left += (l.w + 1) * s
+  bj
+bj

@@ -1,0 +1,84 @@
+nfa Pong, with no engine. Drag on the screen, or use up and down.
+
+allin you = {"y": 100, "score": 0}
+allin bot = {"y": 100, "score": 0}
+allin ball = {"x": 160, "y": 120, "vx": 0, "vy": 0}
+allin over = bearish
+
+jb serve(way)
+  rotate ball.x = 160
+  rotate ball.y = 120
+  rotate ball.vx = 130 * way
+  rotate ball.vy = coinflip(-70, 70)
+bj
+
+nfa Send the ball back, a little faster, angled by where it landed.
+jb hit(paddle, way)
+  rotate ball.vx = min(abs(ball.vx) * 1.06, 300) * way
+  rotate ball.vy = (ball.y - paddle.y - 20) * 7
+  beep(440, 0.05)
+bj
+
+jb point(who, way)
+  rotate who.score += 1
+  beep(180, 0.2)
+  rotate over = who.score == 7
+  serve(way)
+bj
+
+jb play(dt)
+  nfa you
+  ape key("up") jb rotate you.y -= 190 * dt bj
+  ape key("down") jb rotate you.y += 190 * dt bj
+  allin p = pointer()
+  ape p.down jb rotate you.y = p.y - 20 bj
+  rotate you.y = max(0, min(you.y, 200))
+
+  nfa the bot follows the ball, but only so fast
+  allin gap = ball.y - bot.y - 20
+  rotate bot.y += max(-120 * dt, min(gap, 120 * dt))
+  rotate bot.y = max(0, min(bot.y, 200))
+
+  nfa the ball
+  rotate ball.x += ball.vx * dt
+  rotate ball.y += ball.vy * dt
+  ape ball.y < 4 jb rotate ball.vy = abs(ball.vy) bj
+  ape ball.y > 236 jb rotate ball.vy = -abs(ball.vy) bj
+
+  ape ball.vx < 0 and ball.x < 20 and ball.x > 6 and abs(ball.y - you.y - 20) < 25 jb
+    hit(you, 1)
+  bj
+  ape ball.vx > 0 and ball.x > 300 and ball.x < 314 and abs(ball.y - bot.y - 20) < 25 jb
+    hit(bot, -1)
+  bj
+
+  ape ball.x < -10 jb point(bot, 1) bj
+  ape ball.x > 330 jb point(you, -1) bj
+bj
+
+serve(-1)
+
+every_frame(jb (dt)
+  ape not over jb
+    play(dt)
+  bj fade ape pressed("action") jb
+    rotate you.score = 0
+    rotate bot.score = 0
+    rotate over = bearish
+  bj
+
+  clear("#0b0b0f")
+  airdrop i in 12 jb rect(159, i * 20 + 6, 2, 8, "#46464f") bj
+  text(you.score, 120, 40, 28, "#ffd60a")
+  text(bot.score, 200, 40, 28, "#ff5a4f")
+  rect(12, you.y, 6, 40, "#ffd60a")
+  rect(302, bot.y, 6, 40, "#ff5a4f")
+  circle(ball.x, ball.y, 4, "#fffdf5")
+
+  ape over jb
+    allin msg = "ngmi"
+    ape you.score > bot.score jb rotate msg = "wagmi" bj
+    text(msg, 160, 125, 36, "#fffdf5")
+    text("tap or press space", 160, 150, 12, "#b9b6aa")
+  bj
+bj)

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JBBJabber: finally, jibber-jabber that compiles</title>
+<meta name="description" content="A small, real programming language where jb opens a block and bj closes it. Play games made with it, change their code, or learn to program in it.">
+<meta property="og:title" content="JBBJabber: finally, jibber-jabber that compiles">
+<meta property="og:description" content="A small, real programming language with its own game engine. Play it, change the code, or learn to program in it.">
+<meta property="og:image" content="https://codecustard.github.io/jbbjabber/card.png">
+<meta property="og:url" content="https://codecustard.github.io/jbbjabber/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23e10600'/%3E%3Cpath d='M12 9v14l12-7z' fill='%23fffdf5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--yellow:#ffd60a;--red:#e10600;--ink:#0b0b0f;--cream:#fffdf5;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--cream);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Anton,Impact,"Arial Narrow Bold",sans-serif;font-weight:400;line-height:1.06;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,8vw,92px)}h2{font-size:clamp(32px,5vw,50px)}
+p{margin:0;max-width:62ch}p+p{margin-top:12px}
+.band{padding:clamp(28px,4.500vw,64px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:center}
+.top{background:var(--yellow)}.top p{margin-top:14px;font-size:19px}
+.game{background:var(--ink);color:var(--cream)}
+.screen{border:10px solid var(--red);border-radius:14px;background:#000}
+canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;border-radius:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+a.b,button{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:2px solid var(--ink);border-radius:6px;background:none;color:inherit;font:700 16px/1.2 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}
+a.b.go,button.go{background:var(--ink);color:var(--cream)}
+.game a.b,.game button{border-color:#5d5d66}.game a.b.go{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
+.ed{border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:#17171d;color:var(--cream)}
+textarea{display:block;width:100%;height:16.500em;margin:0;padding:14px 16px;border:0;resize:vertical;background:none;color:inherit;caret-color:var(--yellow);font:16px/1.55 var(--mono);white-space:pre;tab-size:2;outline-offset:-3px}
+.bar{padding:10px 12px;background:var(--ink)}.bar button{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+pre{margin:0;padding:12px 16px;min-height:5em;border-top:1px solid #35353d;font:16px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}pre b{font-weight:600;color:#ffb3a8}
+code{font:.92em var(--mono)}
+footer{background:var(--red);color:#fff}footer a{color:inherit;font-weight:700}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="in">
+  <h1>Finally, <span style="white-space:nowrap">jibber-jabber</span> that compiles.</h1>
+  <p>JBBJabber is a small programming language where <code>jb</code> opens a block and <code>bj</code> closes it. The keywords are a joke. The language is real, and so is the game engine written in it.</p>
+</div></header>
+
+<section class="game band"><div class="in two">
+  <div class="screen"><canvas id="screen" width="320" height="240" role="img" aria-label="A money bag with a face runs, jumps on ghosts and reaches the moon."></canvas></div>
+  <div><h2>This isn’t a video.</h2>
+    <p style="margin-top:14px">It’s a real game running on this page, written in JBBJabber. What you’re watching is a recording of 1 KB: just the buttons our test robot pressed, played back.</p>
+    <p>Play it yourself, then open the code beside it and change something.</p>
+    <div class="row"><a class="b go" href="jodot/#moon">Play To the moon</a><button id="hold">Pause</button></div></div>
+</div></section>
+
+<section class="band"><div class="in two">
+  <div><h2>Say something.</h2>
+    <p style="margin-top:14px"><code>allin</code> makes a variable, <code>shill</code> prints it, <code>airdrop</code> is a loop, and <code>degen</code> tries something that might go wrong. Change the program and run it.</p>
+    <div class="row"><a class="b go" href="learn/">Learn it from zero</a><a class="b" href="https://github.com/codecustard/jbbjabber/blob/main/SPEC.md">Read the rules</a></div></div>
+  <div class="ed"><textarea id="code" aria-label="JBBJabber program" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off">airdrop day in 4 jb
+  shill $"day {day + 1}: we are so early"
+bj
+
+degen jb
+  shill 100 / 0
+bj cooked why jb
+  shill $"ngmi. {why}"
+bj</textarea><div class="bar"><button id="run">Run</button></div><pre id="out" role="log" aria-label="Output"></pre></div>
+</div></section>
+
+<footer class="band"><div class="in"><p>MIT licensed. The code is on <a href="https://github.com/codecustard/jbbjabber">GitHub</a>.</p></div></footer>
+
+<script src="jodot/shader.js"></script>
+<script src="jodot/jbbj.js"></script>
+<script src="jodot/compile.js"></script>
+<script src="jodot/play.js"></script>
+<script src="run.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+let compiler = jbbjCompiler;
+try { compiler.build('return 1')(); } catch { compiler = null; }
+
+const run = () => {
+  const r = jbbj.start($('code').value.replace(/[\u201c\u201d]/g, '"'), { compiler, liquidity: 2e7 });
+  $('out').innerHTML = esc(r.output) + (r.error ? `${r.output ? '\n' : ''}<b>${esc(r.error)}</b>` : '');
+};
+$('run').onclick = run;
+run();
+
+// ---- the recording ----
+const cv = $('screen'), g = cv.getContext('2d'), shot = g.createImageData(320, 240), dots = new Uint32Array(shot.data.buffer);
+let modules, game, next, playing = false, seen = true, last = 0, owed = 0;
+const blit = () => {
+  for (let i = 0; i < 76800; i++) { const c = game.px[i]; dots[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255); }
+  g.putImageData(shot, 0, 0);
+};
+const begin = () => {
+  game = jodot.play({ jbbj, compiler, modules, code: modules.moon, seed: moonRun.seed, loads: moonRun.loads });
+  next = jodot.inputs(moonRun);
+};
+const frame = (now) => {
+  if (!playing || !seen) return;
+  owed = Math.min(3, owed + (now - last) * jodot.RATE / 1000);
+  last = now;
+  for (; owed > 0.9; owed--) { if (game.ticks >= moonRun.ticks) begin(); game.tick(next()); }
+  blit();
+  requestAnimationFrame(frame);
+};
+const go = () => { last = performance.now(); owed = 1; requestAnimationFrame(frame); };
+const set = (on) => { playing = on; $('hold').textContent = on ? 'Pause' : 'Watch it'; if (on) go(); };
+$('hold').onclick = () => { if (game) set(!playing); };
+new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; if (seen && !was && playing) go(); }).observe(cv);
+(async () => {
+  try {
+    const names = ['render', 'jbbjodot', 'moon'];
+    const texts = await Promise.all(names.map(async (n) => { const r = await fetch(`jodot/${n}.txt`); if (!r.ok) throw new Error(n); return r.text(); }));
+    modules = Object.fromEntries(names.map((n, i) => [n, texts[i].trimEnd() + '\n']));
+    begin();
+    for (let i = 0; i < 200; i++) game.tick(next());
+    blit();
+    set(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch { $('hold').hidden = true; }
+})();
+}
+</script>
+</body>
+</html>

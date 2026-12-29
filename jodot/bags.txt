@@ -1,0 +1,119 @@
+nfa Catch the coins, dodge the rugs. Made with JBBJodot.
+fork "jbbjodot"
+
+allin gold = {"o": "#c98a00", "y": "#ffd60a", "w": "#fff6bf"}
+allin coin_art = [
+  "..ooooo..",
+  ".oyyyyyo.",
+  "oywwyyyyo",
+  "oywyyyyyo",
+  "oyyyyyyyo",
+  "oyyyyyyyo",
+  "oyyyyyyyo",
+  ".oyyyyyo.",
+  "..ooooo.."]
+allin rug_art = [
+  "w.w.w.w.w.w.",
+  "rrrrrrrrrrrr",
+  "ryyrryyrryyr",
+  "rrrrrrrrrrrr",
+  "ryyrryyrryyr",
+  "rrrrrrrrrrrr",
+  "w.w.w.w.w.w."]
+allin bag_art = [
+  "....bbbb....",
+  "...b....b...",
+  "...yyyyyy...",
+  "..byyyyyyb..",
+  ".bbbbbbbbbb.",
+  "bbbbbwwbbbbb",
+  "bbbbwbbbbbbb",
+  "bbbbbwwbbbbb",
+  "bbbbbbbwbbbb",
+  "bbbbbwwbbbbb",
+  ".bbbbbbbbbb."]
+
+allin bag = pixel_sprite(142, 200, bag_art, {"b": "#a5632a", "y": "#ffd60a", "w": "#ffe9b0"}, 3)
+allin falling = []
+allin drop = timer(0.8)
+allin score = 0
+allin lives = 3
+allin best = load("best")
+ape best == rekt jb rotate best = 0 bj
+
+jb spawn()
+  allin x = coinflip(10, 280)
+  allin s = rekt
+  ape coinflip(1, 4) == 1 jb
+    rotate s = pixel_sprite(x, -20, rug_art, {"r": "#e10600", "y": "#ffb000", "w": "#fffdf5"}, 2)
+    rotate s.kind = "rug"
+  bj fade jb
+    rotate s = pixel_sprite(x, -20, coin_art, gold, 2)
+    rotate s.kind = "coin"
+  bj
+  rotate s.vy = 70 + score * 3
+  push(falling, s)
+bj
+
+jb caught(s)
+  rotate s.rugged = bullish
+  ape s.kind == "rug" jb
+    rotate lives -= 1
+    beep(120, 0.3)
+  bj fade jb
+    rotate score += 1
+    beep(660, 0.06)
+  bj
+bj
+
+jb play(dt)
+  ape key("left") jb rotate bag.x -= 220 * dt bj
+  ape key("right") jb rotate bag.x += 220 * dt bj
+  allin p = pointer()
+  ape p.down jb rotate bag.x = p.x - 18 bj
+  stay_in(bag)
+
+  ape drop.done(dt) jb spawn() bj
+  rotate drop.every = max(0.35, 0.8 - score * 0.015)
+
+  airdrop s in falling jb
+    move(s, dt)
+    ape touching(s, bag) jb caught(s) bj
+    ape s.y > 240 jb rotate s.rugged = bullish bj
+  bj
+  rotate falling = survivors(falling)
+
+  ape lives == 0 and score > best jb
+    rotate best = score
+    save("best", best)
+  bj
+bj
+
+jb restart()
+  rotate score = 0
+  rotate lives = 3
+  rotate falling = []
+bj
+
+every_frame(jb (dt)
+  ape lives > 0 jb play(dt) bj fade ape pressed("action") jb restart() bj
+
+  clear("#8fd3ff")
+  circle(60, 60, 22, "#e6f6ff")
+  circle(90, 54, 28, "#e6f6ff")
+  circle(120, 62, 20, "#e6f6ff")
+  circle(235, 95, 18, "#d3eefc")
+  circle(258, 90, 24, "#d3eefc")
+  rect(0, 226, 320, 14, "#3f9b4f")
+  airdrop s in falling jb draw(s) bj
+  draw(bag)
+  text("coins " + score, 45, 20, 16, "#0b0b0f")
+  text("best " + best, 160, 20, 16, "#0b0b0f")
+  text("lives " + lives, 278, 20, 16, "#0b0b0f")
+
+  ape lives == 0 jb
+    rect(60, 85, 200, 74, "#0b0b0f")
+    text("rugged", 160, 122, 34, "#ff5a4f")
+    text("tap or press space", 160, 146, 12, "#fffdf5")
+  bj
+bj)
