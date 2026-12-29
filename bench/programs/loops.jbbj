@@ -1,0 +1,22 @@
+nfa The longest Collatz chain that starts below 30,000. Loops and whole numbers, nothing else.
+jb longest(limit: whole): whole
+  allin best: whole = 0
+  allin at: whole = 0
+  airdrop i in limit jb
+    allin n: whole = i + 1
+    allin steps: whole = 0
+    hodl n != 1 jb
+      ape n % 2 == 0 jb rotate n = n / 2 bj
+      fade jb rotate n = n * 3 + 1 bj
+      rotate steps += 1
+    bj
+    ape steps > best jb
+      rotate best = steps
+      rotate at = i + 1
+    bj
+  bj
+  cashout at * 1000 + best
+bj
+
+allin answer = 0
+bench(jb () rotate answer = longest(30000) bj, jb () shill answer bj)

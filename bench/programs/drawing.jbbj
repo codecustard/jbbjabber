@@ -1,0 +1,16 @@
+nfa One busy 320 by 240 picture, drawn by JBBJodot's own renderer (jodot/render.jbbj).
+nfa The other languages have the same fill, rect, circle and line written out.
+jb picture()
+  clear("#101018")
+  airdrop i in 40 jb rect(i * 37 % 300, i * 53 % 220, 24, 16, "#3f9b4f") bj
+  airdrop i in 30 jb circle(10.3 + i * 10, 120.2 + i % 5 * 20, 6.0 + i % 7, "#ffd60a") bj
+  opacity(0.5)
+  airdrop i in 10 jb rect(i * 30, 40 + i * 12, 60, 40, "#e10600") bj
+  opacity(1)
+  airdrop i in 20 jb line(0, i * 12, 319, 239 - i * 12, "#fffdf5") bj
+bj
+bench(picture, jb ()
+  allin check = 0
+  airdrop c in px jb rotate check = (check * 31 + c) % 1000003 bj
+  shill check
+bj)

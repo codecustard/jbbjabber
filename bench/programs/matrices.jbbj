@@ -1,0 +1,26 @@
+nfa Multiplies two 160 by 160 matrices the way a textbook does it.
+jb make(n: whole, by: whole): decimals
+  allin m = decimals(n * n)
+  airdrop i in n * n jb rotate m[i] = (i * by % 97) / 97.0 bj
+  cashout m
+bj
+jb multiply(a: decimals, b: decimals, n: whole): decimals
+  allin out = decimals(n * n)
+  airdrop i in n jb
+    airdrop j in n jb
+      allin sum = 0.0
+      airdrop k in n jb rotate sum += a[i * n + k] * b[k * n + j] bj
+      rotate out[i * n + j] = sum
+    bj
+  bj
+  cashout out
+bj
+
+allin a = make(160, 31)
+allin b = make(160, 57)
+allin c = rekt
+bench(jb () rotate c = multiply(a, b, 160) bj, jb ()
+  allin total = 0.0
+  airdrop i in len(c) jb rotate total += c[i] * (i % 7) bj
+  shill total
+bj)

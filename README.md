@@ -50,6 +50,7 @@ npm run build
 | `motoko/` | The first version, for the Internet Computer. Still at version 0.1 |
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
+| `bench/` | [The scoreboard](bench/README.md): how fast it is next to JavaScript, Python and C |
 | `site/` | The front page |
 | `learn/` | A beginner course. 9 of 10 lessons so far |
 | `examples/` | Small programs |

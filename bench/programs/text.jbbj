@@ -1,0 +1,31 @@
+nfa Writes 4,000 words, takes them apart, counts them, and turns each one around.
+allin WORDS = ["moon", "diamond", "hands", "paper", "airdrop", "degen", "ape", "bag", "liquidity", "whale", "shill", "gm"]
+allin answer = ""
+jb work()
+  allin picked = []
+  allin s = 7
+  airdrop i in 4000 jb
+    rotate s = s * 16807 % 2147483647
+    push(picked, WORDS[s % 12])
+  bj
+  allin story = join(picked, " ")
+
+  allin counts = {}
+  allin turned = []
+  airdrop word in split(upper(story), " ") jb
+    ape has(counts, word) jb rotate counts[word] += 1 bj
+    fade jb rotate counts[word] = 1 bj
+    push(turned, join(reverse(chars(word)), ""))
+  bj
+
+  allin vowels = 0
+  allin check = 0
+  airdrop c in join(turned, "-") jb
+    ape c == "A" or c == "E" or c == "I" or c == "O" or c == "U" jb rotate vowels += 1 bj
+    rotate check = (check * 31 + ord(c)) % 1000003
+  bj
+  allin line = ""
+  airdrop k in keys(counts) jb rotate line += k + "=" + counts[k] + " " bj
+  rotate answer = $"{line}{vowels} {check}"
+bj
+bench(work, jb () shill answer bj)

@@ -4,6 +4,7 @@ const path = require('path');
 const at = (...p) => path.join(__dirname, ...p);
 const pages = {
   learn: ['learn/index.html', 'learn/lessons.js', 'js/shader.js', 'js/jbbj.js'],
+  bench: ['bench/index.html', 'bench/worker.js', 'bench/time.js', 'js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js'],
   jodot: ['jodot/index.html', 'js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/play.js', 'jodot/check.js', ...['jbbjodot', 'render', 'bags', 'moon', 'pong', 'night', 'spin', 'digits', 'pixels', 'sounds', 'tiny', 'blank'].map((f) => `jodot/${f}.jbbj`), 'torch/jbbjtorch.jbbj'],
 };
 fs.rmSync(at('dist'), { recursive: true, force: true });
@@ -17,4 +18,7 @@ for (const f of ['index.html', 'run.js', 'card.png']) if (fs.existsSync(at('site
 fs.writeFileSync(at('dist/.nojekyll'), '');
 // What the games should give, for the page's "Check this device".
 fs.writeFileSync(at('dist/jodot/expected.js'), `var jodotExpected = ${JSON.stringify(Object.fromEntries(require('./tests/same.js').here(true)))};\n`);
-console.log('dist is ready: the front page, dist/jodot and dist/learn');
+// The scoreboard's programs, for the page that times them on your device.
+const kit = require('./bench/kit.js'), { NAMES } = require('./bench/time.js');
+fs.writeFileSync(at('dist/bench/programs.js'), `self.benchKit = ${JSON.stringify({ version: require('./package.json').version, modules: kit.modules, jbbj: Object.fromEntries(NAMES.map((n) => [n, kit.program(n, 'jbbj')])), js: Object.fromEntries(NAMES.map((n) => [n, kit.program(n, 'js')])) })};\n`);
+console.log('dist is ready: the front page, dist/bench, dist/jodot and dist/learn');

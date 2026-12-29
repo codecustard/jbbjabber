@@ -1,0 +1,8 @@
+nfa fib, the slow way: 1,028,457 function calls that do almost nothing.
+jb fib(n: whole): whole
+  ape n < 2 jb cashout n bj
+  cashout fib(n - 1) + fib(n - 2)
+bj
+
+allin answer = 0
+bench(jb () rotate answer = fib(28) bj, jb () shill answer bj)

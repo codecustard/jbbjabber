@@ -1,0 +1,50 @@
+nfa 10 seconds of a shooter's rules, with nothing drawn: 60 monsters, bullets, hits, new monsters.
+mint Thing(x: decimal, y: decimal, vx: decimal, vy: decimal, hp: whole)
+
+allin s = 5
+jb next(n) rotate s = s * 16807 % 2147483647; cashout s % n bj
+jb monster(): Thing cashout Thing(next(320), next(100), next(80) - 40, next(60) - 30, 3) bj
+
+jb move(t: Thing, dt: decimal)
+  rotate t.x += t.vx * dt
+  rotate t.y += t.vy * dt
+bj
+jb touching(a: Thing, b: Thing, near: decimal): bool
+  allin dx = a.x - b.x
+  allin dy = a.y - b.y
+  cashout dx * dx + dy * dy < near * near
+bj
+
+allin answer = ""
+jb play()
+  rotate s = 5
+  allin monsters = []
+  allin bullets = []
+  allin score = 0
+  airdrop i in 60 jb push(monsters, monster()) bj
+  airdrop tick in 600 jb
+    ape tick % 6 == 0 jb push(bullets, Thing(next(320), 240, 0, -180, 1)) bj
+    airdrop m in monsters jb
+      move(m, 0.015625)
+      ape m.x < 0.0 or m.x > 320.0 jb rotate m.vx = -m.vx bj
+      ape m.y < 0.0 or m.y > 200.0 jb rotate m.vy = -m.vy bj
+    bj
+    airdrop b in bullets jb
+      move(b, 0.015625)
+      airdrop m in monsters jb
+        ape m.hp > 0 and b.hp > 0 and touching(b, m, 9.0) jb
+          rotate m.hp -= 1
+          rotate b.hp = 0
+          rotate score += 10
+        bj
+      bj
+    bj
+    rotate bullets = filter(bullets, jb (b) cashout b.hp > 0 and b.y > 0.0 bj)
+    rotate monsters = filter(monsters, jb (m) cashout m.hp > 0 bj)
+    hodl len(monsters) < 60 jb push(monsters, monster()) bj
+  bj
+  allin sum = 0.0
+  airdrop m in monsters jb rotate sum += m.x + m.y * 2 bj
+  rotate answer = $"{score} {len(bullets)} {sum}"
+bj
+bench(play, jb () shill answer bj)
