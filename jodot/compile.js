@@ -51,7 +51,7 @@
       if (funcs.some((f) => f.loops) && wasm.room()) funcs.forEach((f, i) => { if (f.loops) { lane.set(f.def, { ...f, i }); f.def.direct = true; } });
       if (lane.size) linked.fast = { bytes: wasm.toWasm(funcs, MAX_CALLS), sites, skipped, why: wasm.why, SLOT: wasm.SLOT, room: wasm.room };
     }
-    const globals = new Set(), consts = [], fixed = new Map();
+    const globals = new Set(), consts = [], fixed = new Map(), asks = new Map();
     const q = JSON.stringify;
     let file = linked.main;
     const others = () => (linked.prelude && file !== linked.prelude ? [...file.direct, linked.prelude] : file.direct);
@@ -79,7 +79,7 @@
     //   code(x)  JavaScript for x, kept that way if x.t is 'decimal'
     //   expr(x)  the same, boxed, for any other code to use
     const box = (js, t) => (t === 'decimal' ? `made(${js})` : js);
-    const expr = (x, sc) => box(code(x, sc), x.t);
+    const expr = (x, sc) => (x.e === 'lit' && x.t === 'decimal' && Number.isInteger(Number(x.v)) ? lit(x.v) : box(code(x, sc), x.t));
     const cond = (x, sc, what, l) => (x.t === 'bool' ? code(x, sc) : `yes(${expr(x, sc)}, ${q(what)}, ${l})`);
 
     // Maths on numbers of known type. d is a scratch variable each function has.
@@ -151,6 +151,8 @@
           const { a, b, op } = x;
           if (COMPARE[op] && isNumber(a.t) && isNumber(b.t)) return `(${code(a, sc)} ${COMPARE[op]} ${code(b, sc)})`;
           if (!COMPARE[op] && x.t) return maths(op, code(a, sc), code(b, sc), x.t, l, b);
+          // One side of known type is enough to do without boxes.
+          if (COMPARE[op] && isNumber(b.t)) return `${OPS[op]}n(${sub(a)}, ${code(b, sc)}, ${b.t === 'decimal'}, ${l})`;
           return `${OPS[op]}(${sub(a)}, ${sub(b)}, ${l})`;
         }
         case 'and': return `(${cond(x.a, sc, 'and', l)} && ${cond(x.b, sc, 'and', l)})`;
@@ -180,6 +182,12 @@
             // If it isn't made yet, reading its name gives the error.
             return `(${g} !== undefined ? ${g}$go(${[...args, l].join(', ')}) : ${sub(x.f)})`;
           }
+          if (x.direct && x.args.length === x.direct.def.params.length) {
+            // What it's given might be right, but only running it will tell.
+            const { def, home } = x.direct, g = glob(def.name, home);
+            const args = x.args.map((y, i) => (def.vars[i].t === 'decimal' && isNumber(y.t) ? code(y, sc) : sub(y)));
+            return `(${g} !== undefined ? ${ask(def, g)}(${[...args, l].join(', ')}) : ${sub(x.f)})`;
+          }
           const args = x.args.map(sub);
           const js = isNative(sc, x.f) && natives.get(x.f.name) === args.length ? `N.${x.f.name}.run([${args.join(', ')}], ${l})`
             : args.length > 5 ? `call(${sub(x.f)}, [${args.join(', ')}], ${l})`
@@ -187,6 +195,19 @@
           return x.t === 'decimal' ? `raw(${js})` : js;
         }
       }
+    }
+    // name$ask looks at what it's given. If it all fits the hints it goes straight to
+    // name$go, and if not it goes the usual way, which converts it or has the error.
+    function ask(def, g) {
+      if (!asks.has(g)) {
+        const ps = def.params.map((_, i) => `p${i}`), want = def.vars.map((v) => v.t);
+        const test = { decimal: (p) => `(typeof ${p} === 'number' || ${p} instanceof Dec)`, whole: (p) => `Number.isInteger(${p})`, bool: (p) => `typeof ${p} === 'boolean'`,
+          wholes: (p) => `${p} instanceof Int32Array`, decimals: (p) => `${p} instanceof Float64Array` };
+        const tests = ps.flatMap((p, i) => (want[i] === null ? [] : [want[i].fields ? `${p} instanceof Coin && ${p}.type === ${typeRef(want[i])}` : test[want[i]](p)]));
+        const slow = ps.length > 5 ? `call(${g}, [${ps.join(', ')}], line)` : `call${ps.length}(${[g, ...ps, 'line'].join(', ')})`;
+        asks.set(g, `const ${g}$ask = (${[...ps, 'line'].join(', ')}) => (${tests.join(' && ')} ? ${g}$go(${[...ps.map((p, i) => (want[i] === 'decimal' ? `raw(${p})` : p)), 'line'].join(', ')}) : ${known(def.returns) === 'decimal' ? `raw(${slow})` : slow});\n`);
+      }
+      return `${g}$ask`;
     }
     const isField = (i) => i.e === 'lit' && typeof i.v === 'string' && /^\w+$/.test(i.v);
     // a.b and a[i], boxed.
@@ -386,7 +407,7 @@
         if (sure && op && ft === 'decimal' && isNumber(x.t)) return `${start}if ((d = raw(${f}) ${op} ${w}) - d === 0) ${f} = made(d); else ${slow(q(k))}; }\n`;
         if (sure && op && ft === 'whole' && isWhole(x.t) && op !== '/' && op !== '%') return `${start}if ((d = ${f} ${op} ${w}) <= SAFE && d >= -SAFE) ${f} = d + 0; else ${slow(q(k))}; }\n`;
         if (sure) return `${start}${slow(q(k))}; }\n`;
-        return `${start}if (${o} instanceof Coin && ${o}.type.hints === null && ${f} !== undefined) ${f} = ${free}; else ${slow(q(k))}; }\n`;
+        return `${start}let n; if (${o} instanceof Coin && ${f} !== undefined && holds(${o}.type.hint.$${k}, n = ${free})) ${f} = n; else ${slow(q(k))}; }\n`;
       }
       const js = `${expr(a, sc)}, ${expr(i, sc)}, ${expr(x, sc)}`;
       return op ? `setop(${js}, ${OPS[op]}, ${l});\n` : `set(${js}, ${l});\n`;
@@ -396,8 +417,8 @@
     const body = before + block(file.ast, null, { top: true, main: true });
     linked.types = types;
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, lane, home, before, after, stopped, back, raw, asDecimal, asWhole, divide, divideWhole, modulo, remainder, toobig, toowhole } = R, types = R.types;\n` +
-      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}${[...fixed.values()].join('')}return () => { ${SCRATCH}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, eqn, nen, ltn, len, gtn, gen, holds, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, lane, home, before, after, stopped, back, raw, asDecimal, asWhole, divide, divideWhole, modulo, remainder, toobig, toowhole } = R, types = R.types;\n` +
+      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}${[...fixed.values(), ...asks.values()].join('')}return () => { ${SCRATCH}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 
   // Turns source into a function. Pages that forbid eval usually still allow a script tag.

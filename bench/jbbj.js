@@ -466,7 +466,7 @@
       if (found.length > 1) rug(`there's more than one type called '${h.name}'`, h.line);
       return typeOfMint(found[0].def);
     };
-    const typeOfMint = (def) => def.type || (def.type = { name: def.name, fields: def.params, hints: null });
+    const typeOfMint = (def) => def.type || (def.type = { name: def.name, fields: def.params, hints: null, hint: null });
 
     // The top level statement a name or fork.name is sure to mean, or null.
     const meaning = (x, sc) => {
@@ -555,7 +555,11 @@
       def.hints = def.hints.map(resolve);
       def.returns = resolve(def.returns);
       def.vars = def.hints.map((h) => ({ hint: h, t: known(h) }));
-      if (def.mint) typeOfMint(def).hints = def.hints.some(Boolean) ? def.hints : null;
+      if (def.mint) {
+        const t = typeOfMint(def);
+        t.hints = def.hints.some(Boolean) ? def.hints : null;
+        t.hint = Object.fromEntries(def.params.map((k, i) => ['$' + k, def.hints[i] || null])); // the same, for compiled code
+      }
     }
 
     function block(stmts, sc, top) {
@@ -1073,7 +1077,7 @@
       if (!def) return f.run(args, line);
       enterCall(name, line);
       let result;
-      if (f.fn) result = f.fn(...args);
+      if (f.fn) result = args.length === 1 ? f.fn(args[0]) : f.fn(...args);
       else {
         let env = f.env;
         def.params.forEach((p, i) => {
@@ -1452,15 +1456,26 @@
         return binary('/', a, b, l);
       },
       mod(a, b, l) {
-        if (typeof a === 'number' && typeof b === 'number' && (a | 0) === a && (b | 0) === b && b !== 0) return a % b || 0;
+        if (typeof a === 'number' && typeof b === 'number' && b !== 0 && whole1(a) && whole1(b)) return a % b || 0;
         return binary('%', a, b, l);
       },
-      eq: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a === b : equal(a, b, l)),
-      ne: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a !== b : !equal(a, b, l)),
+      eq: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a === b : typeof a === 'string' && typeof b === 'string' && a.length < 8 ? a === b : equal(a, b, l)),
+      ne: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a !== b : typeof a === 'string' && typeof b === 'string' && a.length < 8 ? a !== b : !equal(a, b, l)),
       lt: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a < b : cmp(a, b) ? inside(a) < inside(b) : binary('<', a, b, l)),
       le: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a <= b : cmp(a, b) ? inside(a) <= inside(b) : binary('<=', a, b, l)),
       gt: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a > b : cmp(a, b) ? inside(a) > inside(b) : binary('>', a, b, l)),
       ge: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a >= b : cmp(a, b) ? inside(a) >= inside(b) : binary('>=', a, b, l)),
+      // Comparing with n, a number of known type out of its box. dec: it's a decimal.
+      eqn: (a, n, dec, l) => (typeof a === 'number' ? a === n : a instanceof Dec ? a.v === n : equal(a, dec ? made(n) : n, l)),
+      nen: (a, n, dec, l) => (typeof a === 'number' ? a !== n : a instanceof Dec ? a.v !== n : !equal(a, dec ? made(n) : n, l)),
+      ltn: (a, n, dec, l) => (typeof a === 'number' ? a < n : a instanceof Dec ? a.v < n : binary('<', a, dec ? made(n) : n, l)),
+      len: (a, n, dec, l) => (typeof a === 'number' ? a <= n : a instanceof Dec ? a.v <= n : binary('<=', a, dec ? made(n) : n, l)),
+      gtn: (a, n, dec, l) => (typeof a === 'number' ? a > n : a instanceof Dec ? a.v > n : binary('>', a, dec ? made(n) : n, l)),
+      gen: (a, n, dec, l) => (typeof a === 'number' ? a >= n : a instanceof Dec ? a.v >= n : binary('>=', a, dec ? made(n) : n, l)),
+      // Can v go in a field with this hint just as it is? If not, set and setop sort it out.
+      holds: (h, v) => h === null || (typeof v === 'number' ? h === (whole1(v) ? 'whole' : 'decimal') || h === 'num'
+        : v instanceof Dec ? h === 'decimal' || h === 'num'
+          : v instanceof Coin ? v.type === h : typeof v === 'string' ? h === 'str' : typeof v === 'boolean' && h === 'bool'),
       yes: (v, what, l) => v === true || (v !== false && asBool(v, what, l)),
       neg,
       get(a, i, l) {

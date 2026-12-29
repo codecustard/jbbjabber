@@ -1,14 +1,14 @@
 nfa The renderer. Every pixel you see is set by this file.
-nfa The screen is a list of 76800 whole numbers, one color each, row by row.
+nfa The screen is a packed list of 76800 whole numbers, one color each, row by row.
 
-launch allin px = []
-airdrop i in 320 * 240 jb push(px, 0) bj
+launch allin px: wholes = wholes(320 * 240)
 screen(px)
 
 nfa ---- colors ----
 
 allin inks = {"black": 0, "white": 16777215}
-allin solid = 1.0
+nfa How solid things are drawn, from 0 to 256.
+allin solid = 256
 
 nfa "#ffd60a" as one number. Remembers the ones it has seen.
 launch jb ink(c)
@@ -38,7 +38,7 @@ bj
 
 nfa 1 is solid, 0.5 is half see-through. It lasts until you change it back.
 launch jb opacity(amount)
-  rotate solid = max(0.0, min(amount, 1.0))
+  rotate solid = floor(max(0.0, min(amount, 1.0)) * 256)
 bj
 
 nfa One color mixed over another. a is 0 to 256.
@@ -63,15 +63,84 @@ launch jb under(x: decimal, y: decimal)
   cashout px[max(0, min(floor(y), 239)) * 320 + max(0, min(floor(x), 319))]
 bj
 
-nfa ---- shapes: everything ends up in fill ----
+nfa ---- the busy part: numbers only, so this runs in the fast lane ----
+
+nfa All of these take p, the screen, c, the color, and a, how solid from 0 to 256.
+nfa cx and cy are where the camera is.
+
+nfa A box that's already known to be on the screen.
+jb box(p: wholes, x: whole, y: whole, wide: whole, tall: whole, c: whole, a: whole)
+  allin b: whole = 256 - a
+  allin red: whole = c / 65536 * a
+  allin green: whole = c / 256 % 256 * a
+  allin blue: whole = c % 256 * a
+  airdrop j in tall jb
+    allin from: whole = (y + j) * 320 + x
+    ape a == 256 jb
+      airdrop i in wide jb rotate p[from + i] = c bj
+    bj fade jb
+      airdrop i in wide jb
+        allin u: whole = p[from + i]
+        rotate p[from + i] = (u / 65536 * b + red) / 256 * 65536 + (u / 256 % 256 * b + green) / 256 * 256 + (u % 256 * b + blue) / 256
+      bj
+    bj
+  bj
+bj
+
+nfa A circle, from one row up to another. Those rows are on the screen, the sides might not be.
+jb disc(p: wholes, x: decimal, y: decimal, r: decimal, row: whole, stop: whole, cx: whole, cy: whole, c: whole, a: whole)
+  allin low: decimal = cx
+  allin high: decimal = cx + 320
+  airdrop k in stop - row jb
+    allin dy = row + k + 0.5 - y
+    allin half = sqrt(max(0.0, r * r - dy * dy))
+    allin x0: whole = round(min(high, max(low, x - half)))
+    allin x1: whole = round(min(high, max(low, x + half)))
+    ape x1 > x0 jb box(p, x0 - cx, row + k - cy, x1 - x0, 1, c, a) bj
+  bj
+bj
+
+nfa n dots, each one dx and dy further on.
+jb dash(p: wholes, x: decimal, y: decimal, dx: decimal, dy: decimal, n: whole, cx: whole, cy: whole, c: whole, a: whole)
+  allin left: decimal = cx
+  allin top: decimal = cy
+  airdrop i in n jb
+    allin at_x = x + dx * i
+    allin at_y = y + dy * i
+    ape at_x >= left and at_x < left + 320 and at_y >= top and at_y < top + 240 jb
+      ape a == 256 jb rotate p[(floor(at_y) - cy) * 320 + floor(at_x) - cx] = c bj
+      fade jb box(p, floor(at_x) - cx, floor(at_y) - cy, 1, 1, c, a) bj
+    bj
+  bj
+bj
+
+nfa Squares of size s, for letters. dots says where: x, y, x, y, ...
+jb stamp(p: wholes, dots: wholes, left: whole, top: whole, s: whole, c: whole, a: whole)
+  airdrop k in len(dots) / 2 jb
+    allin x: whole = left + dots[k * 2] * s
+    allin y: whole = top + dots[k * 2 + 1] * s
+    allin x0: whole = max(0, x)
+    allin y0: whole = max(0, y)
+    allin wide: whole = min(320, x + s) - x0
+    allin tall: whole = min(240, y + s) - y0
+    ape wide > 0 and tall > 0 jb box(p, x0, y0, wide, tall, c, a) bj
+  bj
+bj
+
+nfa ---- shapes ----
 
 nfa Moves everything drawn from here on, so 0, 0 can be anywhere in a big level.
 nfa Set it back with camera(0, 0) before drawing scores.
 allin cam_x = 0
 allin cam_y = 0
+nfa The same, but never too big for the fast lane.
+allin near_x = 0
+allin near_y = 0
 launch jb camera(x, y)
   rotate cam_x = round(x)
   rotate cam_y = round(y)
+  rotate near_x = max(-9000000000000000, min(cam_x, 9000000000000000))
+  rotate near_y = max(-9000000000000000, min(cam_y, 9000000000000000))
 bj
 
 nfa Where the camera is now.
@@ -87,33 +156,11 @@ launch jb fill(x0, y0, x1, y1, c)
   ape y0 < 0 jb rotate y0 = 0 bj
   ape x1 > 320 jb rotate x1 = 320 bj
   ape y1 > 240 jb rotate y1 = 240 bj
-  allin wide = x1 - x0
-  ape wide <= 0 jb cashout bj
-  allin a = 256
-  ape solid < 1 jb rotate a = floor(solid * 256) bj
-  hodl y0 < y1 jb
-    allin i = y0 * 320 + x0
-    allin stop = i + wide
-    ape a == 256 jb
-      hodl i < stop jb
-        rotate px[i] = c
-        rotate i += 1
-      bj
-    bj fade jb
-      hodl i < stop jb
-        rotate px[i] = mix(px[i], c, a)
-        rotate i += 1
-      bj
-    bj
-    rotate y0 += 1
-  bj
+  ape x1 > x0 and y1 > y0 jb box(px, x0, y0, x1 - x0, y1 - y0, floor(c), solid) bj
 bj
 
 launch jb clear(color)
-  allin was = solid
-  rotate solid = 1.0
-  fill(cam_x, cam_y, cam_x + 320, cam_y + 240, ink(color))
-  rotate solid = was
+  box(px, 0, 0, 320, 240, ink(color), 256)
 bj
 
 launch jb rect(x, y, w, h, color)
@@ -124,12 +171,7 @@ launch jb circle(x, y, r, color)
   allin c = ink(color)
   allin row = max(cam_y, round(y - r))
   allin stop = min(cam_y + 240, round(y + r))
-  hodl row < stop jb
-    allin dy = row + 0.5 - y
-    allin half = sqrt(max(0, r * r - dy * dy))
-    fill(round(x - half), row, round(x + half), row + 1, c)
-    rotate row += 1
-  bj
+  ape row < stop jb disc(px, x, y, r, row, stop, near_x, near_y, c, solid) bj
 bj
 
 launch jb line(x1, y1, x2, y2, color)
@@ -137,11 +179,7 @@ launch jb line(x1, y1, x2, y2, color)
   allin n = max(1, round(max(abs(x2 - x1), abs(y2 - y1))))
   allin dx = (x2 - x1 + 0.0) / n
   allin dy = (y2 - y1 + 0.0) / n
-  airdrop i in min(n, 2000) + 1 jb
-    allin x = floor(x1 + dx * i)
-    allin y = floor(y1 + dy * i)
-    fill(x, y, x + 1, y + 1, c)
-  bj
+  dash(px, x1, y1, dx, dy, min(n, 2000) + 1, near_x, near_y, c, solid)
 bj
 
 nfa A picture from a list of strings, one letter per pixel. Letters that colors
@@ -190,7 +228,7 @@ allin font = {
 }
 
 nfa Each letter as {"w": width, "dots": [x, y, x, y, ...]}
-allin letters = {" ": {"w": 3, "dots": []}}
+allin letters = {" ": {"w": 3, "dots": wholes(0)}}
 airdrop c in font jb
   allin dots = []
   allin w = 0
@@ -205,7 +243,7 @@ airdrop c in font jb
       rotate bits /= 2
     bj
   bj
-  rotate letters[c] = {"w": w, "dots": dots}
+  rotate letters[c] = {"w": w, "dots": wholes(dots)}
 bj
 
 jb letter_for(c)
@@ -224,18 +262,12 @@ launch jb text(value, x, y, size, color)
     allin l = letter_for(ch)
     rotate wide += (l.w + 1) * s
   bj
-  allin left = round(x - wide / 2.0)
-  allin top = round(y) - 7 * s
+  allin left = round(x - wide / 2.0) - cam_x
+  allin top = round(y) - 7 * s - cam_y
+  ape top >= 240 or top + 9 * s <= 0 jb cashout bj
   airdrop ch in cs jb
     allin l = letter_for(ch)
-    allin dots = l.dots
-    allin i = 0
-    hodl i < len(dots) jb
-      allin px0 = left + dots[i] * s
-      allin py0 = top + dots[i + 1] * s
-      fill(px0, py0, px0 + s, py0 + s, c)
-      rotate i += 2
-    bj
+    ape left < 320 and left + l.w * s > 0 jb stamp(px, l.dots, left, top, s, c, solid) bj
     rotate left += (l.w + 1) * s
   bj
 bj
