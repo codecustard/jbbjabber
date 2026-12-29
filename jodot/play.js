@@ -64,7 +64,7 @@
         return null;
       }],
       screen: [1, ([list], l, c) => {
-        if (c.list(list, 'screen', l).length !== W * H) c.rug(`the screen needs ${W * H} pixels`, l);
+        if ((list instanceof Int32Array ? list : c.list(list, 'screen', l)).length !== W * H) c.rug(`the screen needs ${W * H} pixels`, l);
         game.px = list;
         return null;
       }],
