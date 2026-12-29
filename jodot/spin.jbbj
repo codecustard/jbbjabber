@@ -1,0 +1,342 @@
+nfa Spin. A 3D renderer in one file, with no 3D help from the browser.
+nfa Drag to turn it. Up and down zoom, left and right change the model.
+fork "jbbjodot"
+
+nfa ---- colors: 32 shades of each, from shadow to shine ----
+
+allin paints = ["#a5632a", "#ffd60a", "#fffdf5", "#0b0b0f", "#e10600", "#d99a55", "#ff8fc7", "#8fd3ff", "#4fae5a", "#cfcabb"]
+allin BAG = 0
+allin GOLD = 1
+allin WHITE = 2
+allin BLACK = 3
+allin RED = 4
+allin DOUGH = 5
+allin PINK = 6
+allin ROCK = 9
+
+allin shades: wholes = wholes(len(paints) * 32)
+airdrop i in len(paints) jb
+  allin c = ink(paints[i])
+  airdrop s in 32 jb
+    nfa The first 24 go from dark to the color, the last 8 from there to white.
+    allin dark = mix(ink("#120c24"), c, 40 + min(s, 23) * 9)
+    rotate shades[i * 32 + s] = mix(dark, 16777215, max(0, s - 23) * 22)
+  bj
+bj
+
+nfa ---- models: points, and triangles that join them ----
+
+nfa points and normals hold x, y, z in turn. faces holds three points and a color.
+mint Model(name, points: decimals, normals: decimals, faces: wholes)
+
+allin points = []
+allin faces = []
+jb point(x, y, z)
+  push(points, x); push(points, y); push(points, z)
+  cashout len(points) / 3 - 1
+bj
+nfa Points go clockwise, seen from outside.
+jb face(a, b, c, color)
+  push(faces, a); push(faces, b); push(faces, c); push(faces, color)
+bj
+
+nfa Takes everything made since the last one and works out which way each point faces.
+jb finish(name)
+  allin p = decimals(points)
+  allin f = wholes(faces)
+  allin n = decimals(len(p))
+  airdrop i in len(f) / 4 jb
+    allin a = f[i * 4] * 3
+    allin b = f[i * 4 + 1] * 3
+    allin c = f[i * 4 + 2] * 3
+    allin ux = p[b] - p[a]
+    allin uy = p[b + 1] - p[a + 1]
+    allin uz = p[b + 2] - p[a + 2]
+    allin vx = p[c] - p[a]
+    allin vy = p[c + 1] - p[a + 1]
+    allin vz = p[c + 2] - p[a + 2]
+    airdrop at in [a, b, c] jb
+      rotate n[at] += uy * vz - uz * vy
+      rotate n[at + 1] += uz * vx - ux * vz
+      rotate n[at + 2] += ux * vy - uy * vx
+    bj
+  bj
+  airdrop i in len(n) / 3 jb
+    allin size = sqrt(n[i * 3] * n[i * 3] + n[i * 3 + 1] * n[i * 3 + 1] + n[i * 3 + 2] * n[i * 3 + 2])
+    ape size > 0 jb airdrop k in 3 jb rotate n[i * 3 + k] /= size bj bj
+  bj
+  rotate points = []
+  rotate faces = []
+  cashout Model(name, p, n, f)
+bj
+
+allin TURN = 6.283185307179586
+
+nfa Spins an outline round the y axis, like clay on a wheel. Each step of the
+nfa outline is [radius, height, color], from top to bottom.
+jb lathe(outline, sides, x, y, z, deep = 1.0)
+  allin first = len(points) / 3
+  airdrop step in outline jb
+    airdrop k in sides jb
+      allin a = k * TURN / sides
+      point(x + step[0] * cos(a), y + step[1], z + step[0] * sin(a) * deep)
+    bj
+  bj
+  airdrop j in len(outline) - 1 jb
+    airdrop k in sides jb
+      allin a = first + j * sides + k
+      allin b = first + j * sides + (k + 1) % sides
+      face(a, b, a + sides, outline[j][2])
+      face(b, b + sides, a + sides, outline[j][2])
+    bj
+  bj
+bj
+
+jb ball(x, y, z, r, color, sides = 10, deep = 1.0)
+  allin outline = []
+  allin rows = sides / 2 + 1
+  airdrop j in rows + 1 jb
+    allin a = j * TURN / 2 / rows
+    push(outline, [sin(a) * r, cos(a) * r, color])
+  bj
+  lathe(outline, sides, x, y, z, deep)
+bj
+
+jb money_bag()
+  lathe([[0.0, 0.98, BAG], [0.3, 1.04, BAG], [0.44, 1.0, BAG], [0.3, 0.82, BAG], [0.24, 0.74, GOLD], [0.29, 0.69, GOLD],
+    [0.24, 0.62, BAG], [0.5, 0.46, BAG], [0.78, 0.2, BAG], [0.94, -0.12, BAG], [0.96, -0.42, BAG], [0.84, -0.7, BAG],
+    [0.56, -0.9, BAG], [0.0, -0.96, BAG]], 22, 0, 0, 0)
+  airdrop side in [-1, 1] jb
+    ball(side * 0.32, 0.02, -0.82, 0.2, WHITE, 10, 0.6)
+    ball(side * 0.29, 0.0, -0.95, 0.1, BLACK, 8, 0.5)
+    ball(side * 0.38, -1.0, -0.12, 0.24, BAG, 10, 1.5)
+  bj
+  ball(0, -0.36, -0.93, 0.14, BLACK, 8, 0.4)
+  cashout finish("money bag")
+bj
+
+jb donut()
+  allin around = 42
+  allin across = 16
+  airdrop i in around jb
+    allin u = i * TURN / around
+    airdrop j in across jb
+      nfa The wobble gives the icing its wavy edge.
+      allin v = j * TURN / across + 0.2 * sin(u * 7) - 0.1
+      allin r = 0.78 + 0.42 * cos(v)
+      point(r * cos(u), 0.38 * sin(v), r * sin(u))
+    bj
+  bj
+  airdrop i in around jb
+    airdrop j in across jb
+      allin a = i * across + j
+      allin up = i * across + (j + 1) % across
+      allin on = (i + 1) % around * across + j
+      allin both = (i + 1) % around * across + (j + 1) % across
+      allin color = DOUGH
+      ape j < across / 2 jb rotate color = PINK bj
+      face(a, up, on, color)
+      face(up, both, on, color)
+    bj
+  bj
+  airdrop i in 46 jb
+    nfa A sprinkle is a thin square lying on the icing, turned some random way.
+    allin u = i * 2.399963
+    allin v = 0.55 + coinflip(0, 200) / 100.0
+    allin nx = cos(v) * cos(u)
+    allin ny = sin(v)
+    allin nz = cos(v) * sin(u)
+    allin r = 0.78 + 0.45 * cos(v)
+    allin t = coinflip(0, 628) / 100.0
+    nfa Two directions along the surface, mixed by the turn t.
+    allin tx = -sin(u) * cos(t) - sin(v) * cos(u) * sin(t)
+    allin ty = cos(v) * sin(t)
+    allin tz = cos(u) * cos(t) - sin(v) * sin(u) * sin(t)
+    allin sx = ny * tz - nz * ty
+    allin sy = nz * tx - nx * tz
+    allin sz = nx * ty - ny * tx
+    allin at = len(points) / 3
+    airdrop corner in [[-1, -1], [1, -1], [1, 1], [-1, 1]] jb
+      allin l = corner[0] * 0.085
+      allin w = corner[1] * 0.028
+      point(r * cos(u) + tx * l + sx * w, 0.41 * sin(v) + ty * l + sy * w, r * sin(u) + tz * l + sz * w)
+    bj
+    allin color = [WHITE, GOLD, RED, 7, 8][i % 5]
+    face(at, at + 1, at + 2, color)
+    face(at, at + 2, at + 3, color)
+  bj
+  cashout finish("donut, obviously")
+bj
+
+jb moon()
+  allin sides = 36
+  allin rows = 20
+  allin holes = []
+  airdrop i in 26 jb
+    allin y = 0.94 - i * 0.075
+    allin a = i * 2.399963
+    allin r = sqrt(1 - y * y)
+    push(holes, [r * cos(a), y, r * sin(a), coinflip(16, 40) / 100.0])
+  bj
+  nfa How deep the ground is here, 0 to 1.
+  jb dent(x, y, z)
+    allin most = 0.0
+    airdrop h in holes jb
+      allin d = sqrt((x - h[0]) * (x - h[0]) + (y - h[1]) * (y - h[1]) + (z - h[2]) * (z - h[2]))
+      ape d < h[3] jb rotate most = max(most, 1.0 - d * d * d / (h[3] * h[3] * h[3])) bj
+    bj
+    cashout most
+  bj
+  airdrop j in rows + 1 jb
+    airdrop k in sides jb
+      allin a = j * TURN / 2 / rows
+      allin b = k * TURN / sides
+      allin x = sin(a) * cos(b)
+      allin y = cos(a)
+      allin z = sin(a) * sin(b)
+      allin r = 1.05 - 0.13 * dent(x, y, z)
+      point(x * r, y * r, z * r)
+    bj
+  bj
+  airdrop j in rows jb
+    airdrop k in sides jb
+      allin a = j * sides + k
+      allin b = j * sides + (k + 1) % sides
+      face(a, b, a + sides, ROCK)
+      face(b, b + sides, a + sides, ROCK)
+    bj
+  bj
+  cashout finish("the moon, finally")
+bj
+
+nfa ---- the renderer ----
+
+nfa How near the closest thing drawn at each pixel is. Bigger is nearer.
+allin depth: decimals = decimals(320 * 240)
+
+nfa Turns every point and puts it on the screen. out holds four numbers a point:
+nfa where it is across and down, how near it is, and how lit it is.
+jb place(m, out: decimals, yaw: decimal, pitch: decimal, away: decimal)
+  allin p: decimals = m.points
+  allin n: decimals = m.normals
+  allin cy = cos(yaw)
+  allin sy = sin(yaw)
+  allin cp = cos(pitch)
+  allin sp = sin(pitch)
+  allin count: whole = len(p) / 3
+  airdrop i in count jb
+    allin at = i * 3
+    allin z = p[at + 2] * cy - p[at] * sy
+    allin near = 1.0 / (p[at + 1] * sp + z * cp + away)
+    rotate out[i * 4] = 160.0 + (p[at] * cy + p[at + 2] * sy) * 300.0 * near
+    rotate out[i * 4 + 1] = 120.0 - (p[at + 1] * cp - z * sp) * 300.0 * near
+    rotate out[i * 4 + 2] = near
+
+    nfa The light is up, to the left and behind you.
+    allin nz = n[at + 2] * cy - n[at] * sy
+    allin lit = (n[at + 1] * cp - nz * sp) * 0.6 - (n[at] * cy + n[at + 2] * sy) * 0.48 - (n[at + 1] * sp + nz * cp) * 0.64
+    allin glow = 5.0 + max(0.0, lit) * 18.0
+    ape lit > 0.86 jb rotate glow += (lit - 0.86) * 56.0 bj
+    rotate out[i * 4 + 3] = glow
+  bj
+bj
+
+nfa Fills one triangle. Each edge gets a number that's positive on its inside, so
+nfa a pixel is in the triangle when all three are.
+jb triangle(a: whole, b: whole, c: whole, color: whole, v: decimals, near: decimals, colors: wholes)
+  allin ax = v[a]
+  allin ay = v[a + 1]
+  allin bx = v[b]
+  allin by = v[b + 1]
+  allin cx = v[c]
+  allin cy = v[c + 1]
+  allin area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+  ape area < 0.01 jb cashout bj
+  allin x0: whole = max(0, floor(min(ax, min(bx, cx))))
+  allin x1: whole = min(319, floor(max(ax, max(bx, cx))) + 1)
+  allin y0: whole = max(0, floor(min(ay, min(by, cy))))
+  allin y1: whole = min(239, floor(max(ay, max(by, cy))) + 1)
+
+  nfa How much each number changes for one step right, and at the start of a row.
+  allin da = (by - cy) / area
+  allin db = (cy - ay) / area
+  allin z = v[c + 2]
+  allin za = v[a + 2] - z
+  allin zb = v[b + 2] - z
+  allin l = v[c + 3]
+  allin la = v[a + 3] - l
+  allin lb = v[b + 3] - l
+  allin y: whole = y0
+  hodl y <= y1 jb
+    allin wa = ((cx - bx) * (y - by) - (cy - by) * (x0 - bx)) / area
+    allin wb = ((ax - cx) * (y - cy) - (ay - cy) * (x0 - cx)) / area
+    allin i: whole = y * 320 + x0
+    allin stop: whole = i + x1 - x0
+    hodl i <= stop jb
+      ape wa >= 0.0 and wb >= 0.0 and wa + wb <= 1.0 jb
+        allin d = z + wa * za + wb * zb
+        ape d > near[i] jb
+          rotate near[i] = d
+          rotate px[i] = colors[color + floor(l + wa * la + wb * lb + (i + y) % 2 * 0.5)]
+        bj
+      bj
+      rotate wa += da
+      rotate wb += db
+      rotate i += 1
+    bj
+    rotate y += 1
+  bj
+bj
+
+jb render(m, out: decimals, near: decimals)
+  allin f: wholes = m.faces
+  allin count: whole = len(f) / 4
+  airdrop i in count jb
+    triangle(f[i * 4] * 4, f[i * 4 + 1] * 4, f[i * 4 + 2] * 4, f[i * 4 + 3] * 32, out, near, shades)
+  bj
+bj
+
+nfa ---- the show ----
+
+allin models = [money_bag(), donut(), moon()]
+allin spots = []
+airdrop m in models jb push(spots, decimals(len(m.points) / 3 * 4)) bj
+allin which = 0
+allin yaw = 0.0
+allin pitch = -0.35
+allin push_x = 0.012
+allin push_y = 0.0
+allin away = 4.4
+allin held = rekt
+allin backdrop = []
+airdrop y in 24 jb push(backdrop, mix(ink("#1b2350"), ink("#050510"), y * 11)) bj
+
+every_frame(jb (dt)
+  ape pressed("right") jb rotate which = (which + 1) % len(models) bj
+  ape pressed("left") jb rotate which = (which + len(models) - 1) % len(models) bj
+  ape key("up") jb rotate away = max(2.6, away - 2 * dt) bj
+  ape key("down") jb rotate away = min(9.0, away + 2 * dt) bj
+
+  allin p = pointer()
+  ape p.down jb
+    ape held != rekt jb
+      rotate push_x = (held.x - p.x) * 0.014
+      rotate push_y = (held.y - p.y) * 0.014
+    bj
+    rotate held = p
+  bj fade jb
+    nfa Let go and it keeps turning, then settles into a slow spin.
+    rotate held = rekt
+    rotate push_x += (0.012 - push_x) * 0.03
+    rotate push_y *= 0.93
+  bj
+  rotate yaw += push_x
+  rotate pitch = max(-1.4, min(pitch + push_y, 1.4))
+
+  airdrop y in 24 jb fill(0, y * 10, 320, y * 10 + 10, backdrop[y]) bj
+  rotate depth = decimals(320 * 240)
+  allin m = models[which]
+  place(m, spots[which], yaw, pitch, away)
+  render(m, spots[which], depth)
+  text($"{m.name}: {len(m.faces) / 4} triangles", 160, 228, 9, "#fffdf5")
+bj)
