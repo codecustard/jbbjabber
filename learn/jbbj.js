@@ -1608,7 +1608,13 @@
       const r = guard(() => call(f, args, null));
       return { output: out.join('\n'), steps, ...r };
     };
-    return { output: out.join('\n'), error, line, trail, steps, seed, callAgain };
+    // The same, with random numbers of its own, so the program's carry on as if nothing happened.
+    const callAside = (f, args, n) => {
+      const was = roll;
+      roll = dice(n);
+      try { return callAgain(f, args); } finally { roll = was; }
+    };
+    return { output: out.join('\n'), error, line, trail, steps, seed, callAgain, callAside };
   }
 
   function start(src, { input = '', liquidity = 1000000, ...host } = {}) {
@@ -1621,7 +1627,7 @@
     return exec(prog, input, liquidity, host);
   }
   const run = (src, input = '', liquidity = 1000000) => {
-    const { callAgain, trail, ...r } = start(src, { input, liquidity });
+    const { callAgain, callAside, trail, ...r } = start(src, { input, liquidity });
     return r;
   };
 

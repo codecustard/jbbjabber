@@ -7,6 +7,18 @@
 (function (root) {
   const RATE = 60, W = 320, H = 240;
   const BUTTONS = ['left', 'right', 'up', 'down', 'action'];
+  const WAVES = ['square', 'saw', 'triangle', 'sine', 'noise'];
+  const between = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const waveOf = (v, what, l, c) => (WAVES.includes(c.text(v, what, l)) ? v : c.rug(`no such wave: "${v}". There's square, saw, triangle, sine and noise`, l));
+  // One part of a sound, from the bag a game gives, with everything filled in and kept in range.
+  const PARTS = ['wave', 'from', 'to', 'secs', 'fade', 'volume', 'delay'];
+  function part(bag, l, c) {
+    for (const k of bag.keys()) if (!PARTS.includes(k)) c.rug(`a sound has no "${k}". It has ${PARTS.join(', ')}`, l);
+    const get = (k, or, lo, hi) => between(bag.has(k) ? c.num(bag.get(k), `a sound's ${k}`, l) : or, lo, hi);
+    const wave = bag.has('wave') ? waveOf(bag.get('wave'), "a sound's wave", l, c) : 'square';
+    const from = get('from', wave === 'noise' ? 1000 : 440, 20, 12000), secs = get('secs', 0.2, 0.01, 4);
+    return { wave, from, to: get('to', from, 20, 12000), secs, fade: get('fade', secs, 0, secs), volume: get('volume', 0.5, 0, 1), delay: get('delay', 0, 0, 4) };
+  }
   const REST = { held: 0, fresh: 0, x: 160, y: 120, down: false }; // held and fresh: one bit a button
 
   // One number for everything on screen.
@@ -18,13 +30,26 @@
 
   // jbbj, compiler; code; modules: { render, ... }; seed;
   // host: what the page does with it, all optional: beep(pitch, secs), save(k, v),
+  // sound(part), hum(name, wave, pitch, volume),
   // give(name, text): text for the player to copy,
   // load(k), gpu(shader, inputs, px): draws and gives true, or false if it can't;
   // loads: from a recording, instead of calling host.load.
   function play({ jbbj, compiler, code, modules, seed = Math.floor(Math.random() * 2 ** 53), host = {}, loads = null }) {
-    const game = { px: null, ticks: 0, hash: () => hash(game.px) };
+    const game = { px: null, ticks: 0,
+      // With a draw_frame, how the screen got here depends on the device. So it's drawn
+      // fresh from the game as it stands, and then put back.
+      hash() {
+        if (!drawer || !game.px) return hash(game.px);
+        const was = [...game.px];
+        game.px.fill(0);
+        game.draw();
+        const h = hash(game.px);
+        was.forEach((c, i) => { game.px[i] = c; });
+        return h;
+      } };
     const tape = { seed, code, loads: [], inputs: [], ticks: 0 };
-    let frame = null, later = [], input = REST, loaded = 0;
+    let frame = null, drawer = null, drawing = false, later = [], input = REST, loaded = 0;
+    const hums = new Set();
 
     const button = (k, what, l, c) => {
       const i = BUTTONS.indexOf(c.text(k, what, l));
@@ -32,6 +57,7 @@
     };
     const natives = {
       every_frame: [1, ([f], l, c) => { frame = c.jb(f, 'every_frame', l); return null; }],
+      draw_frame: [1, ([f], l, c) => { drawer = c.jb(f, 'draw_frame', l); return null; }],
       after: [2, ([secs, f], l, c) => {
         if (later.length >= 1000) c.rug('too many things waiting', l);
         later.push({ at: game.ticks + Math.max(1, Math.ceil(c.num(secs, 'after', l) * RATE - 1e-6)), f: c.jb(f, 'after', l) });
@@ -66,6 +92,21 @@
         if (host.beep) host.beep(Math.min(8000, Math.max(20, pitch)), Math.min(2, Math.max(0.01, length)));
         return null;
       }],
+      sound: [1, ([x], l, c) => {
+        const parts = Array.isArray(x) ? x : [x];
+        if (parts.length > 8) c.rug('a sound has up to 8 parts', l);
+        const ready = parts.map((p) => part(c.bag(p, 'sound', l), l, c));
+        if (host.sound) ready.forEach((p) => host.sound(p));
+        return null;
+      }],
+      hum: [4, ([name, wave, pitch, volume], l, c) => {
+        c.text(name, 'hum', l);
+        const w = waveOf(wave, 'hum', l, c), p = between(c.num(pitch, 'hum', l), 20, 12000), v = between(c.num(volume, 'hum', l), 0, 1);
+        if (v > 0) hums.add(name); else hums.delete(name);
+        if (hums.size > 4) c.rug('only 4 hums at a time', l);
+        if (host.hum) host.hum(name, w, p, v);
+        return null;
+      }],
       give: [2, ([name, text], l, c) => {
         c.text(name, 'give', l); c.text(text, 'give', l);
         if (text.length > 200000) c.rug('give takes up to 200000 characters', l);
@@ -86,11 +127,25 @@
       }],
     };
 
+    // draw_frame runs as often as the screen can show it, which differs between devices.
+    // So nothing in it may change how the game goes, or a recording would come out different.
+    for (const k of ['every_frame', 'draw_frame', 'after', 'pressed', 'beep', 'sound', 'hum', 'give', 'save', 'load']) {
+      const [n, f] = natives[k];
+      natives[k] = [n, (args, l, c) => (drawing ? c.rug(`${k} belongs in every_frame. draw_frame is only for drawing`, l) : f(args, l, c))];
+    }
+
     const session = jbbj.start(code, { natives, modules, prelude: 'render', compiler, liquidity: 3e7, seed });
     Object.assign(game, {
-      tape, first: session,
+      tape, first: session, draws: Boolean(drawer),
       // Is there anything left to do?
-      alive: () => !session.error && Boolean(frame || later.length),
+      alive: () => !session.error && Boolean(frame || drawer || later.length),
+      // Draws the picture, for games with a draw_frame. Once per screen refresh is enough,
+      // however many ticks went by. Gives the same as tick, or null if there's nothing to do.
+      draw() {
+        if (!drawer || session.error) return null;
+        drawing = true;
+        try { return session.callAside(drawer, [], game.ticks); } finally { drawing = false; }
+      },
       // One tick with these buttons and pointer. Gives { output, error, line, trail }.
       tick(now = REST) {
         // Whole quarters of a pixel, so a recording holds exactly what the game saw.

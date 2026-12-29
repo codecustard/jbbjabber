@@ -51,7 +51,7 @@ every_frame(jb (dt)
   ape key("right") jb rotate me.vx = 130; rotate me.flip = bearish bj
   ape me.grounded and (pressed("up") or pressed("action")) jb
     rotate me.vy = -390
-    beep(400, 0.05)
+    sound({"wave": "triangle", "from": 260, "to": 620, "secs": 0.19})
   bj
   rotate me.vy = min(me.vy + 1000 * dt, 500)
   walk(me, land, dt)
@@ -60,19 +60,19 @@ every_frame(jb (dt)
     ape touching(me, c) jb
       rotate c.rugged = bullish
       sparks(c.x + 4, c.y + 4, "gold", 10)
-      beep(800, 0.05)
+      sound({"wave": "triangle", "from": 880, "secs": 0.12})
     bj
   bj
   rotate coins = survivors(coins)
   allin hurt = filter(ouch, jb (o) cashout touching(me, o) bj)
   ape len(hurt) > 0 or me.y > 260 jb
-    beep(120, 0.2)
+    sound([{"from": 220, "to": 60, "secs": 0.3}, {"wave": "noise", "from": 700, "secs": 0.2}])
     start()
   bj
   ape touching(me, flag) and not won jb
     rotate won = bullish
     sparks(flag.x, flag.y, "pink", 40)
-    beep(880, 0.3)
+    sound([{"wave": "triangle", "from": 523, "secs": 0.2}, {"wave": "triangle", "from": 784, "secs": 0.5, "delay": 0.15}])
   bj
 
   clear("#8fd3ff")
