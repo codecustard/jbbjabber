@@ -667,7 +667,13 @@
   //
   // + - * / and sqrt give exactly the same answer on every device, but browsers
   // each have their own sin and cos. These only use the first kind. The method and
-  // its numbers are from fdlibm, by Sun Microsystems, free to use with this notice.
+  // its numbers are from fdlibm, which comes with this notice:
+  //
+  //   Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+  //   Developed at SunPro, a Sun Microsystems, Inc. business.
+  //   Permission to use, copy, modify, and distribute this
+  //   software is freely granted, provided that this notice
+  //   is preserved.
   const turn = (x) => { // x as a number of quarter turns, plus what's left as y0 + y1
     if (x > 1e6 || x < -1e6) x %= 6.283185307179586;
     const n = Math.floor(x * 0.6366197723675814 + 0.5);
@@ -691,7 +697,8 @@
   };
   const sin = wave(0), cos = wave(1);
 
-  // Random numbers from a seed: the same seed gives the same numbers. This is sfc32.
+  // Random numbers from a seed: the same seed gives the same numbers. This is sfc32,
+  // by Chris Doty-Humphrey, in the public domain.
   function dice(seed) {
     let n = BigInt.asUintN(64, BigInt(seed)), a = Number(n & 0xffffffffn) | 0, b = Number(n >> 32n) | 0, c = 0x6a62626a, d = 1;
     const next = () => { // 0 to 4294967295
