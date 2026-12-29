@@ -143,16 +143,211 @@ const LESSONS = [
       win: 'It takes any number of coins and gets it right. That is the difference between an answer and a program.',
     },
   },
+  {
+    id: 'ape',
+    title: 'To ape or to fade',
+    lead: 'So far your programs do the same thing every time. ape lets them decide. It asks a question, and the answer is either bullish or bearish. There is no maybe.',
+    points: [
+      ['bullish, bearish', 'the two answers. Other languages call them true and false.'],
+      ['== and !=', 'ask if two things are equal, or not. One = puts a value in a box. Two = asks a question.'],
+      ['fade ape', 'asks another question if the last answer was bearish. They go in order, and the first bullish one wins.'],
+      ['and, or, not', 'join questions together. Each side has to be a whole question by itself.'],
+    ],
+    demo: {
+      code: 'allin price = 42\n\nape price > 100 jb\n  shill "selling"\nbj fade ape price > 40 jb\n  shill "holding"\nbj fade jb\n  shill "buying"\nbj\n\nallin awake = bearish\nshill price > 40\nshill price > 40 and awake\nshill price > 100 or not awake',
+      python: 'price = 42\n\nif price > 100:\n    print("selling")\nelif price > 40:\n    print("holding")\nelse:\n    print("buying")\n\nawake = False\nprint(price > 40)\nprint(price > 40 and awake)\nprint(price > 100 or not awake)',
+      note: 'Change the price to 101, then to 40. At 40 it buys, because 40 is not more than 40. The edges are where the bugs live.',
+    },
+    fixes: [
+      {
+        id: 'ape-1', title: 'One = short', goal: 'It should print ten.',
+        code: 'allin price = 10\nape price = 10 jb\n  shill "ten"\nbj', solution: 'allin price = 10\nape price == 10 jb\n  shill "ten"\nbj', tests: [{ out: 'ten' }],
+        hint: 'Line 1 puts 10 in the box. Line 2 is supposed to ask a question about it.',
+      },
+      {
+        id: 'ape-2', title: 'No legends here', goal: 'Over 90 is legend, over 0 is ok, and anything else is ngmi. Right now nobody is ever a legend.',
+        input: '95',
+        code: 'allin score = num(input())\nape score > 0 jb\n  shill "ok"\nbj fade ape score > 90 jb\n  shill "legend"\nbj fade jb\n  shill "ngmi"\nbj',
+        solution: 'allin score = num(input())\nape score > 90 jb\n  shill "legend"\nbj fade ape score > 0 jb\n  shill "ok"\nbj fade jb\n  shill "ngmi"\nbj',
+        tests: [{ in: '95', out: 'legend' }, { in: '50', out: 'ok' }, { in: '90', out: 'ok' }, { in: '0', out: 'ngmi' }],
+        hint: '95 is over 0, so the first question already says bullish and the second is never asked. Put the pickiest question first.',
+      },
+      {
+        id: 'ape-3', title: 'Half a question', goal: 'It should print lucky for 7 and for 11, and plain for anything else.',
+        input: '11',
+        code: 'allin n = num(input())\nape n == 7 or 11 jb\n  shill "lucky"\nbj fade jb\n  shill "plain"\nbj',
+        solution: 'allin n = num(input())\nape n == 7 or n == 11 jb\n  shill "lucky"\nbj fade jb\n  shill "plain"\nbj',
+        tests: [{ in: '11', out: 'lucky' }, { in: '7', out: 'lucky' }, { in: '8', out: 'plain' }],
+        hint: 'You would say "is n 7 or 11?" out loud. jbbj reads it as "is n 7?" or "11", and 11 is not a question. Ask both in full.',
+      },
+    ],
+    build: {
+      id: 'ape-build', title: 'The signal',
+      goal: 'The user types a price. Under 20, print ape in. Over 80, print take profit. Exactly 69, print nice. For everything else, print touch grass.',
+      input: '15',
+      expect: 'ape in',
+      code: 'allin price = num(input())\n\n',
+      solution: 'allin price = num(input())\n\nape price < 20 jb\n  shill "ape in"\nbj fade ape price > 80 jb\n  shill "take profit"\nbj fade ape price == 69 jb\n  shill "nice"\nbj fade jb\n  shill "touch grass"\nbj',
+      tests: [[15, 'ape in'], [19, 'ape in'], [20, 'touch grass'], [50, 'touch grass'], [69, 'nice'], [80, 'touch grass'], [81, 'take profit'], [500, 'take profit']].map(([n, out]) => ({ in: String(n), out })),
+      hint: 'Four answers need three questions: ape, fade ape, fade ape, and a plain fade for the rest. 20 and 80 themselves are touch grass, so use < and >.',
+      win: 'Correct on both sides of every edge. Checking 19, 20 and 21 instead of only 15 is most of what testing is.',
+    },
+  },
+  {
+    id: 'loops',
+    title: 'Diamond hands',
+    lead: 'Computers never get bored, so make them repeat things. airdrop is for when you know how many times. hodl is for when you only know when to stop.',
+    points: [
+      ['airdrop n in 3', 'runs the block 3 times. n is 0, then 1, then 2. Counting starts at 0, like most of computing.'],
+      ['hodl', 'keeps going while its question is bullish. Something inside has to change, or it goes on forever.'],
+      ['paperhands', 'leaves the loop right now.'],
+      ['btfd', 'skips the rest of this round and starts the next one.'],
+    ],
+    demo: {
+      code: 'airdrop day in 3 jb\n  shill "day " + day\nbj\n\nallin total = 0\nairdrop n in 101 jb\n  rotate total += n\nbj\nshill "0 to 100 adds up to " + total\n\nallin bags = 1\nallin days = 0\nhodl bags < 1000 jb\n  rotate bags *= 2\n  rotate days += 1\nbj\nshill "past 1000 after " + days + " doublings"',
+      python: 'for day in range(3):\n    print("day " + str(day))\n\ntotal = 0\nfor n in range(101):\n    total += n\nprint("0 to 100 adds up to " + str(total))\n\nbags = 1\ndays = 0\nwhile bags < 1000:\n    bags *= 2\n    days += 1\nprint("past 1000 after " + str(days) + " doublings")',
+      note: 'The middle part is the most common loop there is: start a total outside, add to it inside, use it after.',
+    },
+    fixes: [
+      {
+        id: 'loops-1', title: 'Day zero', goal: 'It should print day 1, day 2 and day 3.',
+        code: 'airdrop n in 3 jb\n  shill "day " + n\nbj', solution: 'airdrop n in 3 jb\n  shill "day " + (n + 1)\nbj', tests: [{ out: 'day 1\nday 2\nday 3' }],
+        must: [[/airdrop/, 'Right output, but keep the loop. It has to work for 300 days too.']],
+        hint: 'n goes 0, 1, 2 and you want 1, 2, 3. Put the sum in brackets, or the + will glue instead of add.',
+      },
+      {
+        id: 'loops-2', title: 'The total that forgets', goal: 'It should add up 0, 1, 2, 3 and 4, and print 10.',
+        code: 'airdrop n in 5 jb\n  allin total = 0\n  rotate total += n\nbj\nshill total', solution: 'allin total = 0\nairdrop n in 5 jb\n  rotate total += n\nbj\nshill total', tests: [{ out: '10' }],
+        must: [[/airdrop/, 'Right answer, but keep the loop.']],
+        hint: 'What you allin inside a block is gone at its bj, and this one also starts again from 0 every round. Make total before the loop.',
+      },
+      {
+        id: 'loops-3', title: 'Stuck on two', goal: 'It should print 0, 1, 3 and 4. It skips 2 because we don\'t talk about 2.',
+        code: 'allin n = 0\nhodl n < 5 jb\n  ape n == 2 jb\n    btfd\n  bj\n  shill n\n  rotate n += 1\nbj',
+        solution: 'allin n = 0\nhodl n < 5 jb\n  ape n == 2 jb\n    rotate n += 1\n    btfd\n  bj\n  shill n\n  rotate n += 1\nbj', tests: [{ out: '0\n1\n3\n4' }],
+        hint: 'btfd jumps straight back to the hodl line, so when n is 2 the last line never runs and n stays 2. "Out of liquidity" is jbbj giving up on a loop that never ends.',
+      },
+    ],
+    build: {
+      id: 'loops-build', title: 'Pump and dump',
+      goal: 'The user types how far to count. Count up from 1. Say pump instead of any number that divides by 3, dump if it divides by 5, and pumpdump if it divides by both.',
+      input: '15',
+      expect: '1\n2\npump\n4\ndump\npump\n7\n8\npump\ndump\n11\npump\n13\n14\npumpdump',
+      code: 'allin last = num(input())\n\n',
+      solution: 'allin last = num(input())\n\nairdrop i in last jb\n  allin n = i + 1\n  ape n % 15 == 0 jb\n    shill "pumpdump"\n  bj fade ape n % 3 == 0 jb\n    shill "pump"\n  bj fade ape n % 5 == 0 jb\n    shill "dump"\n  bj fade jb\n    shill n\n  bj\nbj',
+      tests: [15, 1, 5, 47].map((last) => ({ in: String(last), out: Array.from({ length: last }, (_, i) => ((i + 1) % 15 === 0 ? 'pumpdump' : (i + 1) % 3 === 0 ? 'pump' : (i + 1) % 5 === 0 ? 'dump' : i + 1)).join('\n') })),
+      hint: '% is what is left over after dividing, so n % 3 == 0 asks "does 3 go into n?" A number that both go into is a number 15 goes into. Ask that one first, for the reason you met last lesson.',
+      win: 'This is FizzBuzz, a real job interview question. Plenty of people with a degree have frozen on it. You did it with the word pumpdump.',
+    },
+  },
+  {
+    id: 'functions',
+    title: 'jb and bj',
+    lead: 'A function is a piece of program with a name. You write it once, then use it anywhere by saying the name. You have been using them since lesson 0: num( ) is one. Now you make your own.',
+    points: [
+      ['jb name(a, b)', 'starts a function. a and b are its arguments: boxes that get filled each time you use it.'],
+      ['cashout', 'hands back an answer and leaves the function. Without it, you get rekt, which means nothing at all.'],
+      ['shill or cashout?', 'shill shows a person. cashout gives the value back to the program, so it can be used for something.'],
+      ['word = "gm"', 'in the brackets is a default, for when you leave that one out.'],
+    ],
+    demo: {
+      code: 'jb double(n)\n  cashout n * 2\nbj\n\nshill double(21)\nshill double(double(5))\n\njb greet(name, word = "gm")\n  shill word + ", " + name\nbj\n\ngreet("ser")\ngreet("ser", "gn")',
+      python: 'def double(n):\n    return n * 2\n\nprint(double(21))\nprint(double(double(5)))\n\ndef greet(name, word="gm"):\n    print(word + ", " + name)\n\ngreet("ser")\ngreet("ser", "gn")',
+      note: 'double(double(5)) works from the inside out. The inner one cashes out 10, and the outer one gets that as its n.',
+    },
+    fixes: [
+      {
+        id: 'functions-1', title: 'Nothing came back', goal: 'It should print 5, not rekt.',
+        code: 'jb add(a, b)\n  allin sum = a + b\nbj\n\nshill add(2, 3)', solution: 'jb add(a, b)\n  allin sum = a + b\n  cashout sum\nbj\n\nshill add(2, 3)', tests: [{ out: '5' }],
+        must: [[/add\s*\(/, 'Keep using add. Fix it, don\'t fire it.']],
+        hint: 'The function did the sum and kept it to itself. It has to cashout the answer.',
+      },
+      {
+        id: 'functions-2', title: 'Said it, didn\'t give it', goal: 'The fee is a quarter. It should print 75 and nothing else.',
+        code: 'jb fee(amount)\n  shill amount / 4\nbj\n\nshill 100 - fee(100)', solution: 'jb fee(amount)\n  cashout amount / 4\nbj\n\nshill 100 - fee(100)', tests: [{ out: '75' }],
+        must: [[/fee\s*\(\s*100\s*\)/, 'Keep the last line using fee(100).']],
+        hint: 'It shows 25 on the screen, but 100 - needs a value to take away. One word is wrong.',
+      },
+      {
+        id: 'functions-3', title: 'One argument short', goal: 'It should print 10 and then 40. When nobody says a percent, it should be 5.',
+        code: 'jb cut(amount, percent)\n  cashout amount * percent / 100\nbj\n\nshill cut(200)\nshill cut(200, 20)', solution: 'jb cut(amount, percent = 5)\n  cashout amount * percent / 100\nbj\n\nshill cut(200)\nshill cut(200, 20)', tests: [{ out: '10\n40' }],
+        must: [[/shill cut\(200\)/, 'Leave shill cut(200) as it is. Change the function so it works.']],
+        hint: 'Give percent a default, the way greet has word = "gm".',
+      },
+    ],
+    build: {
+      id: 'functions-build', title: 'The cope machine',
+      goal: 'Finish grow. Every year it adds percent of the coins to the coins, and after all the years it cashes out how many there are. Everything stays a whole number.',
+      input: '100',
+      expect: 'after 1 year: 107\nafter 10 years: 190\nafter 30 years: 717',
+      code: 'jb grow(coins, percent, years)\n  nfa your code here\nbj\n\nallin coins = num(input())\nshill "after 1 year: " + grow(coins, 7, 1)\nshill "after 10 years: " + grow(coins, 7, 10)\nshill "after 30 years: " + grow(coins, 7, 30)',
+      solution: 'jb grow(coins, percent, years)\n  airdrop year in years jb\n    rotate coins += coins * percent / 100\n  bj\n  cashout coins\nbj\n\nallin coins = num(input())\nshill "after 1 year: " + grow(coins, 7, 1)\nshill "after 10 years: " + grow(coins, 7, 10)\nshill "after 30 years: " + grow(coins, 7, 30)',
+      tests: [100, 0, 1000, 12345].map((n) => {
+        const grow = (c, years) => { for (let i = 0; i < years; i++) c += Math.floor((c * 7) / 100); return c; };
+        return { in: String(n), out: `after 1 year: ${grow(n, 1)}\nafter 10 years: ${grow(n, 10)}\nafter 30 years: ${grow(n, 30)}` };
+      }),
+      must: [[/jb grow\s*\(/, 'Keep grow as a function.']],
+      hint: 'Loop once per year. Inside, the new coins are coins * percent / 100, so add that on. The cashout goes after the loop: inside it, you would leave after one year.',
+      win: 'Three times the years gave you far more than three times the growth, because the extra coins grow too. That is compound interest. No real thing goes up 7% every single year, which is why it is called the cope machine.',
+    },
+  },
+  {
+    id: 'bags',
+    title: 'Bags',
+    lead: 'One box per value stops working when you have fifty values. A list holds many things in order. A bag holds many things by name. Between them they run most of the software on Earth.',
+    points: [
+      ['["a", "b"]', 'is a list. xs[0] is the first item. push(xs, "c") adds one to the end, and len(xs) counts them.'],
+      ['{"a": 1}', 'is a bag. bags["a"] is 1. A name that isn\'t in there gives rekt.'],
+      ['airdrop x in xs', 'goes through a list item by item. For a bag it goes through the names, in alphabetical order.'],
+      ['has(bags, "a")', 'asks if a name is in there. split("a b", " ") cuts text into a list.'],
+    ],
+    demo: {
+      code: 'allin coins = ["GMCOIN", "RUGZ", "NAPZ"]\nshill coins[0]\npush(coins, "LEFTSOCK")\nshill coins[3]\nshill len(coins)\n\nallin bags = {"RUGZ": 500, "GMCOIN": 3}\nrotate bags["NAPZ"] = 7\nrotate bags["GMCOIN"] += 1\nairdrop name in bags jb\n  shill name + ": " + bags[name]\nbj\nshill bags["LEFTSOCK"]',
+      python: 'coins = ["GMCOIN", "RUGZ", "NAPZ"]\nprint(coins[0])\ncoins.append("LEFTSOCK")\nprint(coins[3])\nprint(len(coins))\n\nbags = {"RUGZ": 500, "GMCOIN": 3}\nbags["NAPZ"] = 7\nbags["GMCOIN"] += 1\nfor name in sorted(bags):\n    print(name + ": " + str(bags[name]))\nprint(bags.get("LEFTSOCK"))',
+      note: 'These coins are made up. If one of them turns out to be real, that is not a sign.',
+    },
+    fixes: [
+      {
+        id: 'bags-1', title: 'Past the end', goal: 'It should print the last coin, NAPZ.',
+        code: 'allin coins = ["GMCOIN", "RUGZ", "NAPZ"]\nshill coins[3]', solution: 'allin coins = ["GMCOIN", "RUGZ", "NAPZ"]\nshill coins[2]', tests: [{ out: 'NAPZ' }],
+        must: [[/coins\s*\[|pop\s*\(/, 'Get it out of the list, don\'t just print the name.']],
+        hint: 'There are 3 coins, but counting starts at 0, so they are 0, 1 and 2.',
+      },
+      {
+        id: 'bags-2', title: 'Wrong bag', goal: 'It should print double the RUGZ, which is 1000.',
+        code: 'allin bags = {"GMCOIN": 3, "RUGZ": 500}\nshill bags["rugz"] * 2', solution: 'allin bags = {"GMCOIN": 3, "RUGZ": 500}\nshill bags["RUGZ"] * 2', tests: [{ out: '1000' }],
+        must: [[/bags\s*(\[|\.)/, 'Get the number out of the bag.']],
+        hint: '"rugz" and "RUGZ" are different names. There is no "rugz", so you got rekt, and you can\'t double nothing.',
+      },
+      {
+        id: 'bags-3', title: 'The backup that wasn\'t', goal: 'The backup should still have 2 coins after we add one to the real list, so it should print 3 and then 2.',
+        code: 'allin coins = ["GMCOIN", "RUGZ"]\nallin backup = coins\npush(coins, "NAPZ")\n\nshill len(coins)\nshill len(backup)', solution: 'allin coins = ["GMCOIN", "RUGZ"]\nallin backup = copy(coins)\npush(coins, "NAPZ")\n\nshill len(coins)\nshill len(backup)', tests: [{ out: '3\n2' }],
+        must: [[/shill len\(coins\)[\s\S]*shill len\(backup\)/, 'Leave the last two lines alone and make a real backup.']],
+        hint: 'Both names point at the same list, like two people with the key to one house. copy( ) builds a second house.',
+      },
+    ],
+    build: {
+      id: 'bags-build', title: 'Portfolio tracker',
+      goal: 'The user types coins with a space between them, and some come up more than once. Count how many there are of each, then print the total.',
+      input: 'RUGZ GMCOIN RUGZ NAPZ RUGZ', words: true,
+      expect: 'GMCOIN: 1\nNAPZ: 1\nRUGZ: 3\ntotal: 5',
+      code: 'allin coins = split(input(), " ")\nallin bags = {}\n\n',
+      solution: 'allin coins = split(input(), " ")\nallin bags = {}\n\nairdrop name in coins jb\n  ape not has(bags, name) jb\n    rotate bags[name] = 0\n  bj\n  rotate bags[name] += 1\nbj\n\nairdrop name in bags jb\n  shill name + ": " + bags[name]\nbj\nshill "total: " + len(coins)',
+      tests: ['RUGZ GMCOIN RUGZ NAPZ RUGZ', 'NAPZ', 'B A B A', 'Z Y X Z Y Z'].map((s) => {
+        const n = {};
+        for (const w of s.split(' ')) n[w] = (n[w] || 0) + 1;
+        return { in: s, out: [...Object.keys(n).sort().map((k) => `${k}: ${n[k]}`), `total: ${s.split(' ').length}`].join('\n') };
+      }),
+      hint: 'Go through coins. If the name isn\'t in the bag yet, put it in with 0. Then add 1. After that loop, a second one goes through the bag and prints it.',
+      win: 'Counting things in a bag is behind word counts, vote tallies and top ten lists. Feed it a book and you have the most used words in the book.',
+    },
+  },
 ];
 LESSONS[1].build.code = LESSONS[1].demo.code;
 LESSONS[1].build.input = '73';
 LESSONS[1].build.solution = LESSONS[1].demo.code.replace(...LESSONS[1].build.solutionFrom);
 
 const COMING = [
-  ['To ape or to fade', 'Decisions', 'a buy and sell signal'],
-  ['Diamond hands', 'Loops', 'FizzBuzz, the job interview classic'],
-  ['jb and bj', 'Functions', 'a compound interest cope machine'],
-  ['Bags', 'Lists and maps', 'a portfolio tracker'],
   ['Getting cooked', 'Handling errors', 'a portfolio that survives bad data'],
   ['Inside info', 'Functions as values', 'your own map and filter'],
   ['jbbj in jbbj', 'Final project', 'a small language, written in this one'],
