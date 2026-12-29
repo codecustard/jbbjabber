@@ -1354,9 +1354,10 @@
     });
     whole('floor', Math.floor);
     whole('round', Math.round);
-    native('abs', 1, ([v], l) => (asNum(v, 'abs', l) < 0 ? (v instanceof Dec ? new Dec(-v.v) : -v) : v));
-    native('min', 2, ([a, b], l) => (asNum(a, 'min', l) <= asNum(b, 'min', l) ? a : b));
-    native('max', 2, ([a, b], l) => (asNum(a, 'max', l) >= asNum(b, 'max', l) ? a : b));
+    native('abs', 1, ([v], l) => (asNum(v, 'abs', l) instanceof Dec ? new Dec(Math.abs(v.v)) : v < 0 ? -v : v));
+    // -0.0 is below 0.0 here, though they count as equal.
+    native('min', 2, ([a, b], l) => (asNum(a, 'min', l) <= asNum(b, 'min', l) ? (a instanceof Dec && b instanceof Dec ? new Dec(Math.min(a.v, b.v)) : a) : b));
+    native('max', 2, ([a, b], l) => (asNum(a, 'max', l) >= asNum(b, 'max', l) ? (a instanceof Dec && b instanceof Dec ? new Dec(Math.max(a.v, b.v)) : a) : b));
     // Packed lists: a fixed length, numbers only. From a length, or from a list.
     const packed = (name, Kind) => native(name, 1, ([v], l) => {
       if (isNum(v)) {

@@ -9,7 +9,7 @@
 (function (root) {
   // Types: 'i' whole (64 bit), 'f' decimal, 'b' bool, 'w' and 'd' packed lists, 'v' nothing.
   const KIND = { whole: 'i', small: 'i', decimal: 'f', bool: 'b', wholes: 'w', decimals: 'd' };
-  const TYPE = { i: 0x7e, f: 0x7c, b: 0x7f, w: 0x7f, d: 0x7f };
+  const TYPE = { i: 0x7e, f: 0x7c, b: 0x7f, w: 0x7f, d: 0x7f, p: 0x7f, V: 0x7b }; // p: an address, V: two decimals side by side
   const SAFE = Number.MAX_SAFE_INTEGER;
   // Why it stopped. NOROOM isn't an error: the call is done again in JavaScript.
   const [NOROOM, BROKE, DEEP, WHOLE, BIG, ZERO, INDEX, FIT, LENGTH, REKT, NOFOR] = Array(11).keys();
@@ -27,7 +27,7 @@
   }
 
   // weigh and steady are compile.js's, so steps are counted the same way.
-  function lower(files, { weigh, steady }) {
+  function lower(files, { weigh, steady, pairs = pairsWork() }) {
     const sites = [[NOROOM]], skipped = [], defs = new Map();
     for (const file of files) for (const st of file.ast) {
       if (st.s !== 'def' || st.def.shader) continue;
@@ -56,7 +56,7 @@
     for (;;) {
       const out = [], before = defs.size;
       for (const [def, info] of defs) {
-        try { out.push({ ...one(def, info, defs, sites, weigh, steady), ...info }); } catch (e) {
+        try { out.push({ ...one(def, info, defs, sites, weigh, steady, pairs), ...info }); } catch (e) {
           if (!(e instanceof No)) throw e;
           skipped.push([def.name, e.message]);
           defs.delete(def);
@@ -76,6 +76,7 @@
       walk(f.body, (x) => {
         if (x.op === 'make') f.makes = true;
         if (x.op === 'store') stores.push(x.a.n);
+        if (x.op === 'storep') stores.push(x.list);
         if (x.op === 'set') { let y = x.x; while (y.op === 'seq') y = y.x; fresh.set(x.n, fresh.get(x.n) !== false && y.op === 'make'); }
       });
       f.writes = stores.some((n) => !fresh.get(n));
@@ -85,7 +86,7 @@
     return funcs;
   }
 
-  function one(def, { st, outer }, defs, sites, weigh, steady) {
+  function one(def, { st, outer }, defs, sites, weigh, steady, pairs) {
     const note = (site) => { sites.push(site); return sites.length - 1; };
     const line = st.line, locals = [];
     const local = (t) => { locals.push(t); return locals.length - 1; };
@@ -171,13 +172,112 @@
       return seq([...before, ...pr, unless(inRange(r), fail(WHOLE, l))], r);
     }
 
-    // Evaluates a list and a position. Gives [what to run first, list, checked position].
+    // A list and a position. Gives what to run first, the check, and how to read or write there.
+    let known = new Map(); // places in the loop we're in that were checked before it started
     function spot(a, i, sc, l) {
+      const kept = known.get(i);
+      if (kept) return { before: [], check: [], read: (t) => ({ op: 'loadp', n: kept.p, off: 0, t }), write: (x, t) => ({ op: 'storep', n: kept.p, off: 0, x, t, list: kept.list.n }) };
       const [pa, xs] = once(expr(a, sc)), fast = quick(i, sc), [pi, at] = once(fast || expr(i, sc));
       if (at.t !== 'i') no('a position has to be whole', l);
-      return [[...pa, ...pi], xs, at, unless(bin('ltu', at, { op: 'len', a: xs, t: 'i' }, 'b'),
-        // Redo it with every check, in case being too big is the real problem.
-        fast && i.e === 'bin' ? { op: 'block', body: [fail(INDEX, l, expr(i, sc), { op: 'len', a: xs, t: 'i' })] } : fail(INDEX, l, at, { op: 'len', a: xs, t: 'i' }))];
+      return {
+        before: [...pa, ...pi], read: (t) => ({ op: 'load', a: xs, i: at, t }), write: (x, t) => ({ op: 'store', a: xs, i: at, x, t }),
+        check: [unless(bin('ltu', at, { op: 'len', a: xs, t: 'i' }, 'b'),
+          // Redo it with every check, in case being too big is the real problem.
+          fast && i.e === 'bin' ? { op: 'block', body: [fail(INDEX, l, expr(i, sc), { op: 'len', a: xs, t: 'i' })] } : fail(INDEX, l, at, { op: 'len', a: xs, t: 'i' }))],
+      };
+    }
+
+    // For an inner loop, airdrop j in n: finds the places like a[row * n + j] that move
+    // by the same amount each time round. Whether they all stay inside their lists can
+    // be asked once, before the loop. Gives null if there are none.
+    function survey(s, sc) {
+      const inside = new Set(), spots = [];
+      let plain = true;
+      walk(s.body, (x) => {
+        if (x.s === 'airdrop' || x.s === 'hodl' || x.s === 'degen' || x.direct || (x.e === 'call' && !['sin', 'cos', 'sqrt', 'exp', 'log', 'atan2', 'min', 'max', 'abs', 'len'].includes(x.f.name))) plain = false;
+        if (x.s === 'allin') inside.add(x.name);
+        if (x.e === 'index' && !x.global) spots.push(x);
+      });
+      if (!plain || s.v.rotated || inside.has(s.name)) return null;
+      // Something from before the loop that nothing changes.
+      const settled = (x) => {
+        if (x.e === 'lit') return x.t === 'small' && x.v >= 0 || x.t === 'decimal' ? expr(x, sc) : null;
+        if (x.e !== 'name' || x.name === s.name || inside.has(x.name)) return null;
+        const f = find(sc, x.name);
+        return f ? (f.v.rotated ? null : expr(x, sc)) : x.global ? reach(x.global, x.line) : null;
+      };
+      const count = (x) => { const y = settled(x); return y && y.t === 'i' ? y : null; }, isJ = (x) => x.e === 'name' && x.name === s.name;
+      const atoms = [], places = new Map(), found = new Map();
+      const place = (x) => { // the parts of a position that stay, and what j is multiplied by
+        const stay = [], by = [], used = [];
+        const part = (y) => {
+          if (y.e === 'bin' && y.op === '+') return part(y.a) && part(y.b);
+          if (isJ(y)) return by.push(int(1));
+          if (y.e === 'bin' && y.op === '*') {
+            const a = count(y.a), b = count(y.b);
+            if (a && b) { used.push(a, b); return stay.push(bin('mul', a, b)); }
+            if (a && isJ(y.b) || b && isJ(y.a)) { used.push(a || b); return by.push(a || b); }
+            return false;
+          }
+          const a = count(y);
+          if (a) { used.push(a); stay.push(a); }
+          return a;
+        };
+        return part(x) && stay.length + by.length < 7 ? { stay, by, used } : null;
+      };
+      for (const x of spots) {
+        const list = x.a.e === 'name' && settled(x.a), at = list && 'wd'.includes(list.t) && place(x.i);
+        if (!at) continue;
+        const key = JSON.stringify([list.n, at.stay, at.by]);
+        if (!places.has(key)) {
+          atoms.push(...at.used);
+          const add = (xs) => (xs.length ? xs.reduce((a, b) => bin('add', a, b)) : int(0));
+          places.set(key, { list, base: add(at.stay), by: add(at.by), one: at.by.length === 1 && at.by[0].op === 'const' && at.by[0].v === 1, p: local('p') });
+        }
+        found.set(x.i, places.get(key));
+      }
+      return found.size ? { atoms, places: [...places.values()], found, settled } : null;
+    }
+
+    // Two at a time, for a loop that only fills in one place from others: a[i] = b[i] * x + c[i].
+    // Answers with an error in them are left for the normal loop, which then finds the same error.
+    function twoByTwo(s, { found, settled }, i, end) {
+      const [r] = s.body, home = r.s === 'rotate' && r.target.e === 'index' && found.get(r.target.i);
+      if (!pairs || s.body.length !== 1 || !home || !home.one || home.list.t !== 'd') return null;
+      const before = [], from = new Set();
+      let sums = 0;
+      const leaf = (x) => {
+        if (x.e === 'index' && found.has(x.i)) {
+          const at = found.get(x.i);
+          if (!at.one || at.list.t !== 'd') return null;
+          if (at !== home) from.add(at);
+          return (off) => ({ op: 'loadp', n: at.p, off, t: 'V' });
+        }
+        const y = settled(x);
+        if (!y || !'if'.includes(y.t)) return null;
+        const n = local('V');
+        before.push(set(n, { op: 'both', a: toF(y), t: 'V' }));
+        return () => get(n);
+      };
+      const tree = (x) => {
+        if (x.e !== 'bin') return x.e === 'neg' && x.t === 'decimal' ? ((a) => a && ((off) => ({ op: 'neg', a: a(off), t: 'V' })))(tree(x.a)) : leaf(x);
+        // Too big can't hide in a sum or a product. It can under a division, so only divide by something plain.
+        if (x.t !== 'decimal' || !'+-*/'.includes(x.op)) return null;
+        const a = tree(x.a), b = x.op === '/' ? leaf(x.b) : tree(x.b);
+        sums++;
+        return a && b && ((off) => bin({ '+': 'add', '-': 'sub', '*': 'mul', '/': 'div' }[x.op], a(off), b(off), 'V'));
+      };
+      if (r.op && !'+-*/'.includes(r.op)) return null;
+      const want = tree(r.op ? { e: 'bin', op: r.op, a: r.target, b: r.x, t: 'decimal', line: r.line } : r.x);
+      if (!want) return null;
+      const four = [0, 16].map((off) => { const n = local('V'); return { n, off, make: set(n, want(off)) }; });
+      // Reading just behind where it writes would see numbers it shouldn't yet.
+      const size = bin('shl', end, int(3)), apart = [...from].map((at) => bin('geu', bin('sub', bin('sub', { op: 'wide', n: home.p, t: 'i' }, { op: 'wide', n: at.p, t: 'i' }), int(1)), bin('sub', size, int(1)), 'b'));
+      const step = [...new Set([home, ...from])].map((at) => ({ op: 'bump', n: at.p, by: int(32) }));
+      const loop = { op: 'loop', c: bin('le', bin('add', get(i), int(4)), end, 'b'), step: [...step, set(i, bin('add', get(i), int(4)))], body: [...four.map((f) => f.make),
+        ...(sums ? [unless({ op: 'fine', a: get(four[0].n), b: get(four[1].n), t: 'b' }, { op: 'break' })] : []), ...four.map((f) => ({ op: 'storep', n: home.p, off: f.off, x: get(f.n), t: 'V', list: home.list.n }))] };
+      const go = [...before, loop];
+      return apart.length ? [{ op: 'if', c: apart.reduce((a, b) => ({ op: 'and', a, b, t: 'b' })), yes: go, no: [] }] : go;
     }
     const COMPARE = { '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
 
@@ -211,8 +311,8 @@
           if (x.global) return reach(x.global, l);
           const t = kind(x.a.t, l);
           if (t !== 'w' && t !== 'd') no('only packed lists so far', l);
-          const [before, xs, at, check] = spot(x.a, x.i, sc, l);
-          return seq([...before, check], { op: 'load', a: xs, i: at, t: t === 'd' ? 'f' : 'i' });
+          const { before, check, read } = spot(x.a, x.i, sc, l);
+          return seq([...before, ...check], read(t === 'd' ? 'f' : 'i'));
         }
         case 'call': {
           const args = x.args.map((y) => expr(y, sc)), name = x.f.name;
@@ -265,18 +365,18 @@
           }
           case 'rotate': {
             if (s.target.e === 'index') {
-              const { a, i } = s.target, t = kind(a.t, l), [before, xs, at, check] = spot(a, i, sc, l);
+              const { a, i } = s.target, t = kind(a.t, l), { before, check, read, write } = spot(a, i, sc, l);
               if (t !== 'w' && t !== 'd') no('only packed lists so far', l);
               const [pw, w] = once(expr(s.x, sc));
               let v = w;
               if (t === 'd') {
-                v = s.op ? maths(s.op, { op: 'load', a: xs, i: at, t: 'f' }, w, l) : toF(w);
+                v = s.op ? maths(s.op, read('f'), w, l) : toF(w);
                 if (v.t !== 'f') no('a decimals list needs a number', l);
-                out.push(...before, ...pw, check, { op: 'store', a: xs, i: at, x: v, t });
+                out.push(...before, ...pw, ...check, write(v, t));
               } else {
                 if (w.t !== 'i') no('a wholes list needs a whole number', l);
-                const [pv, y] = once(s.op ? maths(s.op, { op: 'load', a: xs, i: at, t: 'i' }, w, l) : w);
-                out.push(...before, ...pw, check, ...pv, unless(bin('leu', bin('add', y, int(2147483648)), int(4294967295), 'b'), fail(FIT, l, y)), { op: 'store', a: xs, i: at, x: y, t });
+                const [pv, y] = once(s.op ? maths(s.op, read('i'), w, l) : w);
+                out.push(...before, ...pw, ...check, ...pv, unless(bin('leu', bin('add', y, int(2147483648)), int(4294967295), 'b'), fail(FIT, l, y)), write(y, t));
               }
               break;
             }
@@ -299,11 +399,24 @@
             const inner = { name: s.name, v: s.v, n: x, next: sc, ...(over.t === 'i' && { counter: (count && count.v) || true }) };
             out.push(...p);
             if (once1) out.push({ op: 'if', c: bin('gt', end, int(0), 'b'), yes: [tick(end, l, cost)], no: [] });
-            out.push(set(i, int(0)), {
-              op: 'loop', c: bin('lt', get(i), end, 'b'),
+            const loop = (step) => ({
+              op: 'loop', c: bin('lt', get(i), end, 'b'), step: [...step, set(i, bin('add', get(i), int(1)))],
               body: [...(once1 ? [] : [tick(int(cost), l)]), set(x, as(over.t === 'i' ? get(i) : { op: 'load', a: over, i: get(i), t: over.t === 'd' ? 'f' : 'i' }, locals[x], l)), ...block(s.body, inner, true)],
-              step: [set(i, bin('add', get(i), int(1)))],
             });
+            out.push(set(i, int(0)));
+            const plan = once1 && over.t === 'i' ? survey(s, sc) : null;
+            if (!plan) { out.push(loop([])); break; }
+            // Two versions of the loop. The quick one is for when every place it goes was
+            // checked first. The other checks as it goes, and gives any error at the right time.
+            const each = (at) => (at.list.t === 'd' ? 3 : 2), and = (a, b) => ({ op: 'and', a, b, t: 'b' });
+            const small = bin('eq', bin('shr', [...plan.atoms, end].reduce((a, b) => bin('or64', a, b)), int(30)), int(0), 'b');
+            const ok = plan.places.map((at) => bin('lt', bin('add', at.base, bin('mul', at.by, bin('sub', end, int(1)))), { op: 'len', a: at.list, t: 'i' }, 'b'));
+            const slow = loop([]), was = known;
+            known = plan.found;
+            const two = twoByTwo(s, plan, i, end), quicker = loop(plan.places.map((at) => ({ op: 'bump', n: at.p, by: bin('shl', at.by, int(each(at))) })));
+            known = was;
+            out.push({ op: 'if', c: bin('gt', end, int(0), 'b'), no: [], yes: [{ op: 'if', c: ok.reduce(and, small),
+              yes: [...plan.places.map((at) => set(at.p, { op: 'addr', a: at.list, i: at.base, t: 'p', size: each(at) })), ...(two || []), quicker], no: [slow] }] });
             break;
           }
           default: no(`no ${s.s} yet`, l);
@@ -319,8 +432,9 @@
   // ---- WebAssembly ----
 
   const OPS = {
-    i: { add: 0x7c, sub: 0x7d, mul: 0x7e, div: 0x7f, rem: 0x81, or64: 0x84, shr: 0x88, eq: 0x51, ne: 0x52, lt: 0x53, ltu: 0x54, gt: 0x55, le: 0x57, leu: 0x58, ge: 0x59 },
+    i: { add: 0x7c, sub: 0x7d, mul: 0x7e, div: 0x7f, rem: 0x81, or64: 0x84, shr: 0x88, eq: 0x51, ne: 0x52, lt: 0x53, ltu: 0x54, geu: 0x5a, shl: 0x86, gt: 0x55, le: 0x57, leu: 0x58, ge: 0x59 },
     f: { add: 0xa0, sub: 0xa1, mul: 0xa2, div: 0xa3, eq: 0x61, ne: 0x62, lt: 0x63, gt: 0x64, le: 0x65, ge: 0x66, min: 0xa4, max: 0xa5 },
+    V: { add: [0xfd, 0xf0, 1], sub: [0xfd, 0xf1, 1], mul: [0xfd, 0xf2, 1], div: [0xfd, 0xf3, 1] },
   };
   const u = (n) => { const out = []; do { let b = n & 127; n >>>= 7; out.push(n ? b | 128 : b); } while (n); return out; };
   const s = (v) => { v = BigInt(v); const out = []; for (;;) { const b = Number(v & 127n); v >>= 7n; if ((v === 0n && !(b & 64)) || (v === -1n && b & 64)) { out.push(b); return out; } out.push(b | 128); } };
@@ -349,7 +463,12 @@
         case 'seq': return [...x.stmts.flatMap(stmt), ...expr(x.x)];
         case 'toF': return [...expr(x.a), 0xb9];
         case 'not': return [...expr(x.a), 0x45];
-        case 'neg': return [...expr(x.a), 0x9a];
+        case 'neg': return [...expr(x.a), ...(x.t === 'V' ? [0xfd, 0xed, 1] : [0x9a])];
+        case 'both': return [...expr(x.a), 0xfd, 0x14];
+        case 'fine': return [...[x.a, x.b].flatMap((y) => [...expr(y), ...expr(y), ...OPS.V.sub, 0xfd, 0x0c, ...Array(16).fill(0), 0xfd, 0x47]), 0xfd, 0x4e, 0xfd, 0xc3, 1];
+        case 'wide': return [0x20, ...u(x.n), 0xad];
+        case 'addr': return [...expr(x.a), ...expr(x.i), 0xa7, ...i32(x.size), 0x74, 0x6a, ...i32(8), 0x6a];
+        case 'loadp': return [0x20, ...u(x.n), ...(x.t === 'V' ? [0xfd, 0, 3] : x.t === 'f' ? [0x2b, 3] : [0x34, 2]), x.off];
         case 'abs': return [...expr(x.a), 0x99];
         case 'and': case 'or': {
           const a = expr(x.a); deep++; const b = expr(x.b); deep--;
@@ -361,7 +480,7 @@
         case 'make': return [...expr(x.n), ...i64(x.t === 'd' ? 8 : 4), 0x10, MAKE];
         case 'math': return [...x.args.flatMap(expr), ...(x.f === 'sqrt' ? [0x9f] : [0x10, MATHS.indexOf(x.f)])];
         case 'call': return [...x.args.flatMap(expr), ...enter(x.site), 0x10, ...u(ids.get(x.def)), ...leave];
-        default: return [...expr(x.a), ...expr(x.b), OPS[x.a.t][x.op]];
+        default: return [...expr(x.a), ...expr(x.b), ...[OPS[x.a.t][x.op]].flat()];
       }
     }
     const place = (x) => [...expr(x.a), ...expr(x.i), 0xa7, ...i32((x.t === 'f' || x.t === 'd') ? 3 : 2), 0x74, 0x6a];
@@ -393,6 +512,8 @@
           return [0x02, 0x40, 0x03, 0x40, ...c, 0x45, 0x0d, 1, 0x02, 0x40, ...body, 0x0b, ...step, 0x0c, 0, 0x0b, 0x0b];
         }
         case 'store': return [...place(x), ...expr(x.x), ...(x.t === 'd' ? [0x39, 3, 8] : [0x3e, 2, 8])];
+        case 'storep': return [0x20, ...u(x.n), ...expr(x.x), ...(x.t === 'V' ? [0xfd, 0x0b, 3] : x.t === 'd' ? [0x39, 3] : [0x3e, 2]), x.off];
+        case 'bump': return [0x20, ...u(x.n), ...expr(x.by), 0xa7, 0x6a, 0x21, ...u(x.n)];
         case 'return': return [...(x.x ? expr(x.x) : []), 0x0f];
         case 'break': return [0x0c, ...u(deep - loop.at(-1) + 1)];
         case 'continue': return [0x0c, ...u(deep - loop.at(-1) - 1)];
@@ -430,6 +551,13 @@
       ...section(3, vec(sigs.slice(MATHS.length).map((t) => u(t)))),
       ...section(6, vec(globals.map(([t, init]) => [TYPE[t], 1, ...init, 0x0b]))),
       ...section(7, vec(names)), ...section(10, vec(codes))]);
+  }
+
+  // Can this browser do two decimals at once? Tried once, on the smallest program that does.
+  let pairsKnown;
+  function pairsWork() {
+    pairsKnown ??= typeof WebAssembly !== 'undefined' && WebAssembly.validate(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 5, 1, 0x60, 0, 1, 0x7b, 3, 2, 1, 0, 10, 15, 1, 13, 0, 0x44, 0, 0, 0, 0, 0, 0, 0, 0, 0xfd, 0x14, 0x0b]));
+    return pairsKnown;
   }
 
   // ---- memory ----

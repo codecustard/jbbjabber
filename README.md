@@ -25,7 +25,7 @@ day 3: we are so early
 ngmi. rugged: divided by zero (line 6)
 ```
 
-JBBJabber (say "jibber-jabber", write `jbbj`) is a small programming language where `jb` opens a block and `bj` closes it. The keywords are a joke. The language is real: functions, closures, lists, maps, error handling, modules, a compiler, a game engine and a beginner course.
+JBBJabber (say "jibber-jabber", write `jbbj`) is a small programming language where `jb` opens a block and `bj` closes it. The keywords are a joke. The language is real: functions, closures, lists, maps, error handling, modules, a compiler, a game engine, a machine learning library and a beginner course.
 
 ## Try it
 
@@ -49,6 +49,7 @@ npm run build
 | `js/` | Interpreter, compiler to JavaScript and WebAssembly, and the `jbbj` command |
 | `motoko/` | The first version, for the Internet Computer. Still at version 0.1 |
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
+| `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
 | `site/` | The front page |
 | `learn/` | A beginner course. 9 of 10 lessons so far |
 | `examples/` | Small programs |

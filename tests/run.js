@@ -51,9 +51,11 @@ for (const game of ['blank', 'pong', 'bags']) {
   check(`game: ${game}`, error, null);
 }
 
-const lane = require('./lane.js').check();
-passed += lane.passed;
-failures.push(...lane.failed);
+for (const more of ['./lane.js', './torch.js']) {
+  const r = require(more).check();
+  passed += r.passed;
+  failures.push(...r.failed);
+}
 
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length) { console.log(failures.join('\n')); process.exit(1); }

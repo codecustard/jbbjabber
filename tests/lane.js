@@ -64,6 +64,19 @@ const CASES = [
   ['jb f(n: whole, m: whole = n * 2): whole airdrop i in 1 jb bj; cashout n + m bj\nshill f(3); shill f(3, 1)', 1],
   ['jb f(n: whole): whole airdrop i in 1 jb bj; cashout n bj\ndegen jb f("x") bj cooked e jb shill e bj; degen jb f(1.5) bj cooked e jb shill e bj', 1],
   ['jb f(n: whole): whole airdrop i in 1 jb bj; ape n == 1 jb cashout f(0) bj; cashout 5 bj\nshill map([0, 1], f)', 1],
+  // Loops whose places are checked once, then done in pairs: off the end, too big halfway,
+  // lists that are secretly the same one, and reading just behind where it writes.
+  ...[[0, 8], [1, 8], [0, 9], [-1, 4], [3, 5], [0, 0], [0, -3], [0, S], [S, 2], [2 ** 31, 4]].map(([p, n]) => ['jb f(p: whole, n: whole): decimal airdrop j in n jb rotate A[p + j] = B[j] * 2.0 + A[p + j] bj; cashout A[7] bj\nallin A: decimals = decimals([1, 2, 3, 4, 5, 6, 7, 8])\nallin B: decimals = decimals([9, 8, 7, 6, 5, 4, 3, 2, 1])\ndegen jb f(0, 9) bj cooked e jb shill e bj\nshill A', p, n]),
+  ...[[0, 1], [1, 0], [0, 2], [2, 0], [3, 0], [4, 0], [5, 0], [0, 5], [0, 0]].map(([p, q]) => ['jb g(a: decimals, b: decimals, p: whole, q: whole, n: whole) airdrop j in n jb rotate a[p + j] = b[q + j] + 1.0 bj bj\njb f(p: whole, q: whole): whole airdrop z in 1 jb bj; cashout p + q bj\nallin A = decimals([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])\ng(A, A, ' + `${p}, ${q}` + ', 9); shill A', p, q]),
+  ['allin A: decimals = decimals([1, 2, 3, 4, 5, num("1" + join(map(wholes(60), str), "")) * 1.0, 7, 8])\njb f(x: decimal): decimal airdrop j in 8 jb rotate A[j] = A[j] * x * x bj; cashout 0 bj\ndegen jb f(num("1" + join(map(wholes(70), str), "")) * num("1" + join(map(wholes(60), str), "")) * 1.0) bj cooked e jb shill e bj\nshill A', 0.5],
+  ['jb f(n: whole, m: whole): decimal airdrop j in n jb rotate A[j * m + 1] += 1 bj; cashout A[1] bj\nallin A: decimals = decimals(20)\ndegen jb f(5, 4) bj cooked e jb shill e bj\ndegen jb f(3, 0) bj cooked e jb shill e bj\nshill A', 4, 5],
+  ['jb f(n: whole): decimal airdrop j in n jb ape j < 3 jb rotate A[j + 6] = 5 bj fade jb rotate A[j] = 1 bj bj; cashout A[8] bj\nallin A: decimals = decimals(9)\nshill f(9); shill A', 9],
+  ['jb f(p: whole, n: whole): decimal airdrop j in n jb rotate A[p + j] = A[j] + 1.0 bj; cashout A[3] bj\nallin A: decimals = decimals([1, 2, 3, 4, 5, 6, 7, 8])\nshill f(3, 4); shill A', 2, 4],
+  ['jb f(n: whole): decimal allin t: whole = 0; airdrop j in n jb allin t: whole = j; rotate A[t + j] = 1 bj; cashout A[2] bj\nallin A: decimals = decimals(9)\nshill f(4); shill A', 5],
+  ['jb f(x: decimal): decimal airdrop j in 8 jb rotate A[j] = A[j] / (x * x) bj; cashout A[2] bj\nallin A: decimals = decimals([1, 2, 3, 4, 5, 6, 7, 8])\ndegen jb f(x) bj cooked e jb shill e bj\nallin x = 1.0', 1e200],
+  ['jb f(x: decimal, y: decimal): decimal airdrop z in 1 jb bj; cashout max(x, y) + min(y, x) bj\nshill [abs(-0.0), max(-0.0, 0.0), max(0.0, -0.0), min(0.0, -0.0), min(-0.0, 0.0), abs(-2), max(1, 1.0)]', -0, 0],
+  ['jb f(x: decimal, y: decimal): decimal airdrop z in 1 jb bj; cashout max(abs(x), y) bj', -0, -0],
+  ['jb f(n: whole): decimal airdrop j in n jb rotate A[j] = B[j] / A[0] bj; cashout A[4] bj\nallin A: decimals = decimals([2, 4, 6, 8, 10])\nallin B: decimals = decimals([2, 4, 6, 8, 10])\nshill f(5); shill A', 5],
 ];
 const MODULES = { m: 'launch allin BIG = 100\nlaunch jb half(n: whole): whole\n  airdrop i in 1 jb bj\n  cashout 10 / n\nbj' };
 
@@ -135,6 +148,20 @@ function program() {
   };
   return { code: func('one') + func('two'), calls };
 }
+// Inner loops over lists that may be the same, may overlap, and may hold huge numbers.
+function loops() {
+  const num = () => pick(['x', 'y', '0.5', '2.0', '3', 'r']);
+  const at = () => pick(['j', 'p + j', 'q + j', 'j + p', 'r * n + j', 'p * q + j', 'j * k', 'p + j * k', 'j + 1', 'p', 'q + r', 'n + j - 1', 'j * j']);
+  const list = () => pick(['a', 'b', 'c', 'D']);
+  const e = (d) => (d <= 0 ? pick([() => `${list()}[${at()}]`, () => `${list()}[${at()}]`, num])() : pick([() => `(${e(d - 1)} ${pick(['+', '-', '*', '+', '*'])} ${e(d - 1)})`, () => `(${e(d - 1)} / ${e(rnd(2))})`, () => `-${e(d - 1)}`, () => e(0)])());
+  const line = () => pick([
+    () => `rotate ${list()}[${at()}] ${pick(['=', '=', '+=', '-=', '*='])} ${e(rnd(3))}`, () => `rotate ${list()}[${at()}] ${pick(['=', '+='])} ${e(1)}`,
+    () => `rotate w[${at()}] = j`, () => `ape j > p jb rotate ${list()}[${at()}] = ${e(1)} bj`, () => `rotate s += ${e(1)}`, () => `allin z = ${e(1)}\nrotate ${list()}[${at()}] = z * z`, () => `rotate p += ${rnd(2)}`,
+  ])();
+  const body = pick([line, line, line, () => `${line()}\n${line()}`])();
+  return `jb f(a: decimals, b: decimals, c: decimals, w: wholes, n: whole, p: whole, q: whole, k: whole, x: decimal, y: decimal): decimal\nallin s = 0.0\nairdrop r in ${pick(['1', '2', 'k'])} jb\nairdrop j in ${pick(['n', 'n', 'n', '4', '9', 'len(b)'])} jb\n${body}\nbj\nbj\ncashout s\nbj\n`;
+}
+
 function check() {
   let passed = 0;
   const failed = [];
@@ -181,5 +208,14 @@ for (let i = 0; i < (Number(process.argv[2]) || 0) && bad < 3; i++) {
     if (why && bad++ < 3) console.log(`DIFFERENT\n${code}\nf(${args.join(' | ')})\n${why}\n`);
   }
 }
-if (ran) console.log(`${ran} random runs, ${lanes} used the fast lane, ${errors} ended in an error, ${bad} different`);
+const numbers = (n) => Array.from({ length: n }, () => pick([1, 2, 0.5, -3, 0, 7.25, -0.125, 4, 1, 2, 3, rnd(12) ? 5 : 1e200, rnd(12) ? 6 : -1e200]));
+for (let i = 0; i < 3 * (Number(process.argv[2]) || 0) && bad < 3; i++) {
+  const made = loops(), lists = ['a', 'b', 'c'].map(() => numbers(4 + rnd(18))), text = (xs) => `decimals([${xs.map((v) => (Math.abs(v) === 1e200 ? `${v < 0 ? '-' : ''}H * H * H * H` : v)).join(', ')}])`;
+  let code = `allin H = 1${'0'.repeat(50)}.0\nallin D: decimals = ${text(numbers(12))}\nallin a = ${text(lists[0])}\nallin b = ${pick(['a', text(lists[1]), text(lists[1])])}\nallin c = ${pick(['b', 'D', text(lists[2])])}\nallin w = wholes(12)\n${made.replace('jb f(', 'jb go(')}`;
+  for (let k = 0; k < 3; k++) code += `degen jb shill go(a, b, c, w, ${pick([0, 1, 3, 4, 5, 8, 9, 12, 13, 16, -2])}, ${pick([0, 0, 1, 2, 3, 5, -1, S])}, ${pick([0, 1, 2, 4, 7])}, ${pick([1, 1, 2, 3, 0])}, ${pick(['0.5', '1.0', '-2.25', '3'])}, ${pick(['0.1', '0.0', '-1'])}) bj cooked e jb shill e bj\nshill [a, b, c, D, w]\n`;
+  const { why, used, fast } = compare(`${code}jb f(n: whole): whole cashout n bj`, [1], 1e6);
+  ran++; if (used) lanes++; if (/rugged/.test(fast.output)) errors++;
+  if (why && bad++ < 3) console.log(`DIFFERENT\n${code}\n${why}\n`);
+}
+if (ran) console.log(`${ran} random runs, ${lanes} used the fast lane, ${errors} had an error in them, ${bad} different`);
 process.exitCode = bad ? 1 : 0;

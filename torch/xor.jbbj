@@ -1,0 +1,12 @@
+nfa The classic first test: is exactly one of the two a 1?
+fork "jbbjtorch" as torch
+seed(3)
+
+allin questions = [[0, 0], [0, 1], [1, 0], [1, 1]]
+allin answers = wholes([0, 1, 1, 0])
+
+allin ai = torch.network([2, 8, 2])
+shill $"before: {torch.score(ai, questions, answers) * 100}% right"
+torch.train(ai, questions, answers, 300, 0.03)
+shill $"after: {torch.score(ai, questions, answers) * 100}% right"
+airdrop q in questions jb shill $"{q} is {torch.guess(ai, q)}" bj

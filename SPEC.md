@@ -95,7 +95,7 @@ mint Ball(x: decimal, y: decimal, name = "ball")
 - A `whole` stays between -9007199254740991 and 9007199254740991. Maths with one that goes past that is an error, so leave the hint off for bigger numbers. The same goes for variables that get their value from one.
 - A hinted name at the top level can only be made once.
 - Hints make maths much faster, because the compiler can skip checks. Inside a function it works out the rest: with `n: whole`, `airdrop i in n` makes `i` whole too. Give top level variables their own hints, unless they're a plain number that never changes.
-- **The fast lane:** a function with a loop that only uses numbers, `bool`, `wholes` and `decimals` also gets compiled to WebAssembly. Hint every argument and what it cashes out, if anything. It can't print, use text, lists, bags or minted things, catch errors, change a name from outside, or call a function that does any of that. Answers and errors don't change, only the speed. If it can't be used, it runs as before.
+- **The fast lane:** a function with a loop that only uses numbers, `bool`, `wholes` and `decimals` also gets compiled to WebAssembly. Hint every argument and what it cashes out, if anything. It can't print, use text, lists, bags or minted things, catch errors, change a name from outside, or call a function that does any of that. It's fastest when an inner loop goes over places like `a[row + j]`, where `row` is made before the loop. Answers and errors don't change, only the speed. If it can't be used, it runs as before.
 
 ## Shaders
 
