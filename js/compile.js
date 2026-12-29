@@ -387,7 +387,7 @@
     }
   }
 
-  const api = { toJS, build };
+  const api = { toJS, build, weigh, steady };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jbbjCompiler = api;
 })(typeof self !== 'undefined' ? self : this);
