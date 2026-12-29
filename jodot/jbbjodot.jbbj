@@ -1,8 +1,8 @@
-nfa JBBJodot 0.2, a small 2D game engine written in jbbj.
+nfa JBBJodot 0.9, a small 2D game engine written in jbbj.
 
 nfa x and y are the top left corner, vx and vy the speed. kind is yours to use.
 launch mint Sprite(x, y, w, h, color = "white", vx = 0, vy = 0, kind = "",
-  rugged = bearish, art = rekt, colors = rekt, size = 1)
+  rugged = bearish, art = rekt, colors = rekt, size = 1, flip = bearish, grounded = bearish)
 
 nfa A plain rectangle.
 launch jb sprite(x, y, w, h, color)
@@ -27,7 +27,7 @@ launch jb draw(s)
   ape s.art == rekt jb
     rect(s.x, s.y, s.w, s.h, s.color)
   bj fade jb
-    pixels(s.art, s.colors, s.x, s.y, s.size)
+    pixels(s.art, s.colors, s.x, s.y, s.size, s.flip)
   bj
 bj
 
@@ -63,4 +63,122 @@ launch jb timer(seconds)
     cashout bullish
   bj
   cashout t
+bj
+
+nfa ---- levels: made of letters, one per tile ----
+
+nfa solid is every letter you can stand on. allin l = level(rows, 16, "#=")
+launch mint Level(rows, size, solid, wide, tall)
+launch jb level(rows, size, solid)
+  allin split_up = map(rows, chars)
+  cashout Level(split_up, size, solid, len(split_up[0]), len(rows))
+bj
+
+nfa The letter at a spot. Off the sides counts as solid, off the top and bottom as air.
+launch jb tile_at(l, x, y)
+  allin c = floor(x / (l.size + 0.0))
+  allin r = floor(y / (l.size + 0.0))
+  ape c < 0 or c >= l.wide jb cashout l.solid[0] bj
+  ape r < 0 or r >= l.tall jb cashout "." bj
+  cashout l.rows[r][c]
+bj
+launch jb is_solid(l, x, y)
+  cashout find(l.solid, tile_at(l, x, y)) != rekt
+bj
+
+nfa Every place a letter shows up, as a list of {"x", "y"}. For coins, foes, the start.
+launch jb spots(l, letter)
+  allin out = []
+  airdrop r in l.tall jb
+    airdrop c in l.wide jb
+      ape l.rows[r][c] == letter jb push(out, {"x": c * l.size, "y": r * l.size}) bj
+    bj
+  bj
+  cashout out
+bj
+
+nfa Draws the tiles on the screen now. looks says what color each letter is.
+launch jb draw_level(l, looks)
+  allin inks = {}
+  airdrop k in looks jb rotate inks[k] = ink(looks[k]) bj
+  allin first = max(0, where().x / l.size - 1)
+  allin top = max(0, where().y / l.size - 1)
+  airdrop i in min(320 / l.size + 3, l.wide - first) jb
+    airdrop j in min(240 / l.size + 3, l.tall - top) jb
+      allin c = inks[l.rows[top + j][first + i]]
+      allin x = (first + i) * l.size
+      allin y = (top + j) * l.size
+      ape c != rekt jb fill(x, y, x + l.size, y + l.size, c) bj
+    bj
+  bj
+bj
+
+nfa Is any part of a sprite inside something solid?
+jb stuck(s, l)
+  allin y = s.y
+  hodl bullish jb
+    allin x = s.x
+    hodl bullish jb
+      ape is_solid(l, x, y) jb cashout bullish bj
+      ape x >= s.x + s.w - 0.01 jb paperhands bj
+      rotate x = min(x + l.size, s.x + s.w - 0.01)
+    bj
+    ape y >= s.y + s.h - 0.01 jb paperhands bj
+    rotate y = min(y + l.size, s.y + s.h - 0.01)
+  bj
+  cashout bearish
+bj
+
+nfa Moves a sprite by its speed, but stops at solid tiles. s.grounded says if it's
+nfa standing on one.
+launch jb walk(s, l, dt)
+  rotate s.grounded = bearish
+  nfa Small steps, so nothing fast enough goes through a wall.
+  allin size = l.size + 0.0
+  allin steps = floor(max(abs(s.vx), abs(s.vy)) * dt / (size / 2)) + 1
+  airdrop i in steps jb
+    rotate s.x += s.vx * dt / steps
+    ape stuck(s, l) jb
+      ape s.vx > 0 jb rotate s.x = floor((s.x + s.w - 0.01) / size) * size - s.w bj
+      fade jb rotate s.x = (floor(s.x / size) + 1) * size bj
+      rotate s.vx = 0
+    bj
+    rotate s.y += s.vy * dt / steps
+    ape stuck(s, l) jb
+      ape s.vy >= 0 jb
+        rotate s.y = floor((s.y + s.h - 0.01) / size) * size - s.h
+        rotate s.grounded = bullish
+      bj fade jb
+        rotate s.y = (floor(s.y / size) + 1) * size
+      bj
+      rotate s.vy = 0
+    bj
+  bj
+bj
+
+nfa Keeps a sprite in the middle of the screen, without showing past the level's edges.
+launch jb follow(s, l)
+  allin x = max(0.0, min(s.x + s.w / 2 - 160.0, l.wide * l.size - 320.0))
+  allin y = max(0.0, min(s.y + s.h / 2 - 120.0, l.tall * l.size - 240.0))
+  camera(x, y)
+bj
+
+nfa ---- sparks: little squares that fly out and fall ----
+
+allin flying = []
+launch jb sparks(x, y, color, n)
+  airdrop i in n jb
+    ape len(flying) < 400 jb push(flying, [x + 0.0, y + 0.0, random(-70, 70), random(-120, -10), color, random(0.25, 0.6)]) bj
+  bj
+bj
+nfa Call this once in every_frame.
+launch jb draw_sparks(dt)
+  airdrop s in flying jb
+    rotate s[0] += s[2] * dt
+    rotate s[1] += s[3] * dt
+    rotate s[3] += 300 * dt
+    rotate s[5] -= dt
+    rect(s[0], s[1], 2, 2, s[4])
+  bj
+  rotate flying = filter(flying, jb (s) cashout s[5] > 0 bj)
 bj

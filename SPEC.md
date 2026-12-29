@@ -1,4 +1,4 @@
-# JBBJabber, version 0.8 (draft)
+# JBBJabber, version 0.9 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -109,7 +109,7 @@ bj
 - It's also a normal function, so `glow(0.5, 0.5, 0.0)` works anywhere.
 - Arguments are decimals unless hinted `whole` or `bool`. No defaults. Only at the top level.
 - Inside one: `allin`, `rotate`, `ape`, `cashout`, `paperhands`, `btfd`, and `airdrop` with a plain count up to 1000. Numbers, bools and colors only.
-- It can call other shaders and `sin` `cos` `sqrt` `abs` `floor` `round` `min` `max` `rgb` `red` `green` `blue`. It can't call itself or see outside variables, so pass them in.
+- It can call other shaders and `sin` `cos` `sqrt` `exp` `log` `atan2` `abs` `floor` `round` `min` `max` `rgb` `red` `green` `blue`. It can't call itself or see outside variables, so pass them in.
 - A variable keeps the type it started with, so start decimals at `0.0`, not `0`. Every way through has to `cashout`.
 - Use them for looks, never for scores or rules. Graphics cards differ in the last digits, whole numbers wrap past 2147483647, and dividing by zero isn't an error there.
 
@@ -138,13 +138,13 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 ## Builtins
 
-`type` `str` `fixed` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` `sort` `sort_by` `reverse` `copy` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip` `seed` · `rgb` `red` `green` `blue`
+`type` `str` `fixed` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` `sort` `sort_by` `map` `filter` `reverse` `copy` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `exp` `log` `atan2` `coinflip` `random` `seed` · `rgb` `red` `green` `blue`
 
 `rgb(1.0, 0.5, 0.0)` makes a color, a whole number like `16744448`. `red`, `green` and `blue` take one apart again.
 
-`coinflip(lo, hi)` includes both ends. After `seed(42)` it gives the same numbers every time. `floor` and `round` give whole numbers.
+`coinflip(lo, hi)` includes both ends. `random(lo, hi)` is a decimal from `lo` up to, but not including, `hi`. After `seed(42)` both give the same numbers every time. `atan2(y, x)` is the direction of a point, from -pi to pi. `floor` and `round` give whole numbers.
 
-`sort(xs)`, `sort_by(xs, f)`, `reverse(xs)` and `slice` make new lists and leave `xs` alone.
+`sort(xs)`, `sort_by(xs, f)`, `map(xs, f)`, `filter(xs, f)`, `reverse(xs)` and `slice` make new lists and leave `xs` alone.
 
 - `sort` takes all numbers or all strings, smallest first. Strings go by character code, so `"B"` comes before `"a"`.
 - `sort_by` sorts by what `f(x)` cashes out, which has to be a number or string. Equal ones keep their order.
@@ -171,7 +171,7 @@ rugged: divided by zero (line 2 of lib, from your line 2)
 
 ## The same everywhere
 
-The same code with the same seed and inputs gives exactly the same results on every device. `sin`, `cos` and random numbers are worked out by jbbj itself, because browsers don't agree on them. Three things don't count: what a graphics card draws, `cycles()`, and exactly where the step and recursion limits hit, which differ between the interpreter and the compiler. Keep them out of scores and rules.
+The same code with the same seed and inputs gives exactly the same results on every device. `sin`, `cos`, `exp`, `log`, `atan2` and random numbers are worked out by jbbj itself, because browsers don't agree on them. Three things don't count: what a graphics card draws, `cycles()`, and exactly where the step and recursion limits hit, which differ between the interpreter and the compiler. Keep them out of scores and rules.
 
 JBBJodot runs games in ticks of 1/60 of a second, so a recording is just the code, the seed, the inputs and what `load` gave.
 

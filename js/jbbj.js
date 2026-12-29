@@ -523,7 +523,7 @@
           if (x.native) {
             if (n === 'len') return 'small';
             if (n === 'wholes' || n === 'decimals') return n;
-            if (n === 'sqrt' || n === 'sin' || n === 'cos') return 'decimal';
+            if (['sqrt', 'sin', 'cos', 'exp', 'log', 'atan2', 'random'].includes(n)) return 'decimal';
             if (n === 'abs') return isNumber(ts[0]) ? ts[0] : null;
             if ((n === 'min' || n === 'max') && isNumber(ts[0]) && ts[0] === ts[1]) return ts[0];
             return null;
@@ -696,6 +696,50 @@
     return k & 2 ? -s : s;
   };
   const sin = wave(0), cos = wave(1);
+
+  // 2 to the power of n, exactly, by doubling.
+  const twos = (n) => { let r = 1, by = n < 0 ? 0.5 : 2; for (n = Math.abs(n); n > 0; n--) r *= by; return r; };
+  const exp = (x) => {
+    if (x > 709.782712893384) return Infinity;
+    if (x < -745.1332191019411) return 0;
+    const n = Math.floor(x * 1.44269504088896338700 + 0.5);
+    const hi = x - n * 6.93147180369123816490e-1, lo = n * 1.90821492927058770002e-10, r = hi - lo, t = r * r;
+    const c = r - t * (1.66666666666666019037e-1 + t * (-2.77777777770155933842e-3 + t * (6.61375632143793436117e-5 + t * (-1.65339022054652515390e-6 + t * 4.13813679705723846039e-8))));
+    const y = 1 - ((lo - (r * c) / (2 - c)) - hi);
+    return n > 1000 ? y * twos(1000) * twos(n - 1000) : n < -1000 ? y * twos(-1000) * twos(n + 1000) : y * twos(n);
+  };
+  const log = (x) => {
+    if (x <= 0) return NaN;
+    let n = 0;
+    for (; x >= 18446744073709551616; n += 64) x /= 18446744073709551616;
+    for (; x < 1 / 18446744073709551616; n -= 64) x *= 18446744073709551616;
+    for (; x >= 1.4142135623730951; n++) x /= 2;
+    for (; x < 0.7071067811865476; n--) x *= 2;
+    const f = x - 1, s = f / (2 + f), z = s * s, w = z * z, h = 0.5 * f * f;
+    const r = w * (3.999999999940941908e-1 + w * (2.222219843214978396e-1 + w * 1.531383769920937332e-1)) +
+      z * (6.666666666666735130e-1 + w * (2.857142874366239149e-1 + w * (1.818357216161805012e-1 + w * 1.479819860511658591e-1)));
+    return n * 6.93147180369123816490e-1 - ((h - (s * (h + r) + n * 1.90821492927058770002e-10)) - f);
+  };
+  const ARC = [3.33333333333329318027e-1, -1.99999999998764832476e-1, 1.42857142725034663711e-1, -1.11111104054623557880e-1, 9.09088713343650656196e-2,
+    -7.69187620504482999495e-2, 6.66107313738753120669e-2, -5.83357013379057348645e-2, 4.97687799461593236017e-2, -3.65315727442169155270e-2, 1.62858201153657823623e-2];
+  const arc = (x) => { // for x from 0 up
+    let hi = 0, lo = 0;
+    if (x >= 2.4375) [x, hi, lo] = [-1 / x, 1.5707963267948966, 6.123233995736766e-17];
+    else if (x >= 1.1875) [x, hi, lo] = [(x - 1.5) / (1 + 1.5 * x), 0.982793723247329, 1.3903311031230998e-17];
+    else if (x >= 0.6875) [x, hi, lo] = [(x - 1) / (x + 1), 0.7853981633974483, 3.061616997868383e-17];
+    else if (x >= 0.4375) [x, hi, lo] = [(2 * x - 1) / (2 + x), 0.4636476090008061, 2.2698777452961687e-17];
+    const z = x * x;
+    let s = 0;
+    for (let i = 10; i >= 0; i--) s = ARC[i] + z * s;
+    return hi - ((x * z * s - lo) - x);
+  };
+  // The direction of (x, y), from -pi to pi. 0 is right.
+  const atan2 = (y, x) => {
+    if (x === 0 && y === 0) return 0;
+    const a = x === 0 ? 1.5707963267948966 : arc(Math.abs(y / x));
+    const b = x < 0 ? 3.141592653589793 - (a - 1.2246467991473532e-16) : a;
+    return y < 0 ? -b : b;
+  };
 
   // Random numbers from a seed: the same seed gives the same numbers. This is sfc32,
   // by Chris Doty-Humphrey, in the public domain.
@@ -1235,6 +1279,16 @@
       if (!isJb(f)) rug(`sort_by needs a jb, got ${typeOf(f)}`, l);
       return ordered(now, now.map((x) => call(f, [x], l)), 'sort_by', l);
     });
+    // New lists: every item put through f, or only the ones f says bullish to.
+    const each = (name, use) => native(name, 2, ([xs, f], l) => {
+      const now = isPacked(xs) ? Array.from(xs, (_, i) => unpack(xs, i)) : [...asList(xs, name, l)], out = [];
+      if (!isJb(f)) rug(`${name} needs a jb, got ${typeOf(f)}`, l);
+      charge(now.length, l);
+      for (const x of now) use(out, x, call(f, [x], l), l);
+      return out;
+    });
+    each('map', (out, x, r) => out.push(r));
+    each('filter', (out, x, r, l) => { if (typeof r !== 'boolean') rug(`filter needs bullish or bearish, got ${typeOf(r)}`, l); if (r) out.push(x); });
     native('reverse', 1, ([xs], l) => {
       if (!isPacked(xs)) asList(xs, 'reverse', l);
       charge(xs.length, l);
@@ -1273,6 +1327,9 @@
     math('sin', sin);
     math('cos', cos);
     math('sqrt', Math.sqrt);
+    math('exp', exp);
+    math('log', log);
+    native('atan2', 2, ([y, x], l) => mkDec(atan2(Number(asNum(y, 'atan2', l)), Number(asNum(x, 'atan2', l))), l));
     const whole = (name, f) => native(name, 1, ([v], l) =>
 {
       if (!isDec(asNum(v, name, l))) return v;
@@ -1307,7 +1364,13 @@
       if (typeof a === 'bigint' || typeof b === 'bigint' || b - a >= SAFE) rug("coinflip can't go that far", l);
       return a + roll(b - a + 1);
     });
-    // From here on, coinflip gives the same numbers for the same seed.
+    // A decimal from lo up to, but not including, hi.
+    native('random', 2, ([lo, hi], l) => {
+      const a = Number(asNum(lo, 'random', l)), b = Number(asNum(hi, 'random', l));
+      if (a > b) rug('random needs the small number first', l);
+      return mkDec(a + (b - a) * (roll(9007199254740992) / 9007199254740992), l);
+    });
+    // From here on, coinflip and random give the same numbers for the same seed.
     native('seed', 1, ([n], l) => { roll = dice(asWhole(n, 'seed', l)); return null; });
     // A color is a whole number, 0xRRGGBB. These use 0.0 to 1.0 for each part.
     native('rgb', 3, (parts, l) => parts.reduce((n, p) => n * 256 + Math.round(Math.max(0, Math.min(Number(asNum(p, 'rgb', l)), 1)) * 255), 0));

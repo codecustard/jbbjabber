@@ -137,24 +137,6 @@ jb use_tool(p)
   bj
 bj
 
-nfa ---- buttons: one line draws it, and says if it was tapped ----
-
-jb tapped(x, y, w, h)
-  allin p = pointer()
-  cashout pressed("action") and p.x >= x and p.x < x + w and p.y >= y and p.y < y + h
-bj
-jb button(name, x, y, w, on = bearish)
-  allin back = "#2a2a33"
-  allin front = "#fffdf5"
-  ape on jb
-    rotate back = "#ffd60a"
-    rotate front = "#0b0b0f"
-  bj
-  rect(x, y, w, 24, back)
-  text(name, x + w / 2, y + 15, 9, front)
-  cashout tapped(x, y, w, 24)
-bj
-
 nfa ---- the code you take away ----
 
 jb empty(f)

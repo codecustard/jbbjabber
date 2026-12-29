@@ -18,6 +18,7 @@ bj
 seed(42)
 airdrop i in 2000 jb add(coinflip(1, i + 1)) bj
 add(coinflip(0, 9007199254740990))
+airdrop i in 500 jb exact(exp(i * 0.05 - 9)); exact(log(i + 0.3)); exact(atan2(i - 200, 77.5 - i)); exact(random(-3, 8)) bj
 exact(sin(123456789.125)); exact(cos(-99999999999.5))
 allin xs = []
 airdrop i in 300 jb push(xs, coinflip(0, 50) / 4.0) bj

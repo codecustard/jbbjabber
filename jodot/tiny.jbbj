@@ -1,0 +1,93 @@
+nfa Tiny platformer. Copy this to start your own: change the level, the art, the rules.
+fork "jbbjodot"
+
+nfa # is ground, = is brick, o is a coin, x hurts, S is the start, W wins.
+allin land = level([
+  "............................................................",
+  "............................................................",
+  "............................................................",
+  "..............................o.............................",
+  "............................=====...........................",
+  ".................oo....................o....................",
+  "................====......................................W.",
+  "..........o............==......x.....====........o......####",
+  ".........===......................................==........",
+  ".S....................xx..........................==........",
+  "################..###########################..#############",
+  "################..###########################..############."], 20, "#=")
+
+allin art = [
+  "..oooo..",
+  ".oooooo.",
+  "ooowoowo",
+  "oookooko",
+  "oooooooo",
+  "oookkkko",
+  ".oooooo.",
+  ".oo..oo."]
+allin me = pixel_sprite(0, 0, art, {"o": "#ff8a00", "w": "#fffdf5", "k": "#0b0b0f"}, 2)
+allin coins = []
+allin ouch = []
+allin won = bearish
+
+jb start()
+  allin home = spots(land, "S")[0]
+  rotate me.x = home.x
+  rotate me.y = home.y
+  rotate me.vx = 0
+  rotate me.vy = 0
+  rotate won = bearish
+  rotate coins = map(spots(land, "o"), jb (s) cashout sprite(s.x + 6, s.y + 6, 8, 8, "gold") bj)
+  rotate ouch = map(spots(land, "x"), jb (s) cashout sprite(s.x + 2, s.y + 8, 16, 12, "red") bj)
+bj
+start()
+allin all = len(coins)
+allin goal = spots(land, "W")[0]
+allin flag = sprite(goal.x + 6, goal.y - 20, 8, 40, "green")
+
+every_frame(jb (dt)
+  rotate me.vx = 0
+  ape key("left") jb rotate me.vx = -130; rotate me.flip = bullish bj
+  ape key("right") jb rotate me.vx = 130; rotate me.flip = bearish bj
+  ape me.grounded and (pressed("up") or pressed("action")) jb
+    rotate me.vy = -390
+    beep(400, 0.05)
+  bj
+  rotate me.vy = min(me.vy + 1000 * dt, 500)
+  walk(me, land, dt)
+
+  airdrop c in coins jb
+    ape touching(me, c) jb
+      rotate c.rugged = bullish
+      sparks(c.x + 4, c.y + 4, "gold", 10)
+      beep(800, 0.05)
+    bj
+  bj
+  rotate coins = survivors(coins)
+  allin hurt = filter(ouch, jb (o) cashout touching(me, o) bj)
+  ape len(hurt) > 0 or me.y > 260 jb
+    beep(120, 0.2)
+    start()
+  bj
+  ape touching(me, flag) and not won jb
+    rotate won = bullish
+    sparks(flag.x, flag.y, "pink", 40)
+    beep(880, 0.3)
+  bj
+
+  clear("#8fd3ff")
+  follow(me, land)
+  draw_level(land, {"#": "#3f9b4f", "=": "#c4552f"})
+  draw(flag)
+  airdrop o in ouch jb draw(o) bj
+  airdrop c in coins jb draw(c) bj
+  draw(me)
+  draw_sparks(dt)
+
+  camera(0, 0)
+  text($"coins {all - len(coins)} of {all}", 60, 20, 9, "black")
+  ape won jb
+    text("you made it", 160, 90, 27, "black")
+    ape button("again", 120, 110, 80, bullish) jb start() bj
+  bj
+bj)

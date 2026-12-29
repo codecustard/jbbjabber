@@ -16,7 +16,7 @@ function expr(d) {
   const e = () => expr(d - 1 - rnd(2));
   switch (rnd(18)) {
     case 16: return `$"a{${e()}}b{${e()}}"`;
-    case 17: return `sort_by(${rnd(2) ? `[${e()}, ${e()}, ${e()}]` : pick(VARS)}, ${pick(['f', 'g', 'str', `jb (x) cashout ${e()} bj`])})`;
+    case 17: return `${pick(['sort_by', 'map', 'filter'])}(${rnd(2) ? `[${e()}, ${e()}, ${e()}]` : pick(VARS)}, ${pick(['f', 'g', 'str', `jb (x) cashout ${e()} bj`])})`;
     case 0: case 1: case 2: return `(${e()} ${pick(['+', '-', '*', '/', '%'])} ${e()})`;
     case 3: return `(${e()} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${e()})`;
     case 4: return `(${e()} ${pick(['and', 'or'])} ${e()})`;
@@ -28,7 +28,7 @@ function expr(d) {
     case 10: return `${pick(VARS)}.${pick(FIELDS)}`;
     case 11: return `${pick(VARS)}[${e()}]`;
     case 12: return `${pick(['f', 'g'])}(${rnd(3) ? e() : ''})`;
-    case 13: return `${pick(['len', 'str', 'type', 'num', 'floor', 'abs', 'keys', 'upper', 'pop', 'wholes', 'decimals', 'round', 'sqrt', 'sort', 'copy', 'reverse', 'copy'])}(${e()})`;
+    case 13: return `${pick(['len', 'str', 'type', 'num', 'floor', 'abs', 'keys', 'upper', 'pop', 'wholes', 'decimals', 'round', 'sqrt', 'sort', 'copy', 'reverse', 'copy', 'exp', 'log'])}(${e()})`;
     case 14: return `${pick(['same', 'min', 'max', 'push', 'has', 'find', 'split', 'fixed'])}(${e()}, ${e()})`;
     default: return pick([`m.up(${rnd(2) ? e() : ''})`, `m.q(${e()})`, `m.bad(${e()})`, `(jb (a, b = ${e()}) cashout ${e()} bj)(${e()})`]);
   }

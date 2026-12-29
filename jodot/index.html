@@ -89,7 +89,7 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['digits', 'Digits (AI)'], ['pixels', 'Pixels (draw)'], ['blank', 'Blank game']];
+const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['digits', 'Digits (AI)'], ['pixels', 'Pixels (draw)'], ['tiny', 'Tiny platformer'], ['blank', 'Blank game']];
 const REF = [
   ['Drawing: the renderer, in jbbj', [
     ['clear(color)', 'Fills the screen. Colors are "#ffd60a", or names like "red", "sky" and "gold".'],
@@ -98,6 +98,9 @@ const REF = [
     ['line(x1, y1, x2, y2, color)', 'A thin straight line.'],
     ['text(value, x, y, size, color)', 'Text, centered on x and sitting on y.'],
     ['pixels(art, colors, x, y, size)', 'A picture from a list of strings, one letter per pixel.'],
+    ['camera(x, y)', 'Moves everything drawn after it, for levels bigger than the screen. camera(0, 0) puts it back.'],
+    ['button(name, x, y, w)', 'Draws a button and says if it was tapped: ape button("go", 10, 10, 60) jb ... bj'],
+    ['tapped(x, y, w, h)', 'Was that part of the screen tapped just now?'],
     ['opacity(amount)', '1 is solid and 0.5 is half see-through, until you change it back.'],
     ['paint(shader, [inputs])', 'Runs a shader for every pixel, on the graphics card. See Night swim.'],
     ['under(x, y)', 'Inside a shader: the color already on the screen there.'],
@@ -118,6 +121,13 @@ const REF = [
     ['pixel_sprite(x, y, art, colors, size)', 'The same, but drawn from text.'],
     ['move(s, dt)', 'Moves it by its speed, s.vx and s.vy.'],
     ['draw(s)', 'Draws it.'],
+    ['level(rows, size, solid)', 'A level made of letters. solid is the letters you can stand on. See Tiny platformer.'],
+    ['walk(s, level, dt)', 'Like move, but stops at solid tiles. s.grounded says if it is standing on something.'],
+    ['spots(level, letter)', 'Where a letter shows up, as a list of places with x and y.'],
+    ['draw_level(level, looks)', 'Draws it. looks is a color for each letter.'],
+    ['follow(s, level)', 'Points the camera at a sprite.'],
+    ['sparks(x, y, color, n)', 'Little squares that fly out. Call draw_sparks(dt) once a frame.'],
+    ['s.flip = bullish', 'Draws a sprite facing the other way.'],
     ['touching(a, b)', 'Do two sprites overlap?'],
     ['stay_in(s)', 'Keeps it on the screen.'],
     ['survivors(list)', 'The sprites you have not marked with rotate s.rugged = bullish.'],
@@ -139,7 +149,10 @@ const REF = [
     ['coinflip(1, 6)', 'A random whole number from 1 to 6.'],
     ['seed(42)', 'From here on, coinflip gives the same numbers every time. Good for daily levels.'],
     ['floor round abs min max', 'Rounding and comparing.'],
+    ['random(0.0, 1.0)', 'A random decimal.'],
+    ['map(xs, f), filter(xs, f)', 'A new list: each item put through f, or only the ones f says bullish to.'],
     ['sin cos sqrt', 'For circles, waves and distances.'],
+    ['atan2(y, x), exp(x), log(x)', 'The direction of a point, e to the power of x, and the natural log.'],
     ['fork "jbbjodot"', 'Loads the engine. Read its code in the Engine tab.'],
   ]],
 ];
@@ -273,7 +286,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render'];
-const BUILT = new Set(['every_frame', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'save', 'load', ...'after sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set(['every_frame', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';

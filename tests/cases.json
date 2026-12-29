@@ -262,5 +262,17 @@
   {"group":"same everywhere","needs":"v0.8","code":"seed(\"a\")","error":"rugged: seed needs a num, got str (line 1)"},
   {"group":"same everywhere","needs":"v0.8","code":"coinflip(0, 9007199254740991)","error":"rugged: coinflip can't go that far (line 1)"},
   {"group":"same everywhere","needs":"v0.8","code":"coinflip(1, 100000000000000000000)","error":"rugged: coinflip can't go that far (line 1)"},
-  {"group":"same everywhere","needs":"v0.8","code":"jb whole(x: decimal) cashout floor(x * 1000000000000000.0) bj; shill whole(sin(1)); shill whole(cos(1)); shill whole(sin(0.5)); shill whole(cos(1000000.5)); shill whole(sin(-2.5)); shill sin(0); shill cos(0)","output":"841470984807896\n540302305868139\n479425538604203\n989873155217704\n-598472144103957\n0.0\n1.0"}
+  {"group":"same everywhere","needs":"v0.8","code":"jb whole(x: decimal) cashout floor(x * 1000000000000000.0) bj; shill whole(sin(1)); shill whole(cos(1)); shill whole(sin(0.5)); shill whole(cos(1000000.5)); shill whole(sin(-2.5)); shill sin(0); shill cos(0)","output":"841470984807896\n540302305868139\n479425538604203\n989873155217704\n-598472144103957\n0.0\n1.0"},
+  {"group":"library","needs":"v0.9","code":"shill fixed(exp(1), 9); shill exp(0); shill fixed(log(10), 9); shill log(1); shill exp(-1000); shill fixed(exp(2.5 * log(4)), 9)","output":"2.718281828\n1.0\n2.302585093\n0.0\n0.0\n32.000000000"},
+  {"group":"library","needs":"v0.9","code":"log(0)","error":"rugged: no log for 0 (line 1)"},
+  {"group":"library","needs":"v0.9","code":"log(-1)","error":"rugged: no log for -1 (line 1)"},
+  {"group":"library","needs":"v0.9","code":"exp(1000)","error":"rugged: number too bullish (line 1)"},
+  {"group":"library","needs":"v0.9","code":"shill atan2(0, 1); shill fixed(atan2(1, 0), 6); shill fixed(atan2(0, -1), 6); shill fixed(atan2(-1, -1), 6); shill atan2(0, 0)","output":"0.0\n1.570796\n3.141593\n-2.356194\n0.0"},
+  {"group":"library","needs":"v0.9","code":"seed(3); allin ok = bullish; airdrop i in 500 jb allin r = random(-2, 3); ape r < -2 or r >= 3 jb rotate ok = bearish bj bj; shill ok; shill type(random(0, 1)); shill random(5, 5); seed(9); allin a = random(0, 1); seed(9); shill a == random(0, 1)\nrandom(2, 1)","output":"bullish\nnum\n5.0\nbullish","error":"rugged: random needs the small number first (line 2)"},
+  {"group":"library","needs":"v0.9","code":"shill map([1, 2, 3], jb (x) cashout x * 10 bj); shill filter([1, 2, 3, 4], jb (x) cashout x % 2 == 0 bj); shill map([], str); shill map(wholes([1, 2]), str); shill filter(decimals([1, 2]), jb (x) cashout x > 1 bj)","output":"[10, 20, 30]\n[2, 4]\n[]\n[\"1\", \"2\"]\n[2.0]"},
+  {"group":"library","needs":"v0.9","code":"filter([1], jb (x) cashout x bj)","error":"rugged: filter needs bullish or bearish, got num (line 1)"},
+  {"group":"library","needs":"v0.9","code":"map([1], 5)","error":"rugged: map needs a jb, got num (line 1)"},
+  {"group":"library","needs":"v0.9","code":"map(\"ab\", str)","error":"rugged: map needs a list, got str (line 1)"},
+  {"group":"library","needs":"v0.9","code":"allin xs = [1, 2]; shill map(xs, jb (x) push(xs, x); cashout x bj); shill xs","output":"[1, 2]\n[1, 2, 1, 2]"},
+  {"group":"library","needs":"v0.9","code":"shader f(x) jb cashout exp(x) + log(x) + atan2(x, 1.0) bj; shill fixed(f(1), 6)","output":"3.503680"}
 ]

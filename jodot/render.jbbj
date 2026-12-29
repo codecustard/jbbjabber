@@ -65,8 +65,24 @@ bj
 
 nfa ---- shapes: everything ends up in fill ----
 
+nfa Moves everything drawn from here on, so 0, 0 can be anywhere in a big level.
+nfa Set it back with camera(0, 0) before drawing scores.
+allin cam_x = 0
+allin cam_y = 0
+launch jb camera(x, y)
+  rotate cam_x = round(x)
+  rotate cam_y = round(y)
+bj
+
+nfa Where the camera is now.
+launch jb where() cashout {"x": cam_x, "y": cam_y} bj
+
 nfa Fills from column x0 up to x1, and row y0 up to y1. Whole numbers only.
 launch jb fill(x0, y0, x1, y1, c)
+  rotate x0 -= cam_x
+  rotate x1 -= cam_x
+  rotate y0 -= cam_y
+  rotate y1 -= cam_y
   ape x0 < 0 jb rotate x0 = 0 bj
   ape y0 < 0 jb rotate y0 = 0 bj
   ape x1 > 320 jb rotate x1 = 320 bj
@@ -96,7 +112,7 @@ bj
 launch jb clear(color)
   allin was = solid
   rotate solid = 1.0
-  fill(0, 0, 320, 240, ink(color))
+  fill(cam_x, cam_y, cam_x + 320, cam_y + 240, ink(color))
   rotate solid = was
 bj
 
@@ -106,8 +122,8 @@ bj
 
 launch jb circle(x, y, r, color)
   allin c = ink(color)
-  allin row = max(0, round(y - r))
-  allin stop = min(240, round(y + r))
+  allin row = max(cam_y, round(y - r))
+  allin stop = min(cam_y + 240, round(y + r))
   hodl row < stop jb
     allin dy = row + 0.5 - y
     allin half = sqrt(max(0, r * r - dy * dy))
@@ -129,12 +145,14 @@ launch jb line(x1, y1, x2, y2, color)
 bj
 
 nfa A picture from a list of strings, one letter per pixel. Letters that colors
-nfa doesn't mention are see-through.
-launch jb pixels(art, colors, x, y, size)
+nfa doesn't mention are see-through. flip makes it face the other way.
+launch jb pixels(art, colors, x, y, size, flip = bearish)
   allin top = y + 0.0
   airdrop row in art jb
     allin left = x + 0.0
-    airdrop letter in row jb
+    allin letters_in = chars(row)
+    ape flip jb rotate letters_in = reverse(letters_in) bj
+    airdrop letter in letters_in jb
       allin c = colors[letter]
       ape c != rekt jb
         fill(round(left), round(top), round(left + size), round(top + size), ink(c))
@@ -220,4 +238,24 @@ launch jb text(value, x, y, size, color)
     bj
     rotate left += (l.w + 1) * s
   bj
+bj
+
+nfa ---- buttons ----
+
+nfa Was this part of the screen tapped just now?
+launch jb tapped(x, y, w, h)
+  allin p = pointer()
+  cashout pressed("action") and p.x >= x and p.x < x + w and p.y >= y and p.y < y + h
+bj
+nfa Draws a button, and says if it was tapped: ape button("go", 10, 10, 60) jb ... bj
+launch jb button(name, x, y, w, on = bearish, h = 24)
+  allin back = "#2a2a33"
+  allin front = "#fffdf5"
+  ape on jb
+    rotate back = "#ffd60a"
+    rotate front = "#0b0b0f"
+  bj
+  rect(x, y, w, h, back)
+  text(name, x + w / 2, y + h / 2 + 3, 9, front)
+  cashout tapped(x, y, w, h)
 bj
