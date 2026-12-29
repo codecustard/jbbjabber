@@ -71,7 +71,7 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
     <div class="given" id="model" hidden><div class="bar"><strong id="model-name"></strong><a class="go" id="model-file">Download</a></div></div>
     <div class="given" id="given" hidden><div class="bar"><strong id="given-name"></strong><button class="go" id="given-copy">Copy</button></div><pre id="given-text" tabindex="0"></pre></div>
   </div>
-  <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button><button id="tab-jbbjtorch" aria-pressed="false">JBBJTorch</button><button id="tab-jbbj3d" aria-pressed="false">JBBJ3D</button><button id="tab-jbbjlender" aria-pressed="false">JBBJlender</button></div>
+  <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button><button id="tab-jbbjtorch" aria-pressed="false">JBBJTorch</button><button id="tab-jbbj3d" aria-pressed="false">JBBJ3D</button><button id="tab-jbbjclay" aria-pressed="false">JBBJclay</button></div>
     <div class="pad"><div class="stack"><pre id="paint" aria-hidden="true"></pre><textarea id="code" aria-label="Game code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div></div>
 </div></section>
 
@@ -153,15 +153,15 @@ const REF = [
     ['torch.score(ai, inputs, answers)', 'How often it is right, from 0.0 to 1.0.'],
     ['torch.pack(ai), torch.unpack(text)', 'A net as text, to save and load. See Digits, and the JBBJTorch tab.'],
   ]],
-  ['3D: fork "jbbjlender" as lend', [
-    ['lend.box(w, h, d, soft)', 'A box, in meters. soft cuts its edges so they catch the light.'],
-    ['lend.turned([[radius, height], ...], sides)', 'Clay on a wheel: barrels, pots, apples. From the top down.'],
-    ['lend.tube([[x, y, z], ...], r, sides)', 'A pipe along some places. With 4 sides it is a bar.'],
-    ['lend.sheet(across, down, f)', 'Cloth. f(u, v) says where each part of it is.'],
-    ['lend.move, lend.turn, lend.bend, lend.mirror', 'Each gives a new shape. Turns are in degrees.'],
-    ['lend.color(s, "red")', 'Paints all of a shape.'],
-    ['lend.join_shapes([a, b]), lend.repeat(n, f)', 'One shape out of many.'],
-    ['give_model("stall", lend.parts(lend.finish(s)))', 'Shows a button that saves it as a .glb file. See Market stall.'],
+  ['3D: fork "jbbjclay" as clay', [
+    ['clay.box(w, h, d, soft)', 'A box, in meters. soft cuts its edges so they catch the light.'],
+    ['clay.turned([[radius, height], ...], sides)', 'Clay on a wheel: barrels, pots, apples. From the top down.'],
+    ['clay.tube([[x, y, z], ...], r, sides)', 'A pipe along some places. With 4 sides it is a bar.'],
+    ['clay.sheet(across, down, f)', 'Cloth. f(u, v) says where each part of it is.'],
+    ['clay.move, clay.turn, clay.bend, clay.mirror', 'Each gives a new shape. Turns are in degrees.'],
+    ['clay.color(s, "red")', 'Paints all of a shape.'],
+    ['clay.join_shapes([a, b]), clay.repeat(n, f)', 'One shape out of many.'],
+    ['give_model("stall", clay.parts(clay.finish(s)))', 'Shows a button that saves it as a .glb file. See Market stall.'],
   ]],
   ['New in the language', [
     ['0.5', 'Decimals. 7 / 2 is still 3, and 7.0 / 2 is 3.5.'],
@@ -328,7 +328,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 
 // ---- editor ----
 
-const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch', 'jbbj3d', 'jbbjlender'];
+const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch', 'jbbj3d', 'jbbjclay'];
 const BUILT = new Set(['every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {

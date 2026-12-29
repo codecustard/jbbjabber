@@ -1,4 +1,4 @@
-nfa JBBJlender: build 3D models with short programs. README.md is the guide.
+nfa JBBJclay: build 3D models with short programs. README.md is the guide.
 nfa Sizes are in meters and turns in degrees. x goes right, y up, and z towards you,
 nfa so the front of a model faces +z. Godot and .glb files work the same way.
 fork "jbbj3d"

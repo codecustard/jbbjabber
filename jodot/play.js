@@ -120,7 +120,7 @@
         const fits = p.length === 4 && points instanceof Float64Array && normals instanceof Float64Array && faces instanceof Int32Array && Array.isArray(colors)
           && many > 0 && many % 3 === 0 && normals.length === many && colors.length === many / 3 && faces.length > 0 && faces.length % 4 === 0
           && colors.every((x) => Number.isInteger(x) && x >= 0 && x <= 0xffffff) && faces.every((x, i) => i % 4 === 3 || (x >= 0 && x < many / 3));
-        if (!fits) c.rug('give_model needs what lend.parts(model) gives', l);
+        if (!fits) c.rug('give_model needs what clay.parts(model) gives', l);
         if (host.giveModel) host.giveModel(name, { points, normals, colors, faces });
         return null;
       }],

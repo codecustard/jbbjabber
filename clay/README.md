@@ -1,18 +1,18 @@
-# JBBJlender
+# JBBJclay
 
 Build a 3D model with a short jbbj program. You see it in JBBJodot, and can save it as a `.glb` file that opens in Godot, Blender and most 3D tools. `stall.jbbj` is a full example.
 
 ```
-fork "jbbjlender" as lend
+fork "jbbjclay" as clay
 fork "jbbj3d"
 
-allin leg = lend.move(lend.box(0.06, 0.7, 0.06, 0.01), 0.35, 0.35, 0.2)
-allin legs = lend.mirror(lend.join_shapes([leg, lend.move(leg, 0, 0, -0.4)]))
-allin top = lend.move(lend.box(0.9, 0.05, 0.6, 0.01), 0, 0.725, 0)
-allin table = lend.finish(lend.join_shapes([lend.color(legs, "#7a4a26"), lend.color(top, "#b07a43")]))
+allin leg = clay.move(clay.box(0.06, 0.7, 0.06, 0.01), 0.35, 0.35, 0.2)
+allin legs = clay.mirror(clay.join_shapes([leg, clay.move(leg, 0, 0, -0.4)]))
+allin top = clay.move(clay.box(0.9, 0.05, 0.6, 0.01), 0, 0.725, 0)
+allin table = clay.finish(clay.join_shapes([clay.color(legs, "#7a4a26"), clay.color(top, "#b07a43")]))
 
-give_model("table", lend.parts(table))
-allin seen = lend.show(table)
+give_model("table", clay.parts(table))
+allin seen = clay.show(table)
 allin yaw = 0.5
 every_frame(jb (dt) rotate yaw += dt / 2 bj)
 draw_frame(jb () clear("sky"); draw_meshes([seen], yaw, -0.3, 3.0) bj)

@@ -29,7 +29,7 @@
     }
     const view = (byteOffset, byteLength, target) => ({ buffer: 0, byteOffset, byteLength, target });
     const json = {
-      asset: { version: '2.0', generator: 'JBBJlender' },
+      asset: { version: '2.0', generator: 'JBBJclay' },
       scene: 0,
       scenes: [{ nodes: [0] }],
       nodes: [{ mesh: 0, name }],
