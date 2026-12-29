@@ -21,7 +21,7 @@ button.go{background:var(--ink);color:var(--cream)}button:disabled{opacity:.55;c
 #say{margin-top:14px;min-height:1.6em}
 table{width:100%;border-collapse:collapse;margin:14px 0 20px;font-size:16px}
 th{font-weight:600;font-size:14px;line-height:1.25;vertical-align:bottom}
-th,td{padding:10px 6px;text-align:right;border-bottom:1px solid #d8d4c4}
+th,td{padding:10px 5px;text-align:right;border-bottom:1px solid #d8d4c4}
 th:first-child,td:first-child{text-align:left;padding-left:8px}
 td:not(:first-child){font-family:var(--mono);font-variant-numeric:tabular-nums}
 tr.now td{background:#fff3b0}tr.worst td{background:#ffe1dc}tr.worst td:last-child{font-weight:600}
@@ -34,17 +34,17 @@ small{display:block;color:#55534a;font-size:14px;line-height:1.35}
 <main><div class="in">
   <div class="row"><button class="go" id="run">Run it</button><button id="copy" hidden>Copy results</button></div>
   <p id="say" role="status"></p>
-  <table><thead><tr><th scope="col">Program</th><th scope="col">jbbj, ms</th><th scope="col">JavaScript, ms</th><th scope="col">jbbj takes</th></tr></thead><tbody id="rows"></tbody></table>
-  <p><small>Lower is better. 1x is as fast as JavaScript, and 2x takes twice as long. Both have to get the same answer.</small></p>
+  <table><thead><tr><th scope="col">Program</th><th scope="col">jbbj</th><th scope="col">no hints</th><th scope="col">Java&shy;Script</th><th scope="col">jbbj takes</th></tr></thead><tbody id="rows"></tbody></table>
+  <p><small>Milliseconds, lower is better. 1x is as fast as JavaScript, and 2x takes twice as long. They all have to get the same answer. “No hints” is the same jbbj program without its types written down, for the rows that have some.</small></p>
 </div></main>
 <script src="time.js"></script>
 <script src="programs.js"></script>
 <script>
 {
-const $ = (id) => document.getElementById(id), { NAMES, alike } = jbbjBench, ROUNDS = 2;
+const $ = (id) => document.getElementById(id), { NAMES, alike, hinted } = jbbjBench, ROUNDS = 2;
 const WHAT = { loops: 'loops and whole numbers', calls: 'a million function calls', lists: '20,000 sales, sorted', text: '4,000 words', matrices: '160 by 160', training: 'a small neural net', rules: '10 seconds of a shooter', drawing: 'one busy picture' };
 const ms = (v) => (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0)), x = (v) => `${v < 10 ? v.toFixed(1) : v.toFixed(0)}x`;
-$('rows').innerHTML = NAMES.map((n) => `<tr id="row-${n}"><td>${n}<small>${WHAT[n]}</small></td><td></td><td></td><td></td></tr>`).join('');
+$('rows').innerHTML = NAMES.map((n) => `<tr id="row-${n}"><td>${n}<small>${WHAT[n]}</small></td><td></td><td></td><td></td><td></td></tr>`).join('');
 const cells = (n) => $(`row-${n}`).children;
 // A fresh worker for every number, so no program warms up another one's code.
 const one = (lang, name) => new Promise((done) => {
@@ -58,28 +58,29 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) left 
 $('run').onclick = async () => {
   $('run').disabled = true; $('copy').hidden = true; left = false;
   const best = {}, bad = [];
-  for (const n of NAMES) { $(`row-${n}`).className = ''; for (const c of [1, 2, 3]) cells(n)[c].textContent = ''; }
+  for (const n of NAMES) { $(`row-${n}`).className = ''; for (const c of [1, 2, 3, 4]) cells(n)[c].textContent = ''; }
   for (let round = 0; round < ROUNDS; round++) for (const n of NAMES) {
     $('say').textContent = `Round ${round + 1} of ${ROUNDS}: ${n}`;
     $(`row-${n}`).className = 'now';
     const b = best[n] ||= {};
-    for (const lang of ['js', 'jbbj']) {
+    for (const lang of hinted(n, benchKit.jbbj[n]) ? ['js', 'jbbj', 'plain'] : ['js', 'jbbj']) {
       const r = await one(lang, n);
       if (r.error) { bad.push(`${n}: ${r.error}`); continue; }
-      if (lang === 'js') b.answer = r.answer; else if (b.answer !== undefined && !alike(b.answer, r.answer)) bad.push(`${n}: wrong answer`);
+      if (lang === 'js') b.answer = r.answer; else if (b.answer !== undefined && !alike(b.answer, r.answer)) bad.push(`${n}: wrong answer${lang === 'plain' ? ' without hints' : ''}`);
       b[lang] = Math.min(b[lang] ?? Infinity, r.ms);
     }
     const c = cells(n);
     if (b.jbbj) c[1].textContent = ms(b.jbbj);
-    if (b.js) c[2].textContent = ms(b.js);
-    if (b.jbbj && b.js) c[3].textContent = x(b.jbbj / b.js);
+    c[2].textContent = b.plain ? ms(b.plain) : '-';
+    if (b.js) c[3].textContent = ms(b.js);
+    if (b.jbbj && b.js) c[4].textContent = x(b.jbbj / b.js);
     $(`row-${n}`).className = '';
   }
   const good = NAMES.filter((n) => best[n].jbbj && best[n].js).sort((a, b) => best[b].jbbj / best[b].js - best[a].jbbj / best[a].js);
   for (const n of good.slice(0, 3)) $(`row-${n}`).className = 'worst';
   const notes = [bad.length && `Problems: ${[...new Set(bad)].join('; ')}.`, left && 'You left the page while it ran, so the times may be off. Run it again.'].filter(Boolean);
   $('say').textContent = `Done. Furthest behind: ${good.slice(0, 3).join(', ')}. ${notes.join(' ')}`;
-  text = [`jbbj ${benchKit.version} scoreboard`, ...NAMES.map((n) => { const b = best[n]; return `${n}: jbbj ${b.jbbj ? ms(b.jbbj) : '-'}, js ${b.js ? ms(b.js) : '-'}${b.jbbj && b.js ? `, ${x(b.jbbj / b.js)}` : ''}`; }), ...notes, navigator.userAgent].join('\n');
+  text = [`jbbj ${benchKit.version} scoreboard`, ...NAMES.map((n) => { const b = best[n]; return `${n}: jbbj ${b.jbbj ? ms(b.jbbj) : '-'}, ${b.plain ? `no hints ${ms(b.plain)}, ` : ''}js ${b.js ? ms(b.js) : '-'}${b.jbbj && b.js ? `, ${x(b.jbbj / b.js)}` : ''}`; }), ...notes, navigator.userAgent].join('\n');
   $('run').disabled = false; $('run').textContent = 'Run it again'; $('copy').hidden = false;
 };
 $('copy').onclick = async () => {

@@ -440,11 +440,23 @@
     : a === 'decimal' || b === 'decimal' ? 'decimal' : a === 'whole' || b === 'whole' ? 'whole' : null);
 
   // natives: builtin name -> argument count.
-  function infer(linked, natives, hostNames) {
+  // deep: look further, for the compiler. See guess.
+  function infer(linked, natives, hostNames, deep) {
     const { files, prelude } = linked;
     let file, changed;
     const others = (f) => (prelude && f !== prelude ? [...f.direct, prelude] : f.direct);
-    const declared = (f, name) => f.ast.filter((st) => (st.s === 'allin' ? st.name : st.def && st.def.name) === name);
+    const madeIn = new Map(); // file -> name -> the statements that make it
+    const declared = (f, name) => {
+      if (!madeIn.has(f)) {
+        const names = new Map();
+        for (const st of f.ast) {
+          const n = st.s === 'allin' ? st.name : st.def && st.def.name;
+          if (n !== undefined) names.set(n, [...(names.get(n) || []), st]);
+        }
+        madeIn.set(f, names);
+      }
+      return madeIn.get(f).get(name) || [];
+    };
     const join = (v, t) => {
       const was = v.t;
       if (v.hint || was === null) return;
@@ -635,6 +647,241 @@
       changed = false;
       for (file of files) block(file.ast, null, true);
     } while (changed);
+    if (deep) guess();
+
+    // ---- a second look, for the compiler only ----
+    //
+    // Works out types nobody wrote down, from how things are used in the whole program:
+    // a function's arguments from every call to it, its answer from every cashout, and a
+    // top level name from everything put in it. It can't change what a program does. What
+    // the hints said about where maths is an error is noted first (strict), and the rest
+    // only tells the compiler which checks can't fail.
+    //
+    //   'small'   a whole number up to 9007199254740991
+    //   'int'     any whole number, so it could be a big one
+    //   'rekt'    only for answers: the function never gives one
+    // and the others as before. undefined is "nothing yet", null is "could be anything".
+    function guess() {
+      const whole = (t) => t === 'small' || t === 'int', number = (t) => whole(t) || t === 'decimal';
+      const plain = (t) => (t === 'whole' ? 'small' : t);
+      const both = (a, b) => (a === undefined ? b : b === undefined || a === b ? a : whole(a) && whole(b) ? 'int' : null);
+      const seen = new Set(), answers = new Set(), open = new Set(), tops = new Map(), values = new Map();
+      let here = null; // the function we're in
+
+      const note = (x) => {
+        if (x === null || typeof x !== 'object') return;
+        if (Array.isArray(x)) { x.forEach(note); return; }
+        if (x.e === 'bin' && x.t === 'whole' || x.s === 'rotate' && x.op && x.t === 'whole') x.strict = true;
+        if (x.s === 'airdrop') x.sure = isWhole(x.xs.t) || x.xs.t === 'wholes' || x.xs.t === 'decimals';
+        for (const k in x) if (!['t', 'v', 'hint', 'direct', 'home', 'global', 'vars', 'type', 'hints', 'returns'].includes(k) || (k === 'v' && Array.isArray(x[k]))) note(x[k]);
+      };
+      for (const f of files) {
+        note(f.ast);
+        for (const st of f.ast) if (st.s === 'def') tops.set(st.def.name, [...(tops.get(st.def.name) || []), st.def]);
+      }
+      const start = (v, t) => { if (!seen.has(v)) { seen.add(v); v.t = v.hint ? plain(known(v.hint)) : t; } return v; };
+      const put = (v, t) => {
+        start(v);
+        if (v.hint) return;
+        const now = both(v.t, t);
+        if (now !== v.t) { v.t = now; changed = true; }
+      };
+      const answer = (def, t) => {
+        if (!answers.has(def)) { answers.add(def); def.ret = def.returns ? plain(known(def.returns)) : undefined; }
+        if (def.returns) return;
+        const now = both(def.ret, t);
+        if (now !== def.ret) { def.ret = now; changed = true; }
+      };
+      // Used as a value, so it could be called from anywhere, with anything.
+      const loose = (name) => { for (const d of tops.get(name) || []) if (!open.has(d)) { open.add(d); changed = true; } };
+      // What a top level name holds. Only its own file can change it.
+      const value = (f, name) => {
+        const key = `${f.id} ${name}`;
+        if (!values.has(key)) {
+          const all = declared(f, name), one = all.length > 0 && all.every((st) => st.s === 'allin');
+          const v = one && all.length === 1 ? all[0].v : { hint: null };
+          start(v, one ? undefined : null);
+          if (one && all.length === 1 && all[0].fixed !== undefined) v.t = all[0].v.fixed || (Number.isInteger(all[0].fixed) && !isDec(all[0].x.e === 'neg' ? all[0].x.a.v : all[0].x.v) ? 'small' : 'decimal');
+          values.set(key, v);
+        }
+        return values.get(key);
+      };
+      const sources = new Map(); // file -> name -> where it's from
+      const from = (name) => {
+        if (!sources.has(file)) sources.set(file, new Map());
+        const names = sources.get(file);
+        if (!names.has(name)) names.set(name, source(name));
+        return names.get(name);
+      };
+      const source = (name) => { // the one file a name is sure to come from
+        if (natives.has(name)) return null;
+        const homes = [...(file.own.has(name) || file.aliases.has(name) ? [file] : []), ...others(file).filter((f) => f.launched.has(name))];
+        return homes.length === 1 && !homes[0].aliases.has(name) ? homes[0] : null;
+      };
+      const outside = (x, f, name) => { // reading a top level name
+        const v = value(f, name), all = declared(f, name);
+        if (all.length === 1 && all[0].s === 'allin' && !v.hint && all[0].fixed === undefined) {
+          all[0].home = f;
+          if (v.t) x.global = all[0]; else delete x.global;
+        }
+        return v.t;
+      };
+
+      const math = (op, a, b, strict) => {
+        if (a === undefined || b === undefined) return undefined;
+        if (strict) return 'small';
+        // Minus and the rest only work on numbers, so one decimal is enough to know.
+        if (a === 'decimal' || b === 'decimal') return op !== '+' || number(a) && number(b) ? 'decimal' : null;
+        if (!whole(a) || !whole(b)) return null;
+        return (op === '/' || op === '%') && a === 'small' && b === 'small' ? 'small' : 'int';
+      };
+      function look(x, sc, called) {
+        const t = lookAt(x, sc, called);
+        x.t = t;
+        return t;
+      }
+      function lookAt(x, sc, called) {
+        switch (x.e) {
+          case 'lit': return typeof x.v === 'boolean' ? 'bool' : isDec(x.v) ? 'decimal' : typeof x.v === 'number' ? 'small' : typeof x.v === 'bigint' ? 'int' : null;
+          case 'name': {
+            const v = find(sc, x.name);
+            if (v) return start(v, null).t;
+            if (!called) {
+              loose(x.name);
+              const m = file.aliases.get(x.name);
+              if (m) m.launched.forEach(loose);
+            }
+            const f = from(x.name);
+            return f ? outside(x, f, x.name) : null;
+          }
+          case 'bin': {
+            const a = look(x.a, sc), b = look(x.b, sc);
+            return '+-*/%'.includes(x.op) ? math(x.op, a, b, x.strict) : 'bool';
+          }
+          case 'and': case 'or': look(x.a, sc); look(x.b, sc); return 'bool';
+          case 'not': look(x.a, sc); return 'bool';
+          case 'neg': { const t = look(x.a, sc); return t === undefined || number(t) ? t : null; }
+          case 'index': {
+            const m = x.a.e === 'name' && !find(sc, x.a.name) && x.i.e === 'lit' && file.aliases.get(x.a.name);
+            if (m && m.launched.has(x.i.v)) {
+              x.a.t = null;
+              look(x.i, sc);
+              if (!called) loose(x.i.v);
+              return outside(x, m, x.i.v);
+            }
+            const a = look(x.a, sc);
+            look(x.i, sc);
+            if (a === undefined) return undefined;
+            if (a === 'decimals') return 'decimal';
+            if (a === 'wholes') return 'small';
+            return a && a.fields && x.i.e === 'lit' && a.hints ? plain(known(a.hints[a.fields.indexOf(x.i.v)] || null)) : null;
+          }
+          case 'list': x.xs.forEach((y) => look(y, sc)); return null;
+          case 'bag': x.kvs.forEach((kv) => kv.forEach((y) => look(y, sc))); return null;
+          case 'jb': body(x.def, sc, true); return null;
+          case 'call': {
+            const ts = x.args.map((y) => look(y, sc)), n = x.f.name, [a, b] = ts;
+            look(x.f, sc, Boolean(x.direct));
+            if (x.native) {
+              if (['len', 'coinflip', 'ord', 'rgb'].includes(n)) return 'small';
+              if (n === 'wholes' || n === 'decimals') return n;
+              if (['sqrt', 'sin', 'cos', 'exp', 'log', 'atan2', 'random', 'red', 'green', 'blue'].includes(n)) return 'decimal';
+              if (n === 'floor' || n === 'round') return a === undefined || a === 'small' ? a : 'int';
+              if (n === 'abs') return a === undefined || number(a) ? a : null;
+              if (n === 'min' || n === 'max') return a === undefined || b === undefined ? undefined : number(a) && number(b) ? both(a, b) : null;
+              return null;
+            }
+            if (x.direct) {
+              const { def } = x.direct;
+              ts.forEach((t, i) => put(def.vars[i], t));
+              answer(def, undefined);
+              return def.ret === 'rekt' ? null : def.ret;
+            }
+            const st = meaning(x.f, sc);
+            return st && st.s === 'mint' ? typeOfMint(st.def) : null;
+          }
+        }
+        return null;
+      }
+
+      // Does this sort of code always end in a cashout?
+      const ends = (stmts) => {
+        const st = stmts[stmts.length - 1];
+        return Boolean(st) && (st.s === 'cashout' || st.s === 'ape' && ends(st.yes) && ends(st.no) || st.s === 'degen' && ends(st.body) && ends(st.rescue));
+      };
+      function body(def, sc, loosely) {
+        const was = here;
+        here = def;
+        def.gives = false;
+        def.params.forEach((name, i) => {
+          const v = def.vars[i];
+          if (loosely || def.mint || def.shader || open.has(def)) put(v, null);
+          if (def.defaults[i]) put(v, look(def.defaults[i], sc));
+          sc = { name, v: start(v), next: sc };
+        });
+        answer(def, undefined);
+        code(def.body, sc, false);
+        if (!def.mint && !ends(def.body)) answer(def, def.gives ? null : 'rekt');
+        here = was;
+      }
+      function code(stmts, sc, top) {
+        const declare = (name, v) => { sc = { name, v, next: sc }; };
+        for (const st of stmts) {
+          switch (st.s) {
+            case 'expr': case 'shill': look(st.x, sc); break;
+            case 'cashout': {
+              const t = st.x ? look(st.x, sc) : 'rekt';
+              if (st.x && here) here.gives = true;
+              if (here) answer(here, t);
+              break;
+            }
+            case 'dyor': look(st.cond, sc); if (st.msg) look(st.msg, sc); break;
+            case 'allin': {
+              const t = look(st.x, sc);
+              if (top) st.v = value(file, st.name);
+              if (st.fixed === undefined || !top) put(st.v, t);
+              if (!top) declare(st.name, st.v);
+              break;
+            }
+            case 'ape': look(st.cond, sc); code(st.yes, sc, false); code(st.no, sc, false); break;
+            case 'hodl': look(st.cond, sc); code(st.body, sc, false); break;
+            case 'airdrop': {
+              const t = look(st.xs, sc);
+              put(st.v, t === undefined ? undefined : whole(t) || t === 'wholes' ? 'small' : t === 'decimals' ? 'decimal' : null);
+              code(st.body, { name: st.name, v: st.v, next: sc }, false);
+              break;
+            }
+            case 'degen':
+              code(st.body, sc, false);
+              code(st.rescue, { name: st.name, v: start({ hint: null }, null), next: sc }, false);
+              break;
+            case 'def': case 'mint':
+              if (!top) declare(st.def.name, start({ hint: null }, null));
+              body(st.def, sc, !top);
+              break;
+            case 'rotate': {
+              const { target, op, x } = st, t = look(x, sc);
+              if (target.e === 'index') { look(target.a, sc); look(target.i, sc); break; }
+              st.v = find(sc, target.name) || (file.own.has(target.name) ? value(file, target.name) : start({ hint: null }, null));
+              start(st.v);
+              st.t = op ? math(op, st.v.t, t, st.strict) : t;
+              put(st.v, st.t);
+            }
+          }
+        }
+      }
+      // Types only get vaguer, so this settles. Whatever still has nothing then is code
+      // that's never reached, which could be anything.
+      for (let more = true; more;) {
+        do {
+          changed = false;
+          for (file of files) code(file.ast, null, true);
+        } while (changed);
+        more = false;
+        for (const v of seen) if (v.t === undefined) { v.t = null; more = true; }
+        for (const d of answers) if (d.ret === undefined) { d.ret = null; more = true; }
+      }
+    }
   }
 
   // ", did you mean 'x'?" if a known name is a small typo away.
@@ -1571,6 +1818,8 @@
         home: arena.buffer, back: arena.back,
         before() { talk[SLOT.steps] = steps; talk[SLOT.limit] = liquidity; talk[SLOT.depth] = calls; talk[SLOT.heap] = arena.top; talk[SLOT.end] = arena.end; talk[SLOT.site] = -1; arena.used++; },
         after() { steps = talk[SLOT.steps]; },
+        // It stopped, but only a guess at the types says why. Comes back to try the usual way.
+        redo(e) { if (!(e instanceof WebAssembly.RuntimeError) || talk[SLOT.site] < 0) throw e; },
         // It stopped. Gives the error it stopped with, or comes back if it only ran out of room.
         stopped(e) {
           const site = talk[SLOT.site];
@@ -1603,7 +1852,7 @@
       ({ prelude } = linked);
       const arity = new Map([...natives].map(([k, slot]) => [k, slot.v.arity]));
       linked.shaders = shaders.check(linked, { rug, suggest });
-      infer(linked, arity, hostNames);
+      infer(linked, arity, hostNames, Boolean(host.compiler));
       if (host.compiler) {
         const js = host.compiler.toJS(linked, arity, hostNames, host.fast !== false);
         R.types = linked.types;

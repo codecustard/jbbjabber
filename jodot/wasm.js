@@ -8,7 +8,7 @@
 // 3. arena is the memory that lists of numbers live in, where both sides can reach them.
 (function (root) {
   // Types: 'i' whole (64 bit), 'f' decimal, 'b' bool, 'w' and 'd' packed lists, 'v' nothing.
-  const KIND = { whole: 'i', small: 'i', decimal: 'f', bool: 'b', wholes: 'w', decimals: 'd' };
+  const KIND = { whole: 'i', small: 'i', int: 'i', decimal: 'f', bool: 'b', wholes: 'w', decimals: 'd' };
   const TYPE = { i: 0x7e, f: 0x7c, b: 0x7f, w: 0x7f, d: 0x7f, p: 0x7f, V: 0x7b }; // p: an address, V: two decimals side by side
   const SAFE = Number.MAX_SAFE_INTEGER;
   // Why it stopped. NOROOM isn't an error: the call is done again in JavaScript.
@@ -31,9 +31,11 @@
     const sites = [[NOROOM]], skipped = [], defs = new Map();
     for (const file of files) for (const st of file.ast) {
       if (st.s !== 'def' || st.def.shader) continue;
-      const info = { st, home: file, outer: new Set(), needs: new Set(), calls: new Set(), loops: false };
+      const info = { st, home: file, outer: new Set(), needs: new Set(), calls: new Set(), loops: false,
+        guess: st.def.hints.some((h) => !h) || !st.def.returns && st.def.ret !== 'rekt' }; // are some types only worked out, not said?
       walk(st.def.body, (x) => {
-        if (x.global) { info.needs.add(x.global); if (x.global.fixed === undefined) info.outer.add(x.global); }
+        if (x.global) { info.needs.add(x.global); if (x.global.fixed === undefined) { info.outer.add(x.global); if (!x.global.hint) info.guess = true; } }
+        if ((x.e === 'bin' || x.s === 'rotate' && x.target.e === 'name') && '+-*'.includes(x.op || ' ') && (x.t === 'int' || x.t === 'small') && !x.strict) info.guess = true;
         if (x.direct) { info.calls.add(x.direct.def); info.needs.add(x.direct); }
         if (x.s === 'airdrop' || x.s === 'hodl') info.loops = true;
       });
@@ -45,10 +47,11 @@
       for (const [def, a] of defs) for (const d of a.calls) {
         const b = defs.get(d);
         if (!b) continue;
-        const was = a.outer.size + a.needs.size + a.calls.size + a.loops;
+        const was = a.outer.size + a.needs.size + a.calls.size + a.loops + a.guess;
         for (const k of ['outer', 'needs', 'calls']) for (const y of b[k]) a[k].add(y);
         a.loops = a.loops || b.loops || a.calls.has(def);
-        if (a.outer.size + a.needs.size + a.calls.size + a.loops !== was) more = true;
+        a.guess = a.guess || b.guess;
+        if (a.outer.size + a.needs.size + a.calls.size + a.loops + a.guess !== was) more = true;
       }
     }
     for (const a of defs.values()) a.outer = [...a.outer];
@@ -102,7 +105,8 @@
     const once = (x) => { if (x.op === 'const' || x.op === 'get' && !x.moves) return [[], x]; const n = local(x.t); return [[set(n, x)], get(n)]; };
     const kind = (t, l) => KIND[t] || no(t ? `no ${t.name || t} yet` : 'something here has no known type', l);
 
-    const ret = def.returns ? kind(def.returns, line) : 'v';
+    const gives = (d, l) => (d.returns ? kind(d.returns, l) : d.ret === 'rekt' ? 'v' : kind(d.ret, l));
+    const ret = gives(def, line);
     const params = def.params.map((p, i) => { const v = def.vars[i]; return { name: p, v, n: local(kind(v.t, line)) }; });
     // Names from outside the function come in as extra arguments, or as plain numbers if they never change.
     const outside = new Map(outer.map((g) => [g, local(kind(g.v.t, line))]));
@@ -286,7 +290,7 @@
       switch (x.e) {
         case 'lit': {
           if (typeof x.v === 'boolean') return { op: 'const', t: 'b', v: x.v ? 1 : 0 };
-          const t = kind(x.t, l);
+          const t = typeof x.v === 'bigint' ? no('too big a number', l) : kind(x.t, l);
           return { op: 'const', t, v: Number(x.v) };
         }
         case 'name': {
@@ -320,7 +324,7 @@
             const d = x.direct.def, info = defs.get(d);
             if (!info) no(`calls ${d.name}, which can't be done`, l);
             if (args.length < d.params.length) no('leaves out an argument', l);
-            return { op: 'call', def: d, args: [...args.map((y, i) => as(y, kind(d.vars[i].t, l), l)), ...info.outer.map((g) => reach(g, l))], site: note([DEEP, l, d.name]), t: d.returns ? kind(d.returns, l) : 'v' };
+            return { op: 'call', def: d, args: [...args.map((y, i) => as(y, kind(d.vars[i].t, l), l)), ...info.outer.map((g) => reach(g, l))], site: note([DEEP, l, d.name]), t: gives(d, l) };
           }
           if (!x.native) no(`can't call ${name || 'that'} yet`, l);
           if (['sin', 'cos', 'sqrt', 'exp', 'log', 'atan2'].includes(name) && args.every((y) => 'if'.includes(y.t))) {
