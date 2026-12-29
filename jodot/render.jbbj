@@ -247,8 +247,8 @@ launch jb tapped(x, y, w, h)
   allin p = pointer()
   cashout pressed("action") and p.x >= x and p.x < x + w and p.y >= y and p.y < y + h
 bj
-nfa Draws a button, and says if it was tapped: ape button("go", 10, 10, 60) jb ... bj
-launch jb button(name, x, y, w, on = bearish, h = 24)
+nfa Only draws a button. For draw_frame, where taps don't belong.
+launch jb show_button(name, x, y, w, on = bearish, h = 24)
   allin back = "#2a2a33"
   allin front = "#fffdf5"
   ape on jb
@@ -257,5 +257,9 @@ launch jb button(name, x, y, w, on = bearish, h = 24)
   bj
   rect(x, y, w, h, back)
   text(name, x + w / 2, y + h / 2 + 3, 9, front)
+bj
+nfa Draws a button, and says if it was tapped: ape button("go", 10, 10, 60) jb ... bj
+launch jb button(name, x, y, w, on = bearish, h = 24)
+  show_button(name, x, y, w, on, h)
   cashout tapped(x, y, w, h)
 bj

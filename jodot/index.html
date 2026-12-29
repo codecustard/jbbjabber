@@ -85,6 +85,7 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 <script src="wasm.js"></script>
 <script src="compile.js"></script>
 <script src="gpu.js"></script>
+<script src="sound.js"></script>
 <script src="play.js"></script>
 <script src="check.js"></script>
 <script src="expected.js"></script>
@@ -92,7 +93,7 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['digits', 'Digits (AI)'], ['pixels', 'Pixels (draw)'], ['tiny', 'Tiny platformer'], ['blank', 'Blank game']];
+const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['digits', 'Digits (AI)'], ['pixels', 'Pixels (draw)'], ['sounds', 'Sound board'], ['tiny', 'Tiny platformer'], ['blank', 'Blank game']];
 const REF = [
   ['Drawing: the renderer, in jbbj', [
     ['clear(color)', 'Fills the screen. Colors are "#ffd60a", or names like "red", "sky" and "gold".'],
@@ -103,6 +104,7 @@ const REF = [
     ['pixels(art, colors, x, y, size)', 'A picture from a list of strings, one letter per pixel.'],
     ['camera(x, y)', 'Moves everything drawn after it, for levels bigger than the screen. camera(0, 0) puts it back.'],
     ['button(name, x, y, w)', 'Draws a button and says if it was tapped: ape button("go", 10, 10, 60) jb ... bj'],
+    ['show_button(name, x, y, w)', 'Only draws it, for a draw_frame. Ask tapped(x, y, w, 24) in every_frame.'],
     ['tapped(x, y, w, h)', 'Was that part of the screen tapped just now?'],
     ['opacity(amount)', '1 is solid and 0.5 is half see-through, until you change it back.'],
     ['paint(shader, [inputs])', 'Runs a shader for every pixel, on the graphics card. See Night swim.'],
@@ -115,7 +117,10 @@ const REF = [
     ['key(name)', 'Is it held down? "left", "right", "up", "down" or "action" (space).'],
     ['pressed(name)', 'Like key, but only on the frame it went down. A tap counts as "action".'],
     ['pointer()', 'The mouse or finger, as a bag with x, y and down.'],
+    ['draw_frame(jb () ... bj)', 'Draws the picture, once per screen refresh. Keep the rules in every_frame and the drawing here, and slow phones stay smooth. Never change the game\'s own variables here. See Night swim.'],
     ['beep(pitch, seconds)', 'A short square wave. 440 is an A.'],
+    ['sound({"wave": "sine", "from": 300, "to": 900, "secs": 0.2})', 'Any sound. Waves are square, saw, triangle, sine and noise. from slides to to. Also fade, volume and delay. Give a list of bags for a sound with parts. See Sound board.'],
+    ['hum(name, wave, pitch, volume)', 'A sound that keeps going, like a river or an engine. Call it again to change it. Volume 0 stops it.'],
     ['give(name, text)', 'Shows text under the game with a Copy button, for things people make.'],
     ['save(name, value), load(name)', 'Remembers a num, str or bool. load gives rekt if there is nothing.'],
   ]],
@@ -184,7 +189,8 @@ function blit() {
 }
 const { BUTTONS, RATE } = jodot;
 const keys = {}, fresh = {}, ptr = { x: 160, y: 120, down: false };
-let audio = null, game = null, run = null, raf = 0, paused = false, view = 'game';
+const speaker = makeSound(() => new (window.AudioContext || window.webkitAudioContext)());
+let game = null, run = null, raf = 0, paused = false, view = 'game';
 let tape = null, next = null; // the last game played, and its inputs while replaying it
 const mem = {};
 const slot = (k) => `jbbjodot:${game}:${k}`;
@@ -199,17 +205,7 @@ const host = {
     $('given-text').textContent = text;
     $('given-copy').textContent = 'Copy';
   },
-  beep(pitch, secs) {
-    if (!audio || audio.state !== 'running') return;
-    const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
-    o.type = 'square';
-    o.frequency.value = pitch;
-    v.gain.setValueAtTime(0.06, t);
-    v.gain.exponentialRampToValueAtTime(0.0001, t + secs);
-    o.connect(v).connect(audio.destination);
-    o.start(t);
-    o.stop(t + secs);
-  },
+  beep: (...a) => speaker.beep(...a), sound: (p) => speaker.sound(p), hum: (...a) => speaker.hum(...a),
 };
 
 // ---- running ----
@@ -229,21 +225,29 @@ try { compiler.build('return 1')(); } catch { compiler = null; }
 // Starts the game, or with a recording, plays that back.
 function boot(from = null) {
   cancelAnimationFrame(raf);
+  speaker.quiet(); speaker.hold(false);
   paused = false; $('pause').textContent = 'Pause'; $('log').textContent = ''; $('given').hidden = true;
   for (const k of BUTTONS) keys[k] = fresh[k] = false;
   paint();
   next = from && jodot.inputs(from);
   run = jodot.play({ jbbj, compiler, modules: src, code: from ? from.code : codeOf(), seed: from ? from.seed : undefined,
-    loads: from && from.loads, host: from ? { gpu, beep: host.beep } : host });
+    loads: from && from.loads, host: from ? { gpu, beep: host.beep, sound: host.sound, hum: host.hum } : host });
   if (!from) tape = run.tape;
   $('replay').disabled = !run.alive();
-  blit();
   report(run.first);
-  status(run.first.error ? 'stopped' : run.alive() ? (from ? 'replaying' : 'running') : 'finished');
-  if (run.alive()) go();
+  const bad = picture();
+  status(run.first.error || bad ? 'stopped' : run.alive() ? (from ? 'replaying' : 'running') : 'finished');
+  if (run.alive() && !bad) go();
+}
+// Puts the game's picture on the screen, drawing it first if the game does that separately.
+function picture() {
+  const r = run.draw();
+  if (r) report(r);
+  blit();
+  return r && r.error;
 }
 function go() { last = performance.now(); owed = 1; raf = requestAnimationFrame(tick); }
-let last = 0, owed = 0, shown = 0, spent = 0, count = 0;
+let last = 0, owed = 0, shown = 0, spent = 0, count = 0, drew = 0, pictures = 0;
 function tick(now) {
   if (paused) return;
   // Screens don't all refresh 60 times a second, so work out how many ticks are due.
@@ -260,12 +264,14 @@ function tick(now) {
     report(r);
     error = r.error;
   }
-  if (ran) blit();
-  spent += performance.now() - t0; count += ran;
+  const t1 = performance.now();
+  spent += t1 - t0; count += ran;
+  if (ran && !error) { error = picture(); drew += performance.now() - t1; pictures++; }
+  if (next && run.ticks >= tape.ticks) speaker.quiet();
   if (next && run.ticks >= tape.ticks) return void status(run.hash() === tape.end ? 'replay matched exactly' : 'replay came out different');
-  if (error) { stopped(); return void status('stopped'); }
-  if (!run.alive()) return void status('finished');
-  if (now - shown > 700 && count) { status(`${next ? 'replaying, ' : ''}${(spent / count).toFixed(1)} ms a tick${compiler ? '' : ', not compiled'}`); shown = now; spent = count = 0; }
+  if (error) { stopped(); speaker.quiet(); return void status('stopped'); }
+  if (!run.alive()) { speaker.quiet(); return void status('finished'); }
+  if (now - shown > 700 && count) { status(`${next ? 'replaying, ' : ''}${(spent / count).toFixed(1)} ms a tick${run.draws ? `, ${(drew / pictures).toFixed(1)} a picture` : ''}${compiler ? '' : ', not compiled'}`); shown = now; spent = count = drew = pictures = 0; }
   raf = requestAnimationFrame(tick);
 }
 // Remembers how a game ended up, to compare its replay with.
@@ -273,11 +279,12 @@ function stopped() { if (run && !next) tape.end = run.hash(); }
 
 // ---- input ----
 
-const wake = () => { try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch {} };
+const { wake } = speaker;
 const press = (k, on) => { if (on && !keys[k]) fresh[k] = true; keys[k] = on; };
 const NAMES = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', ' ': 'action' };
 cv.addEventListener('keydown', (e) => { const k = NAMES[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); wake(); press(k, true); } });
 addEventListener('keyup', (e) => { const k = NAMES[e.key]; if (k) press(k, false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) speaker.hold(true); else if (!paused) speaker.hold(false); });
 addEventListener('blur', () => BUTTONS.forEach((k) => press(k, false)));
 const place = (e) => {
   const b = cv.getBoundingClientRect();
@@ -296,7 +303,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch'];
-const BUILT = new Set(['every_frame', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set(['every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';
@@ -343,6 +350,7 @@ $('pause').onclick = () => {
   if (!run || !run.alive() || $('stat').textContent === 'stopped' || $('stat').textContent.startsWith('replay ')) return;
   paused = !paused;
   $('pause').textContent = paused ? 'Resume' : 'Pause';
+  speaker.hold(paused);
   if (paused) cancelAnimationFrame(raf); else go();
 };
 $('replay').onclick = () => { wake(); stopped(); if (tape && tape.ticks) boot(tape); };
@@ -378,7 +386,7 @@ $('check').onclick = async () => {
     let used = 0;
     const counted = (...a) => { const ok = gpu(...a); if (ok) used++; return ok; };
     const p = jodot.play({ jbbj, compiler, modules: src, code: src.night, seed: 1, host: { gpu: counted } }), t = performance.now();
-    for (let i = 0; i < 60; i++) p.tick();
+    for (let i = 0; i < 60; i++) { p.tick(); p.draw(); }
     const each = (performance.now() - t) / 60;
     await say(used ? `Graphics card: working, ${each.toFixed(1)} ms a tick (${gpu.called() || 'unnamed'})` : `Graphics card: not available, so shaders are blocky. ${each.toFixed(1)} ms a tick`);
     await say(good ? 'This device passes.' : 'This device does NOT give the same results.');

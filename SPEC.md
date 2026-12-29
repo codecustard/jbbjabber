@@ -174,7 +174,7 @@ rugged: divided by zero (line 2 of lib, from your line 2)
 
 The same code with the same seed and inputs gives exactly the same results on every device. `sin`, `cos`, `exp`, `log`, `atan2` and random numbers are worked out by jbbj itself, because browsers don't agree on them. Three things don't count: what a graphics card draws, `cycles()`, and exactly where the step and recursion limits hit, which differ between the interpreter and the compiler. Keep them out of scores and rules.
 
-JBBJodot runs games in ticks of 1/60 of a second, so a recording is just the code, the seed, the inputs and what `load` gave.
+JBBJodot runs games in ticks of 1/60 of a second, so a recording is just the code, the seed, the inputs and what `load` gave. A game can keep its drawing in `draw_frame`, which runs once per screen refresh. That differs between devices, so `draw_frame` has random numbers of its own, and anything that's part of the rules (`pressed`, `after`, `save`, sounds) is an error there. It shouldn't change the game's own variables either: nothing stops it, and a replay would come out different.
 
 ## Differences between versions
 

@@ -48,12 +48,15 @@ every_frame(jb (dt)
     ape touching(you, f) jb
       rotate f.rugged = bullish
       rotate found += 1
-      beep(500 + found * 20, 0.08)
+      sound({"wave": "sine", "from": 400 + found * 15, "to": 800 + found * 30, "secs": 0.12})
       new_fish()
     bj
   bj
   rotate fish = survivors(fish)
+bj)
 
+nfa Kept apart from the rules, so a slow device draws less often instead of slowing down.
+draw_frame(jb ()
   paint(water, [time])
   airdrop f in fish jb draw(f) bj
   draw(you)

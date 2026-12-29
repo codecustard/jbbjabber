@@ -1,0 +1,50 @@
+nfa Sound board. Every sound here is a few numbers, not a file.
+nfa Tap a button. Then change the numbers and tap it again.
+
+allin NOISES = {
+  "pickup": [{"wave": "triangle", "from": 784, "secs": 0.12}, {"wave": "triangle", "from": 1175, "secs": 0.25, "delay": 0.08}],
+  "jump": {"wave": "triangle", "from": 260, "to": 620, "secs": 0.19},
+  "hit": [{"from": 160, "to": 45, "secs": 0.26}, {"wave": "noise", "from": 900, "to": 200, "secs": 0.15}],
+  "laser": {"wave": "saw", "from": 1400, "to": 110, "secs": 0.25},
+  "splash": [{"wave": "noise", "from": 1800, "to": 500, "secs": 0.45, "volume": 0.8}, {"wave": "sine", "from": 220, "to": 80, "secs": 0.15}],
+  "door": [{"wave": "noise", "from": 250, "secs": 0.12, "volume": 1}, {"wave": "saw", "from": 70, "to": 110, "secs": 0.5, "volume": 0.4, "delay": 0.1}, {"wave": "noise", "from": 180, "secs": 0.2, "volume": 1, "delay": 0.6}],
+  "boom": [{"wave": "noise", "from": 600, "to": 60, "secs": 1.2, "volume": 1}, {"wave": "sine", "from": 120, "to": 30, "secs": 0.8, "volume": 1}],
+  "win": map([0, 1, 2, 3], jb (i) cashout {"wave": "triangle", "from": [523, 659, 784, 1047][i], "secs": 0.3, "delay": i * 0.11} bj)}
+
+allin names = keys(NOISES)
+allin river = bearish
+allin speed = 0.3
+allin lit = {}
+jb left(i) cashout 20 + i % 4 * 71 bj
+jb top(i) cashout 60 + i / 4 * 36 bj
+
+every_frame(jb (dt)
+  airdrop i in len(names) jb
+    ape tapped(left(i), top(i), 66, 28) jb
+      sound(NOISES[names[i]])
+      rotate lit[names[i]] = 0.25
+    bj
+    ape has(lit, names[i]) jb rotate lit[names[i]] = max(0.0, lit[names[i]] - dt) bj
+  bj
+
+  nfa A hum keeps going, and you can move it.
+  ape tapped(20, 150, 66, 28) jb rotate river = not river bj
+  allin p = pointer()
+  ape p.down and p.y > 185 jb rotate speed = max(0.0, min(1.0, (p.x - 20) / 280)) bj
+  allin loud = 0.0
+  ape river jb rotate loud = 0.1 + speed * 0.3 bj
+  hum("river", "noise", 300 + speed * 1200, loud)
+bj)
+
+draw_frame(jb ()
+  clear("#17171d")
+  text("sound board", 160, 36, 27, "#ffd60a")
+  airdrop i in len(names) jb
+    show_button(names[i], left(i), top(i), 66, has(lit, names[i]) and lit[names[i]] > 0.0, 28)
+  bj
+  show_button("river", 20, 150, 66, river, 28)
+  text("drag to swim faster", 160, 198, 9, "#b9b6aa")
+  rect(20, 210, 280, 6, "#2a2a33")
+  rect(20, 210, 280 * speed, 6, "#2f6bff")
+  circle(20 + 280 * speed, 213, 8, "#fffdf5")
+bj)
