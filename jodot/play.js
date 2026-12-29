@@ -18,6 +18,7 @@
 
   // jbbj, compiler; code; modules: { render, ... }; seed;
   // host: what the page does with it, all optional: beep(pitch, secs), save(k, v),
+  // give(name, text): text for the player to copy,
   // load(k), gpu(shader, inputs, px): draws and gives true, or false if it can't;
   // loads: from a recording, instead of calling host.load.
   function play({ jbbj, compiler, code, modules, seed = Math.floor(Math.random() * 2 ** 53), host = {}, loads = null }) {
@@ -63,6 +64,12 @@
       beep: [2, ([hz, secs], l, c) => {
         const pitch = c.num(hz, 'beep', l), length = c.num(secs, 'beep', l);
         if (host.beep) host.beep(Math.min(8000, Math.max(20, pitch)), Math.min(2, Math.max(0.01, length)));
+        return null;
+      }],
+      give: [2, ([name, text], l, c) => {
+        c.text(name, 'give', l); c.text(text, 'give', l);
+        if (text.length > 200000) c.rug('give takes up to 200000 characters', l);
+        if (host.give) host.give(name, text);
         return null;
       }],
       save: [2, ([k, v], l, c) => {

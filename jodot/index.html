@@ -39,6 +39,8 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .stat{margin-left:auto;font:14px var(--mono);color:#b9b6aa}
 .log{margin:10px 0 0;font:15px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow-y:auto}.log b{font-weight:600;color:#ffb3a8}
+.given pre{margin:10px 0 0;padding:12px 14px;max-height:220px;overflow:auto;border:2px solid #46464f;border-radius:8px;background:#17171d;font:14px/1.5 var(--mono)}
+.given strong{margin-right:auto}
 .ed{border:2px solid #46464f;border-radius:8px;overflow:hidden;background:#17171d}
 .tabs{display:flex;border-bottom:2px solid #46464f}.tabs button{border:0;border-radius:0;font-size:15px;color:#b9b6aa}.tabs [aria-pressed=true]{color:#0b0b0f;background:#fffdf5}
 .pad{overflow:auto;height:min(68vh,640px)}
@@ -61,6 +63,7 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
       <button data-k="left" aria-label="Left"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M15 2v16L3 10z"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M5 2v16l12-8z"/></svg></button></div><div><button data-k="up" aria-label="Up"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M2 15h16L10 3z"/></svg></button><button data-k="down" aria-label="Down"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M2 5h16l-8 12z"/></svg></button><button class="act" data-k="action">Action</button></div></div>
     <div class="bar"><button class="go" id="run">Run</button><button id="pause">Pause</button><button id="replay">Replay</button><button id="reset">Undo my edits</button><span class="stat" id="stat"></span></div>
     <pre class="log" id="log" role="log"></pre>
+    <div class="given" id="given" hidden><div class="bar"><strong id="given-name"></strong><button class="go" id="given-copy">Copy</button></div><pre id="given-text" tabindex="0"></pre></div>
   </div>
   <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Your game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button></div>
     <div class="pad"><div class="stack"><pre id="paint" aria-hidden="true"></pre><textarea id="code" aria-label="Game code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div></div>
@@ -86,7 +89,7 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['digits', 'Digits (AI)'], ['blank', 'Blank game']];
+const GAMES = [['bags', 'Catch the coins'], ['moon', 'To the moon'], ['pong', 'Pong'], ['night', 'Night swim'], ['spin', 'Spin (3D)'], ['digits', 'Digits (AI)'], ['pixels', 'Pixels (draw)'], ['blank', 'Blank game']];
 const REF = [
   ['Drawing: the renderer, in jbbj', [
     ['clear(color)', 'Fills the screen. Colors are "#ffd60a", or names like "red", "sky" and "gold".'],
@@ -107,6 +110,7 @@ const REF = [
     ['pressed(name)', 'Like key, but only on the frame it went down. A tap counts as "action".'],
     ['pointer()', 'The mouse or finger, as a bag with x, y and down.'],
     ['beep(pitch, seconds)', 'A short square wave. 440 is an A.'],
+    ['give(name, text)', 'Shows text under the game with a Copy button, for things people make.'],
     ['save(name, value), load(name)', 'Remembers a num, str or bool. load gives rekt if there is nothing.'],
   ]],
   ['The engine: fork "jbbjodot"', [
@@ -166,6 +170,12 @@ const host = {
   gpu,
   load(k) { try { mem[slot(k)] ??= JSON.parse(localStorage.getItem(slot(k))); } catch {} return mem[slot(k)] ?? null; },
   save(k, v) { mem[slot(k)] = v; try { localStorage.setItem(slot(k), JSON.stringify(v)); } catch {} },
+  give(name, text) {
+    $('given').hidden = false;
+    $('given-name').textContent = name;
+    $('given-text').textContent = text;
+    $('given-copy').textContent = 'Copy';
+  },
   beep(pitch, secs) {
     if (!audio || audio.state !== 'running') return;
     const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
@@ -196,7 +206,7 @@ try { compiler.build('return 1')(); } catch { compiler = null; }
 // Starts the game, or with a recording, plays that back.
 function boot(from = null) {
   cancelAnimationFrame(raf);
-  paused = false; $('pause').textContent = 'Pause'; $('log').textContent = '';
+  paused = false; $('pause').textContent = 'Pause'; $('log').textContent = ''; $('given').hidden = true;
   for (const k of BUTTONS) keys[k] = fresh[k] = false;
   paint();
   next = from && jodot.inputs(from);
@@ -263,7 +273,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render'];
-const BUILT = new Set(['every_frame', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'save', 'load', ...'after sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set(['every_frame', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'save', 'load', ...'after sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';
@@ -313,6 +323,16 @@ $('pause').onclick = () => {
   if (paused) cancelAnimationFrame(raf); else go();
 };
 $('replay').onclick = () => { wake(); stopped(); if (tape && tape.ticks) boot(tape); };
+$('given-copy').onclick = async () => {
+  const from = $('given-text');
+  let ok = false;
+  try { await navigator.clipboard.writeText(from.textContent); ok = true; } catch {
+    // Some browsers only allow the old way: select it, then copy.
+    getSelection().selectAllChildren(from);
+    try { ok = document.execCommand('copy'); } catch {}
+  }
+  $('given-copy').textContent = ok ? 'Copied' : 'Selected. Now copy it';
+};
 $('reset').onclick = () => { delete edits[game]; pick(game); };
 
 // ---- check this device ----
