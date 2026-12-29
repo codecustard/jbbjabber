@@ -103,6 +103,7 @@
           add('sym', ')');
         } else {
           const two = c + (cs[i + 1] || '');
+          if (two === '//') { const op = cs[i + 2] === '=' ? '//=' : '//'; add('sym', op); i += op.length; continue; }
           if (['==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%='].includes(two)) { add('sym', two); i += 2; continue; }
           if ('([{'.includes(c)) nest.push('paren');
           else if (')]}'.includes(c)) { if (inParen()) nest.pop(); }
@@ -166,7 +167,7 @@
       const l = line();
       return accept('sym', '-') ? { e: 'neg', a: nested(unary), line: l } : postfix();
     };
-    const product = binary(unary, { k: 'sym', v: ['*', '/', '%'] }, bin);
+    const product = binary(unary, { k: 'sym', v: ['*', '/', '//', '%'] }, bin);
     const sum = binary(product, { k: 'sym', v: ['+', '-'] }, bin);
     const compare = binary(sum, { k: 'sym', v: ['==', '!=', '<', '<=', '>', '>='], once: true }, bin);
     const not = () => {
@@ -293,7 +294,7 @@
         next();
         const target = postfix();
         let op = null;
-        if (cur().k === 'sym' && ['+=', '-=', '*=', '/=', '%='].includes(cur().v)) { op = cur().v[0]; next(); }
+        if (cur().k === 'sym' && ['+=', '-=', '*=', '/=', '//=', '%='].includes(cur().v)) { op = cur().v.slice(0, -1); next(); }
         else expect('sym', '=');
         const x = expr();
         if (target.e !== 'name' && target.e !== 'index') failAt('can only rotate a name or an index', l);
@@ -436,8 +437,9 @@
   const isWhole = (t) => t === 'whole' || t === 'small';
   const isNumber = (t) => isWhole(t) || t === 'decimal';
   const known = (hint) => (typeof hint === 'string' && ['num', 'str', 'list', 'bag'].includes(hint) ? null : hint);
-  const mathType = (a, b) => (!isNumber(a) || !isNumber(b) ? null
-    : a === 'decimal' || b === 'decimal' ? 'decimal' : a === 'whole' || b === 'whole' ? 'whole' : null);
+  const MATHS = new Set(['+', '-', '*', '/', '//', '%']);
+  const mathType = (op, a, b) => (op === '/' ? 'decimal' : !isNumber(a) || !isNumber(b) ? null
+    : op !== '//' && (a === 'decimal' || b === 'decimal') ? 'decimal' : a === 'whole' || b === 'whole' ? 'whole' : null);
 
   // natives: builtin name -> argument count.
   // deep: look further, for the compiler. See guess.
@@ -513,7 +515,7 @@
         }
         case 'bin': {
           const a = type(x.a, sc), b = type(x.b, sc);
-          return '+-*/%'.includes(x.op) ? mathType(a, b) : 'bool';
+          return MATHS.has(x.op) ? mathType(x.op, a, b) : 'bool';
         }
         case 'and': case 'or': type(x.a, sc); type(x.b, sc); return 'bool';
         case 'not': type(x.a, sc); return 'bool';
@@ -608,7 +610,7 @@
             // Changing a variable: v is what's known about it, t the type of its new value.
             const own = declared(file, target.name);
             st.v = find(sc, target.name) || (own.length === 1 && own[0].s === 'allin' && own[0].v) || { hint: null, t: null };
-            st.t = op ? mathType(st.v.t, t) : t;
+            st.t = op ? mathType(op, st.v.t, t) : t;
             join(st.v, st.t);
             st.v.rotated = true;
           }
@@ -729,11 +731,13 @@
 
       const math = (op, a, b, strict) => {
         if (a === undefined || b === undefined) return undefined;
+        if (op === '/') return 'decimal'; // or an error, whatever a and b are
         if (strict) return 'small';
+        if (op === '//') return a === 'small' && b === 'small' ? 'small' : 'int'; // the same
         // Minus and the rest only work on numbers, so one decimal is enough to know.
         if (a === 'decimal' || b === 'decimal') return op !== '+' || number(a) && number(b) ? 'decimal' : null;
         if (!whole(a) || !whole(b)) return null;
-        return (op === '/' || op === '%') && a === 'small' && b === 'small' ? 'small' : 'int';
+        return op === '%' && a === 'small' && b === 'small' ? 'small' : 'int';
       };
       function look(x, sc, called) {
         const t = lookAt(x, sc, called);
@@ -756,7 +760,7 @@
           }
           case 'bin': {
             const a = look(x.a, sc), b = look(x.b, sc);
-            return '+-*/%'.includes(x.op) ? math(x.op, a, b, x.strict) : 'bool';
+            return MATHS.has(x.op) ? math(x.op, a, b, x.strict) : 'bool';
           }
           case 'and': case 'or': look(x.a, sc); look(x.b, sc); return 'bool';
           case 'not': look(x.a, sc); return 'bool';
@@ -1154,8 +1158,9 @@
       return a === b;
     };
     const arith = (op, x, y, line) => {
-      if ((op === '/' || op === '%') && y == 0) rug('divided by zero', line);
-      if (isDec(x) || isDec(y)) {
+      if (op === '//') for (const v of [x, y]) if (isDec(v)) rug(`// only divides whole numbers, got ${show(v)}. Use / for decimals`, line);
+      if ((op === '/' || op === '//' || op === '%') && y == 0) rug('divided by zero', line);
+      if (op === '/' || isDec(x) || isDec(y)) {
         const a = Number(x), b = Number(y);
         return mkDec(op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : op === '%' ? a % b : a / b, line);
       }
@@ -1694,13 +1699,13 @@
         return binary('*', a, b, l);
       },
       div(a, b, l) {
-        if (typeof a === 'number' && typeof b === 'number' && b !== 0) {
-          if ((a | 0) === a && (b | 0) === b) return Math.trunc(a / b) || 0;
-          const n = a / b;
-          if (n - n === 0 && !(whole1(a) && whole1(b))) return made(n);
-        }
+        if (typeof a === 'number' && typeof b === 'number') { const n = a / b; if (n - n === 0) return made(n); }
         if (eitherDec(a, b)) { const y = inside(b), n = inside(a) / y; if (y !== 0 && n - n === 0) return made(n); }
         return binary('/', a, b, l);
+      },
+      idiv(a, b, l) {
+        if (typeof a === 'number' && typeof b === 'number' && b !== 0 && whole1(a) && whole1(b)) return Math.trunc(a / b) || 0;
+        return binary('//', a, b, l);
       },
       mod(a, b, l) {
         if (typeof a === 'number' && typeof b === 'number' && b !== 0 && whole1(a) && whole1(b)) return a % b || 0;

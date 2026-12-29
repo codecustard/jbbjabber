@@ -76,8 +76,8 @@ bj
 
 nfa The letter at a spot. Off the sides counts as solid, off the top and bottom as air.
 launch jb tile_at(l, x, y)
-  allin c = floor(x / (l.size + 0.0))
-  allin r = floor(y / (l.size + 0.0))
+  allin c = floor(x / l.size)
+  allin r = floor(y / l.size)
   ape c < 0 or c >= l.wide jb cashout l.solid[0] bj
   ape r < 0 or r >= l.tall jb cashout "." bj
   cashout l.rows[r][c]
@@ -101,10 +101,10 @@ nfa Draws the tiles on the screen now. looks says what color each letter is.
 launch jb draw_level(l, looks)
   allin inks = {}
   airdrop k in looks jb rotate inks[k] = ink(looks[k]) bj
-  allin first = max(0, where().x / l.size - 1)
-  allin top = max(0, where().y / l.size - 1)
-  airdrop i in min(320 / l.size + 3, l.wide - first) jb
-    airdrop j in min(240 / l.size + 3, l.tall - top) jb
+  allin first = max(0, where().x // l.size - 1)
+  allin top = max(0, where().y // l.size - 1)
+  airdrop i in min(320 // l.size + 3, l.wide - first) jb
+    airdrop j in min(240 // l.size + 3, l.tall - top) jb
       allin c = inks[l.rows[top + j][first + i]]
       allin x = (first + i) * l.size
       allin y = (top + j) * l.size

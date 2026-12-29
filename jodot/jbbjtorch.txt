@@ -53,7 +53,7 @@ launch jb tensor(x, cols = rekt): Tensor
   ape type(flat) != "decimals" jb rotate flat = decimals(flat) bj
   ape wide == rekt jb rotate wide = len(flat) bj
   dyor wide > 0 and len(flat) % wide == 0, $"{len(flat)} numbers don't cut into rows of {wide}"
-  cashout Tensor(flat, NOTHING, len(flat) / wide, wide, bearish)
+  cashout Tensor(flat, NOTHING, len(flat) // wide, wide, bearish)
 bj
 
 nfa Numbers to be learned. They start random, because if they all start the same
@@ -73,7 +73,7 @@ nfa ---- the heavy lifting: numbers only, so this runs in the fast lane ----
 nfa out = x times w, plus b. Four rows of w at a time, so each answer is picked up
 nfa and put down once instead of four times. Skips zeros: drawings are mostly zeros.
 jb dense(x: decimals, w: decimals, b: decimals, out: decimals, rows: whole, n: whole, m: whole)
-  allin fours: whole = n / 4
+  allin fours: whole = n // 4
   airdrop r in rows jb
     allin o: whole = r * m
     allin from: whole = r * n
@@ -104,7 +104,7 @@ jb dense(x: decimals, w: decimals, b: decimals, out: decimals, rows: whole, n: w
 bj
 nfa What that means for w and b, four examples at a time. Then what it means for x.
 jb dense_back(x: decimals, wg: decimals, bg: decimals, og: decimals, rows: whole, n: whole, m: whole)
-  allin fours: whole = rows / 4
+  allin fours: whole = rows // 4
   airdrop r in rows jb
     allin o: whole = r * m
     airdrop j in m jb rotate bg[j] += og[o + j] bj
@@ -136,7 +136,7 @@ jb dense_back(x: decimals, wg: decimals, bg: decimals, og: decimals, rows: whole
   bj
 bj
 jb dense_back_x(xg: decimals, w: decimals, og: decimals, rows: whole, n: whole, m: whole)
-  allin fours: whole = n / 4
+  allin fours: whole = n // 4
   airdrop r in rows jb
     allin o: whole = r * m
     allin to: whole = r * n
@@ -405,7 +405,7 @@ bj
 nfa The scores it gives, before they're turned into chances.
 launch jb forward(net: Net, x: Tensor): Tensor
   allin now: Tensor = x
-  allin last = len(net.params) / 2 - 1
+  allin last = len(net.params) // 2 - 1
   airdrop i in last + 1 jb
     rotate now = linear(now, net.params[i * 2], net.params[i * 2 + 1])
     ape i < last jb
@@ -418,7 +418,7 @@ launch jb forward(net: Net, x: Tensor): Tensor
 bj
 
 jb take_rows(from: decimals, order: wholes, start: whole, out: decimals, n: whole)
-  airdrop i in len(out) / n jb
+  airdrop i in len(out) // n jb
     allin r: whole = order[start + i]
     airdrop j in n jb rotate out[i * n + j] = from[r * n + j] bj
   bj
@@ -434,7 +434,7 @@ launch jb train(net: Net, inputs, answers, rounds = 1, speed = 0.01, batch = 32)
     rotate wide = net.sizes[len(net.sizes) - 1]
     rotate want = tensor(answers, wide).v
   bj
-  dyor len(want) == x.rows * wide, $"{x.rows} examples but {len(want) / wide} answers"
+  dyor len(want) == x.rows * wide, $"{x.rows} examples but {len(want) // wide} answers"
   dyor x.rows > 0 and batch > 0, "nothing to learn from"
   allin order = wholes(x.rows)
   airdrop i in x.rows jb rotate order[i] = i bj

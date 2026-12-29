@@ -59,7 +59,8 @@ int rem(int a, int b) { return a - b * (a / b); }`;
             const a = expr(x.a, sc), b = expr(x.b, sc), numbers = isNumber(a.t) && isNumber(b.t);
             if ((x.op === '==' || x.op === '!=') && a.t === 'bool' && b.t === 'bool') return { t: 'bool', js: `(${a.js} ${x.op} ${b.js})` };
             if (!numbers) rug(`a shader can't do that with ${CALLED[a.t]} and ${CALLED[b.t]}`, l);
-            const t = a.t === 'whole' && b.t === 'whole' ? 'whole' : 'decimal', p = as(a, t), q = as(b, t);
+            const wholes = a.t === 'whole' && b.t === 'whole', t = wholes && x.op !== '/' ? 'whole' : 'decimal', p = as(a, t), q = as(b, t);
+            if (x.op === '//') return wholes ? { t, js: `(${p} / ${q})` } : rug('// only divides whole numbers. Use / for decimals', l);
             if ('+-*/'.includes(x.op)) return { t, js: `(${p} ${x.op} ${q})` };
             return x.op === '%' ? { t, js: `rem(${p}, ${q})` } : { t: 'bool', js: `(${p} ${x.op} ${q})` };
           }

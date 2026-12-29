@@ -164,7 +164,9 @@
     // Could working x out stop the program?
     const safe = (x) => (Array.isArray(x) ? x.every(safe) : typeof x !== 'object' || x === null || (!['fail', 'call', 'make', 'tick'].includes(x.op) && Object.keys(x).every((k) => k === 'raw' || safe(x[k]))));
     function maths(op, a, b, l) {
-      const t = a.t === 'f' || b.t === 'f' ? 'f' : 'i';
+      if (!'if'.includes(a.t) || !'if'.includes(b.t)) no('maths needs numbers', l);
+      const t = op === '/' || a.t === 'f' || b.t === 'f' ? 'f' : 'i';
+      if (op === '//' && t === 'f') no('// only divides whole numbers', l);
       // If a decimal got too big, adding to it or multiplying it can't hide that (times
       // zero gives a non-number), so one check at the end will do. Only when the line is the same
       // and nothing in between could stop the program for another reason.
@@ -181,9 +183,9 @@
         const sum = seq([...before, ...pr, unless(bin('eq', bin('sub', r, r), toF(int(0)), 'b'), fail(BIG, l))], r);
         return { ...sum, line: l, raw: seq(before, pr[0].x) };
       }
-      if (op === '/' || op === '%') {
+      if (op === '//' || op === '%') {
         if (!nonzero) before.push({ op: 'if', c: bin('eq', y, int(0), 'b'), yes: [fail(ZERO, l)], no: [] });
-        return seq(before, bin(op === '/' ? 'div' : 'rem', x, y));
+        return seq(before, bin(op === '//' ? 'div' : 'rem', x, y));
       }
       if (op === '*') return seq(before, mul(x, y, l));
       const [pr, r] = once(bin(op === '+' ? 'add' : 'sub', x, y));
@@ -402,6 +404,7 @@
               } else {
                 if (w.t !== 'i') no('a wholes list needs a whole number', l);
                 const [pv, y] = once(s.op ? maths(s.op, read('i'), w, l) : w);
+                if (y.t !== 'i') no('a wholes list needs a whole number', l);
                 out.push(...before, ...pw, ...check, ...pv, unless(bin('leu', bin('add', y, int(2147483648)), int(4294967295), 'b'), fail(FIT, l, y)), write(y, t));
               }
               break;

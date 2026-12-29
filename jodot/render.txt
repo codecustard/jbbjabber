@@ -44,9 +44,9 @@ bj
 nfa One color mixed over another. a is 0 to 256.
 launch jb mix(under, over, a)
   allin b = 256 - a
-  allin red = (under / 65536 * b + over / 65536 * a) / 256
-  allin green = (under / 256 % 256 * b + over / 256 % 256 * a) / 256
-  allin blue = (under % 256 * b + over % 256 * a) / 256
+  allin red = (under // 65536 * b + over // 65536 * a) // 256
+  allin green = (under // 256 % 256 * b + over // 256 % 256 * a) // 256
+  allin blue = (under % 256 * b + over % 256 * a) // 256
   cashout red * 65536 + green * 256 + blue
 bj
 
@@ -71,8 +71,8 @@ nfa cx and cy are where the camera is.
 nfa A box that's already known to be on the screen.
 jb box(p: wholes, x: whole, y: whole, wide: whole, tall: whole, c: whole, a: whole)
   allin b: whole = 256 - a
-  allin red: whole = c / 65536 * a
-  allin green: whole = c / 256 % 256 * a
+  allin red: whole = c // 65536 * a
+  allin green: whole = c // 256 % 256 * a
   allin blue: whole = c % 256 * a
   airdrop j in tall jb
     allin from: whole = (y + j) * 320 + x
@@ -81,7 +81,7 @@ jb box(p: wholes, x: whole, y: whole, wide: whole, tall: whole, c: whole, a: who
     bj fade jb
       airdrop i in wide jb
         allin u: whole = p[from + i]
-        rotate p[from + i] = (u / 65536 * b + red) / 256 * 65536 + (u / 256 % 256 * b + green) / 256 * 256 + (u % 256 * b + blue) / 256
+        rotate p[from + i] = (u // 65536 * b + red) // 256 * 65536 + (u // 256 % 256 * b + green) // 256 * 256 + (u % 256 * b + blue) // 256
       bj
     bj
   bj
@@ -116,7 +116,7 @@ bj
 
 nfa Squares of size s, for letters. dots says where: x, y, x, y, ...
 jb stamp(p: wholes, dots: wholes, left: whole, top: whole, s: whole, c: whole, a: whole)
-  airdrop k in len(dots) / 2 jb
+  airdrop k in len(dots) // 2 jb
     allin x: whole = left + dots[k * 2] * s
     allin y: whole = top + dots[k * 2 + 1] * s
     allin x0: whole = max(0, x)
@@ -177,8 +177,8 @@ bj
 launch jb line(x1, y1, x2, y2, color)
   allin c = ink(color)
   allin n = max(1, round(max(abs(x2 - x1), abs(y2 - y1))))
-  allin dx = (x2 - x1 + 0.0) / n
-  allin dy = (y2 - y1 + 0.0) / n
+  allin dx = (x2 - x1) / n
+  allin dy = (y2 - y1) / n
   dash(px, x1, y1, dx, dy, min(n, 2000) + 1, near_x, near_y, c, solid)
 bj
 
@@ -240,7 +240,7 @@ airdrop c in font jb
         push(dots, y)
         rotate w = max(w, x + 1)
       bj
-      rotate bits /= 2
+      rotate bits //= 2
     bj
   bj
   rotate letters[c] = {"w": w, "dots": wholes(dots)}
@@ -262,7 +262,7 @@ launch jb text(value, x, y, size, color)
     allin l = letter_for(ch)
     rotate wide += (l.w + 1) * s
   bj
-  allin left = round(x - wide / 2.0) - cam_x
+  allin left = round(x - wide / 2) - cam_x
   allin top = round(y) - 7 * s - cam_y
   ape top >= 240 or top + 9 * s <= 0 jb cashout bj
   airdrop ch in cs jb

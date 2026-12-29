@@ -4,10 +4,9 @@ fork "jbbjclay" as clay
 fork "jbbj3d"
 seed(1)
 
-nfa decimal, so that 4 means 4.0. Without it, 4 / 17 would be 0.
-allin WIDE: decimal = 2.5
-allin DEEP: decimal = 1.6
-allin TALL: decimal = 2.6
+allin WIDE = 2.5
+allin DEEP = 1.6
+allin TALL = 2.6
 
 allin TIMBER = "#7a4a26"
 allin PLANK = "#b07a43"
@@ -46,7 +45,7 @@ allin frame = clay.join_shapes([clay.mirror(half),
 
 nfa ---- the awning: one strip of cloth per stripe, always an odd number ----
 
-allin stripes = max(5, round(WIDE / 0.25) / 2 * 2 + 1)
+allin stripes = max(5, round(WIDE / 0.25) // 2 * 2 + 1)
 allin strip = WIDE / stripes
 nfa It hangs from the timbers over the posts, so it sags most halfway between them.
 jb cloth(x, v)
@@ -73,7 +72,7 @@ allin desk_d = 0.62
 allin boards = round(long / 0.15)
 allin counter = clay.join_shapes([
   clay.repeat(4, jb (i) cashout clay.color(clay.move(clay.box(long + 0.1, 0.045, desk_d / 4 - 0.01, 0.008), 0, table, desk_z + (i - 1.5) * desk_d / 4), wood(i)) bj),
-  clay.repeat(boards, jb (i) cashout clay.color(clay.move(clay.box(long / boards - 0.012, table - 0.09, 0.03), (i - (boards - 1) / 2.0) * long / boards, (table - 0.02) / 2 + 0.02, desk_z + desk_d / 2 - 0.05), wood(i)) bj),
+  clay.repeat(boards, jb (i) cashout clay.color(clay.move(clay.box(long / boards - 0.012, table - 0.09, 0.03), (i - (boards - 1) / 2) * long / boards, (table - 0.02) / 2 + 0.02, desk_z + desk_d / 2 - 0.05), wood(i)) bj),
   nfa The two ends are closed, and the back is open for whoever's selling.
   clay.color(clay.mirror(clay.move(clay.box(0.03, table - 0.05, desk_d - 0.14), long / 2 - 0.02, table / 2 - 0.02, desk_z)), PLANK2),
   bar([-long / 2, 0.7, desk_z + desk_d / 2 - 0.02], [long / 2, 0.7, desk_z + desk_d / 2 - 0.02], 0.05),
@@ -86,7 +85,7 @@ jb crate(w, h, d)
   allin slat = h / 2 - 0.012
   allin side = clay.repeat(2, jb (i) cashout clay.move(clay.box(w, slat, 0.018), 0, slat / 2 + i * (slat + 0.02), d / 2 - 0.009) bj)
   allin end = clay.repeat(2, jb (i) cashout clay.move(clay.box(d - 0.036, slat, 0.018), 0, slat / 2 + i * (slat + 0.02), w / 2 - 0.009) bj)
-  allin posts = clay.repeat(4, jb (i) cashout clay.move(clay.box(0.03, h, 0.03), (i % 2 * 2 - 1) * (w / 2 - 0.033), h / 2, (i / 2 * 2 - 1) * (d / 2 - 0.033)) bj)
+  allin posts = clay.repeat(4, jb (i) cashout clay.move(clay.box(0.03, h, 0.03), (i % 2 * 2 - 1) * (w / 2 - 0.033), h / 2, (i // 2 * 2 - 1) * (d / 2 - 0.033)) bj)
   cashout clay.join_shapes([
     clay.color(clay.join_shapes([side, clay.turn(side, 0, 180), clay.turn(end, 0, 90), clay.turn(end, 0, -90)]), PLANK),
     clay.color(clay.join_shapes([posts, clay.move(clay.box(w - 0.02, 0.02, d - 0.02), 0, 0.012, 0)]), TIMBER)])
@@ -99,7 +98,7 @@ jb full_crate(w, d, r, c)
   allin gap_x = (w - 0.05) / across
   allin gap_z = (d - 0.05) / down
   jb layer(nx, nz, y) cashout clay.repeat(nx * nz, jb (i)
-    cashout clay.move(fruit(r, c), (i % nx - (nx - 1) / 2.0) * gap_x, y + coinflip(0, 8) / 1000.0, (i / nx - (nz - 1) / 2.0) * gap_z)
+    cashout clay.move(fruit(r, c), (i % nx - (nx - 1) / 2) * gap_x, y + coinflip(0, 8) / 1000, (i // nx - (nz - 1) / 2) * gap_z)
   bj) bj
   cashout clay.join_shapes([crate(w, 0.15, d), layer(across, down, 0.14), layer(across - 1, down - 1, 0.14 + r * 1.25)])
 bj
@@ -139,7 +138,7 @@ allin sign = clay.join_shapes([
 
 allin light_x = -sign_w / 2 - 0.17
 nfa The handle is a straight wire, bent into an arch.
-allin wire = clay.tube(map([0, 1, 2, 3, 4, 5, 6], jb (i) cashout [i / 6.0 * 0.2 - 0.1, 0, 0] bj), 0.008, 5)
+allin wire = clay.tube(map([0, 1, 2, 3, 4, 5, 6], jb (i) cashout [i / 6 * 0.2 - 0.1, 0, 0] bj), 0.008, 5)
 allin lantern = clay.move(clay.join_shapes([
   clay.color(clay.turned([[0.02, 0.2], [0.035, 0.18], [0.08, 0.13], [0.08, 0.115]], 8), IRON),
   clay.color(clay.turned([[0.055, 0.115], [0.065, 0.06], [0.055, 0.0]], 8), "#ffd45a"),
@@ -154,7 +153,7 @@ allin stall = clay.finish(clay.join_shapes([frame, awning, counter, fruits, clay
 give_model("stall", clay.parts(stall))
 allin seen = clay.show(stall)
 allin size = clay.bounds(stall)
-allin note = $"{len(stall.faces) / 4} triangles, {fixed(size[1][0] - size[0][0], 2)} by {fixed(size[1][2] - size[0][2], 2)} by {fixed(size[1][1] - size[0][1], 2)} m"
+allin note = $"{len(stall.faces) // 4} triangles, {fixed(size[1][0] - size[0][0], 2)} by {fixed(size[1][2] - size[0][2], 2)} by {fixed(size[1][1] - size[0][1], 2)} m"
 
 allin yaw = 0.5
 allin pitch = -0.22

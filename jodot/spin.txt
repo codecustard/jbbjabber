@@ -23,7 +23,7 @@ allin points = []
 allin faces = []
 jb point(x, y, z)
   push(points, x); push(points, y); push(points, z)
-  cashout len(points) / 3 - 1
+  cashout len(points) // 3 - 1
 bj
 nfa Points go clockwise, seen from outside.
 jb face(a, b, c, color)
@@ -35,7 +35,7 @@ jb finish(name)
   allin p = decimals(points)
   allin f = wholes(faces)
   allin n = decimals(len(p))
-  airdrop i in len(f) / 4 jb
+  airdrop i in len(f) // 4 jb
     allin a = f[i * 4] * 3
     allin b = f[i * 4 + 1] * 3
     allin c = f[i * 4 + 2] * 3
@@ -51,7 +51,7 @@ jb finish(name)
       rotate n[at + 2] += ux * vy - uy * vx
     bj
   bj
-  airdrop i in len(n) / 3 jb
+  airdrop i in len(n) // 3 jb
     allin size = sqrt(n[i * 3] * n[i * 3] + n[i * 3 + 1] * n[i * 3 + 1] + n[i * 3 + 2] * n[i * 3 + 2])
     ape size > 0 jb airdrop k in 3 jb rotate n[i * 3 + k] /= size bj bj
   bj
@@ -65,7 +65,7 @@ allin TURN = 6.283185307179586
 nfa Spins an outline round the y axis, like clay on a wheel. Each step of the
 nfa outline is [radius, height, color], from top to bottom.
 jb lathe(outline, sides, x, y, z, deep = 1.0)
-  allin first = len(points) / 3
+  allin first = len(points) // 3
   airdrop step in outline jb
     airdrop k in sides jb
       allin a = k * TURN / sides
@@ -84,7 +84,7 @@ bj
 
 jb ball(x, y, z, r, color, sides = 10, deep = 1.0)
   allin outline = []
-  allin rows = sides / 2 + 1
+  allin rows = sides // 2 + 1
   airdrop j in rows + 1 jb
     allin a = j * TURN / 2 / rows
     push(outline, [sin(a) * r, cos(a) * r, color])
@@ -124,7 +124,7 @@ jb donut()
       allin on = (i + 1) % around * across + j
       allin both = (i + 1) % around * across + (j + 1) % across
       allin color = DOUGH
-      ape j < across / 2 jb rotate color = PINK bj
+      ape j < across // 2 jb rotate color = PINK bj
       face(a, up, on, color)
       face(up, both, on, color)
     bj
@@ -132,12 +132,12 @@ jb donut()
   airdrop i in 46 jb
     nfa A sprinkle is a thin square lying on the icing, turned some random way.
     allin u = i * 2.399963
-    allin v = 0.55 + coinflip(0, 200) / 100.0
+    allin v = 0.55 + coinflip(0, 200) / 100
     allin nx = cos(v) * cos(u)
     allin ny = sin(v)
     allin nz = cos(v) * sin(u)
     allin r = 0.78 + 0.45 * cos(v)
-    allin t = coinflip(0, 628) / 100.0
+    allin t = coinflip(0, 628) / 100
     nfa Two directions along the surface, mixed by the turn t.
     allin tx = -sin(u) * cos(t) - sin(v) * cos(u) * sin(t)
     allin ty = cos(v) * sin(t)
@@ -145,7 +145,7 @@ jb donut()
     allin sx = ny * tz - nz * ty
     allin sy = nz * tx - nx * tz
     allin sz = nx * ty - ny * tx
-    allin at = len(points) / 3
+    allin at = len(points) // 3
     airdrop corner in [[-1, -1], [1, -1], [1, 1], [-1, 1]] jb
       allin l = corner[0] * 0.085
       allin w = corner[1] * 0.028
@@ -166,7 +166,7 @@ jb moon()
     allin y = 0.94 - i * 0.075
     allin a = i * 2.399963
     allin r = sqrt(1 - y * y)
-    push(holes, [r * cos(a), y, r * sin(a), coinflip(16, 40) / 100.0])
+    push(holes, [r * cos(a), y, r * sin(a), coinflip(16, 40) / 100])
   bj
   nfa How deep the ground is here, 0 to 1.
   jb dent(x, y, z)
@@ -237,5 +237,5 @@ every_frame(jb (dt)
   airdrop y in 24 jb fill(0, y * 10, 320, y * 10 + 10, backdrop[y]) bj
   allin m = models[which]
   draw_meshes([m.mesh], yaw, pitch, away)
-  text($"{m.name}: {len(m.mesh.faces) / 4} triangles", 160, 228, 9, "#fffdf5")
+  text($"{m.name}: {len(m.mesh.faces) // 4} triangles", 160, 228, 9, "#fffdf5")
 bj)
