@@ -1,0 +1,542 @@
+nfa JBBJTorch. Neural nets that learn, all in jbbj.
+nfa The short way: network, train, guess.
+nfa The long way: build with tensors, then backward works out how to improve.
+
+nfa ---- tensors: a grid of numbers that knows which way to go ----
+
+nfa v is the numbers, row after row. g is how much the final answer goes up when
+nfa each of them goes up a little. Only things that learn get one.
+launch mint Tensor(v: decimals, g: decimals, rows: whole, cols: whole, learns: bool)
+
+nfa Every step taken gets its way back pushed here. backward walks it in reverse.
+allin tape = []
+allin watching = bullish
+
+nfa Training does the same steps over and over, so it reuses the same lists.
+mint Pool(lists, used: whole)
+allin practice_pool = Pool([], 0)
+allin guess_pool = Pool([], 0)
+allin pool = rekt
+
+jb zero(d: decimals) airdrop i in len(d) jb rotate d[i] = 0 bj bj
+jb room(n: whole): decimals
+  ape pool == rekt jb cashout decimals(n) bj
+  allin at = pool.used
+  rotate pool.used += 1
+  ape at == len(pool.lists) jb push(pool.lists, decimals(n)) bj
+  fade ape len(pool.lists[at]) != n jb rotate pool.lists[at] = decimals(n) bj
+  fade jb zero(pool.lists[at]) bj
+  cashout pool.lists[at]
+bj
+allin NOTHING: decimals = decimals(0)
+jb made(rows: whole, cols: whole, learns: bool): Tensor
+  ape learns and watching jb cashout Tensor(room(rows * cols), room(rows * cols), rows, cols, bullish) bj
+  cashout Tensor(room(rows * cols), NOTHING, rows, cols, bearish)
+bj
+
+nfa tensor([[1, 2], [3, 4]]), or tensor(numbers, 2) for a long list cut into rows of 2.
+launch jb tensor(x, cols = rekt): Tensor
+  ape type(x) == "Tensor" jb cashout x bj
+  allin flat = x
+  allin wide = cols
+  ape type(x) == "list" and len(x) > 0 jb
+    allin inner = type(x[0])
+    ape inner == "list" or inner == "decimals" or inner == "wholes" jb
+      rotate wide = len(x[0])
+      rotate flat = []
+      airdrop row in x jb
+        dyor len(row) == wide, "every row needs the same length"
+        airdrop n in row jb push(flat, n) bj
+      bj
+    bj
+  bj
+  ape type(flat) != "decimals" jb rotate flat = decimals(flat) bj
+  ape wide == rekt jb rotate wide = len(flat) bj
+  dyor wide > 0 and len(flat) % wide == 0, $"{len(flat)} numbers don't cut into rows of {wide}"
+  cashout Tensor(flat, NOTHING, len(flat) / wide, wide, bearish)
+bj
+
+nfa Numbers to be learned. They start random, because if they all start the same
+nfa they all learn the same thing.
+launch jb param(rows: whole, cols: whole, spread: decimal = 0.1): Tensor
+  allin t: Tensor = Tensor(decimals(rows * cols), decimals(rows * cols), rows, cols, bullish)
+  ape spread > 0.0 jb airdrop i in rows * cols jb rotate t.v[i] = random(-spread, spread) bj bj
+  cashout t
+bj
+launch jb shape(t: Tensor) cashout $"{t.rows} by {t.cols}" bj
+jb same_shape(a: Tensor, b: Tensor, what)
+  ape a.rows != b.rows or a.cols != b.cols jb dyor bearish, $"{what} needs two of the same shape, got {shape(a)} and {shape(b)}" bj
+bj
+
+nfa ---- the heavy lifting: numbers only, so this runs in the fast lane ----
+
+nfa out = x times w, plus b. Four rows of w at a time, so each answer is picked up
+nfa and put down once instead of four times. Skips zeros: drawings are mostly zeros.
+jb dense(x: decimals, w: decimals, b: decimals, out: decimals, rows: whole, n: whole, m: whole)
+  allin fours: whole = n / 4
+  airdrop r in rows jb
+    allin o: whole = r * m
+    allin from: whole = r * n
+    airdrop j in m jb rotate out[o + j] = b[j] bj
+    airdrop q in fours jb
+      allin i: whole = from + q * 4
+      allin v0 = x[i]
+      allin v1 = x[i + 1]
+      allin v2 = x[i + 2]
+      allin v3 = x[i + 3]
+      ape v0 != 0.0 or v1 != 0.0 or v2 != 0.0 or v3 != 0.0 jb
+        allin p0: whole = q * 4 * m
+        allin p1: whole = p0 + m
+        allin p2: whole = p1 + m
+        allin p3: whole = p2 + m
+        airdrop j in m jb
+          rotate out[o + j] = out[o + j] + v0 * w[p0 + j] + v1 * w[p1 + j] + v2 * w[p2 + j] + v3 * w[p3 + j]
+        bj
+      bj
+    bj
+    airdrop left in n - fours * 4 jb
+      allin i: whole = fours * 4 + left
+      allin v = x[from + i]
+      allin p: whole = i * m
+      ape v != 0.0 jb airdrop j in m jb rotate out[o + j] += v * w[p + j] bj bj
+    bj
+  bj
+bj
+nfa What that means for w and b, four examples at a time. Then what it means for x.
+jb dense_back(x: decimals, wg: decimals, bg: decimals, og: decimals, rows: whole, n: whole, m: whole)
+  allin fours: whole = rows / 4
+  airdrop r in rows jb
+    allin o: whole = r * m
+    airdrop j in m jb rotate bg[j] += og[o + j] bj
+  bj
+  airdrop i in n jb
+    allin p: whole = i * m
+    airdrop q in fours jb
+      allin at: whole = q * 4 * n + i
+      allin v0 = x[at]
+      allin v1 = x[at + n]
+      allin v2 = x[at + n * 2]
+      allin v3 = x[at + n * 3]
+      ape v0 != 0.0 or v1 != 0.0 or v2 != 0.0 or v3 != 0.0 jb
+        allin o0: whole = q * 4 * m
+        allin o1: whole = o0 + m
+        allin o2: whole = o1 + m
+        allin o3: whole = o2 + m
+        airdrop j in m jb
+          rotate wg[p + j] = wg[p + j] + v0 * og[o0 + j] + v1 * og[o1 + j] + v2 * og[o2 + j] + v3 * og[o3 + j]
+        bj
+      bj
+    bj
+    airdrop left in rows - fours * 4 jb
+      allin r: whole = fours * 4 + left
+      allin v = x[r * n + i]
+      allin o: whole = r * m
+      ape v != 0.0 jb airdrop j in m jb rotate wg[p + j] += v * og[o + j] bj bj
+    bj
+  bj
+bj
+jb dense_back_x(xg: decimals, w: decimals, og: decimals, rows: whole, n: whole, m: whole)
+  allin fours: whole = n / 4
+  airdrop r in rows jb
+    allin o: whole = r * m
+    allin to: whole = r * n
+    airdrop q in fours jb
+      allin i: whole = to + q * 4
+      allin p0: whole = q * 4 * m
+      allin p1: whole = p0 + m
+      allin p2: whole = p1 + m
+      allin p3: whole = p2 + m
+      allin s0 = 0.0
+      allin s1 = 0.0
+      allin s2 = 0.0
+      allin s3 = 0.0
+      airdrop j in m jb
+        allin g = og[o + j]
+        rotate s0 += g * w[p0 + j]
+        rotate s1 += g * w[p1 + j]
+        rotate s2 += g * w[p2 + j]
+        rotate s3 += g * w[p3 + j]
+      bj
+      rotate xg[i] += s0
+      rotate xg[i + 1] += s1
+      rotate xg[i + 2] += s2
+      rotate xg[i + 3] += s3
+    bj
+    airdrop left in n - fours * 4 jb
+      allin i: whole = fours * 4 + left
+      allin p: whole = i * m
+      allin s = 0.0
+      airdrop j in m jb rotate s += og[o + j] * w[p + j] bj
+      rotate xg[to + i] += s
+    bj
+  bj
+bj
+
+nfa way: 0 adds, 1 takes away, 2 multiplies. b can be one row or one number, used again for each row.
+jb mix(a: decimals, b: decimals, out: decimals, way: whole)
+  allin nb: whole = len(b)
+  airdrop i in len(out) jb
+    allin y = b[i % nb]
+    ape way == 0 jb rotate out[i] = a[i] + y bj
+    fade ape way == 1 jb rotate out[i] = a[i] - y bj
+    fade jb rotate out[i] = a[i] * y bj
+  bj
+bj
+nfa Adds og to g, times each of by if way is 2, taken away if sign is -1.
+jb mix_back(g: decimals, by: decimals, og: decimals, way: whole, sign: decimal)
+  allin ng: whole = len(g)
+  allin nb: whole = len(by)
+  airdrop i in len(og) jb
+    ape way == 2 jb rotate g[i % ng] += og[i] * by[i % nb] bj
+    fade jb rotate g[i % ng] += og[i] * sign bj
+  bj
+bj
+
+nfa kind: 0 relu, 1 tanh, 2 sigmoid
+jb bend(x: decimals, out: decimals, kind: whole)
+  airdrop i in len(x) jb
+    allin v = x[i]
+    ape kind == 0 jb rotate out[i] = max(v, 0.0) bj
+    fade ape kind == 1 jb rotate out[i] = 1 - 2 / (exp(max(-40.0, min(40.0, v * 2))) + 1) bj
+    fade jb rotate out[i] = 1 / (1 + exp(max(-40.0, min(40.0, -v)))) bj
+  bj
+bj
+jb bend_back(xg: decimals, out: decimals, og: decimals, kind: whole)
+  airdrop i in len(out) jb
+    allin o = out[i]
+    ape kind == 0 jb ape o > 0.0 jb rotate xg[i] += og[i] bj bj
+    fade ape kind == 1 jb rotate xg[i] += og[i] * (1 - o * o) bj
+    fade jb rotate xg[i] += og[i] * o * (1 - o) bj
+  bj
+bj
+
+nfa Turns each row of scores into chances that add up to 1.
+jb to_chances(s: decimals, out: decimals, rows: whole, n: whole)
+  airdrop r in rows jb
+    allin top = s[r * n]
+    airdrop j in n jb rotate top = max(top, s[r * n + j]) bj
+    allin sum = 0.0
+    airdrop j in n jb
+      allin e = exp(max(-700.0, s[r * n + j] - top))
+      rotate out[r * n + j] = e
+      rotate sum += e
+    bj
+    airdrop j in n jb rotate out[r * n + j] /= sum bj
+  bj
+bj
+nfa How surprised it was by the right answers, on average.
+jb surprise(p: decimals, right: wholes, n: whole): decimal
+  allin sum = 0.0
+  airdrop r in len(right) jb rotate sum -= log(max(p[r * n + right[r]], 0.000000000000000000000000000001)) bj
+  cashout sum / len(right)
+bj
+jb surprise_back(sg: decimals, p: decimals, right: wholes, n: whole, by: decimal)
+  allin each = by / len(right)
+  airdrop i in len(p) jb rotate sg[i] += p[i] * each bj
+  airdrop r in len(right) jb rotate sg[r * n + right[r]] -= each bj
+bj
+jb total(d: decimals): decimal
+  allin s = 0.0
+  airdrop x in d jb rotate s += x bj
+  cashout s
+bj
+jb add_all(g: decimals, x: decimal) airdrop i in len(g) jb rotate g[i] += x bj bj
+
+nfa ---- building blocks. Each does its step, and notes the way back ----
+
+launch jb linear(x: Tensor, w: Tensor, b: Tensor): Tensor
+  ape x.cols != w.rows jb dyor bearish, $"these don't fit: {shape(x)}, then {shape(w)}. The {x.cols} and the {w.rows} have to match" bj
+  ape b.rows != 1 or b.cols != w.cols jb dyor bearish, $"the b has to be 1 by {w.cols}, got {shape(b)}" bj
+  allin out = made(x.rows, w.cols, x.learns or w.learns or b.learns)
+  dense(x.v, w.v, b.v, out.v, x.rows, x.cols, w.cols)
+  ape out.learns jb push(tape, jb ()
+    ape w.learns and b.learns jb dense_back(x.v, w.g, b.g, out.g, x.rows, x.cols, w.cols) bj
+    fade ape w.learns jb dense_back(x.v, w.g, decimals(w.cols), out.g, x.rows, x.cols, w.cols) bj
+    fade ape b.learns jb dense_back(x.v, decimals(len(w.v)), b.g, out.g, x.rows, x.cols, w.cols) bj
+    ape x.learns jb dense_back_x(x.g, w.v, out.g, x.rows, x.cols, w.cols) bj
+  bj) bj
+  cashout out
+bj
+launch jb matmul(a: Tensor, b: Tensor): Tensor
+  cashout linear(a, b, Tensor(decimals(b.cols), NOTHING, 1, b.cols, bearish))
+bj
+
+jb mixed(a: Tensor, b: Tensor, way: whole, what): Tensor
+  allin one = b.rows == 1 and (b.cols == a.cols or b.cols == 1)
+  ape not one jb same_shape(a, b, what) bj
+  allin out = made(a.rows, a.cols, a.learns or b.learns)
+  mix(a.v, b.v, out.v, way)
+  ape out.learns jb push(tape, jb ()
+    ape a.learns jb mix_back(a.g, b.v, out.g, way, 1.0) bj
+    ape b.learns jb
+      allin sign: decimal = 1.0
+      ape way == 1 jb rotate sign = -1.0 bj
+      mix_back(b.g, a.v, out.g, way, sign)
+    bj
+  bj) bj
+  cashout out
+bj
+launch jb add(a: Tensor, b: Tensor): Tensor cashout mixed(a, b, 0, "add") bj
+launch jb minus(a: Tensor, b: Tensor): Tensor cashout mixed(a, b, 1, "minus") bj
+launch jb times(a: Tensor, b: Tensor): Tensor cashout mixed(a, b, 2, "times") bj
+
+jb bent(x: Tensor, kind: whole): Tensor
+  allin out = made(x.rows, x.cols, x.learns)
+  bend(x.v, out.v, kind)
+  ape out.learns jb push(tape, jb () bend_back(x.g, out.v, out.g, kind) bj) bj
+  cashout out
+bj
+launch jb relu(x: Tensor): Tensor cashout bent(x, 0) bj
+launch jb tanh(x: Tensor): Tensor cashout bent(x, 1) bj
+launch jb sigmoid(x: Tensor): Tensor cashout bent(x, 2) bj
+
+jb summed(x: Tensor, by: decimal): Tensor
+  allin out = made(1, 1, x.learns)
+  rotate out.v[0] = total(x.v) * by
+  ape out.learns jb push(tape, jb () add_all(x.g, out.g[0] * by) bj) bj
+  cashout out
+bj
+launch jb sum(x: Tensor): Tensor cashout summed(x, 1) bj
+launch jb mean(x: Tensor): Tensor cashout summed(x, 1.0 / len(x.v)) bj
+
+nfa How wrong it is, as one number. Answers as wholes: which one is right in each row.
+nfa Answers as anything else: the numbers it should have said.
+launch jb loss(said: Tensor, answers): Tensor
+  ape type(answers) != "wholes" jb
+    allin want: Tensor = tensor(answers, said.cols)
+    same_shape(said, want, "loss")
+    allin off = minus(said, want)
+    cashout mean(times(off, off))
+  bj
+  allin right: wholes = answers
+  dyor len(right) == said.rows, $"{said.rows} rows but {len(right)} answers"
+  airdrop a in right jb dyor a >= 0 and a < said.cols, $"answer {a} doesn't exist, they go from 0 to {said.cols - 1}" bj
+  allin p = room(len(said.v))
+  to_chances(said.v, p, said.rows, said.cols)
+  allin out = made(1, 1, said.learns)
+  rotate out.v[0] = surprise(p, right, said.cols)
+  ape out.learns jb push(tape, jb () surprise_back(said.g, p, right, said.cols, out.g[0]) bj) bj
+  cashout out
+bj
+
+nfa ---- learning ----
+
+nfa Fills in g for everything that led to t, by going back over every step.
+launch jb backward(t: Tensor)
+  dyor len(t.v) == 1, $"backward starts from one number, like a loss. This is {shape(t)}"
+  dyor t.learns, "nothing that made this can learn"
+  rotate t.g[0] = 1
+  allin steps = tape
+  rotate tape = []
+  allin i = len(steps)
+  hodl i > 0 jb
+    rotate i -= 1
+    steps[i]()
+  bj
+bj
+nfa Runs f without noting any way back. For using a net, not teaching it.
+launch jb quietly(f)
+  allin was = watching
+  rotate watching = bearish
+  allin got = rekt
+  allin problem = rekt
+  degen jb rotate got = f() bj cooked e jb rotate problem = e bj
+  rotate watching = was
+  dyor problem == rekt, problem
+  cashout got
+bj
+
+nfa Two ways to improve. Each gives you a function: call it with a speed after backward.
+jb nudge(v: decimals, g: decimals, speed: decimal)
+  airdrop i in len(v) jb rotate v[i] -= speed * g[i] bj
+  airdrop i in len(g) jb rotate g[i] = 0 bj
+bj
+nfa The plain way: every number moves a little downhill.
+launch jb sgd(params)
+  cashout jb (speed) airdrop p in params jb nudge(p.v, p.g, speed) bj bj
+bj
+jb adam_nudge(v: decimals, g: decimals, m: decimals, s: decimals, speed: decimal, fix_m: decimal, fix_s: decimal)
+  airdrop i in len(v) jb
+    allin d = g[i]
+    allin a = m[i] * 0.9 + d * 0.1
+    allin b = s[i] * 0.999 + d * d * 0.001
+    rotate m[i] = a
+    rotate s[i] = b
+    rotate v[i] -= speed * (a / fix_m) / (sqrt(b / fix_s) + 0.00000001)
+    rotate g[i] = 0
+  bj
+bj
+nfa The clever way: every number gets its own speed, from how steady its direction has been.
+launch jb adam(params)
+  allin ms = map(params, jb (p) cashout decimals(len(p.v)) bj)
+  allin ss = map(params, jb (p) cashout decimals(len(p.v)) bj)
+  allin m_left = 1.0
+  allin s_left = 1.0
+  cashout jb (speed)
+    rotate m_left *= 0.9
+    rotate s_left *= 0.999
+    airdrop i in len(params) jb
+      allin p = params[i]
+      adam_nudge(p.v, p.g, ms[i], ss[i], speed, 1 - m_left, 1 - s_left)
+    bj
+  bj
+bj
+
+nfa ---- the short way: a whole net in one line ----
+
+launch mint Net(sizes, params, bend: str, improve)
+
+nfa network([196, 40, 10]): 196 numbers in, 40 in the middle, 10 out.
+nfa way: "adam" learns fast without much tuning. "sgd" is plainer, and sometimes ends up better.
+launch jb network(sizes, bend = "relu", way = "adam")
+  dyor len(sizes) > 1, "a net needs at least a size in and a size out"
+  dyor bend == "relu" or bend == "tanh" or bend == "sigmoid", "bend is relu, tanh or sigmoid"
+  dyor way == "adam" or way == "sgd", "way is adam or sgd"
+  allin params = []
+  airdrop i in len(sizes) - 1 jb
+    push(params, param(sizes[i], sizes[i + 1], sqrt(6.0 / (sizes[i] + sizes[i + 1]))))
+    push(params, param(1, sizes[i + 1], 0))
+  bj
+  allin improve = adam(params)
+  ape way == "sgd" jb rotate improve = sgd(params) bj
+  cashout Net(sizes, params, bend, improve)
+bj
+
+nfa The scores it gives, before they're turned into chances.
+launch jb forward(net: Net, x: Tensor): Tensor
+  allin now: Tensor = x
+  allin last = len(net.params) / 2 - 1
+  airdrop i in last + 1 jb
+    rotate now = linear(now, net.params[i * 2], net.params[i * 2 + 1])
+    ape i < last jb
+      ape net.bend == "relu" jb rotate now = relu(now) bj
+      fade ape net.bend == "tanh" jb rotate now = tanh(now) bj
+      fade jb rotate now = sigmoid(now) bj
+    bj
+  bj
+  cashout now
+bj
+
+jb take_rows(from: decimals, order: wholes, start: whole, out: decimals, n: whole)
+  airdrop i in len(out) / n jb
+    allin r: whole = order[start + i]
+    airdrop j in n jb rotate out[i * n + j] = from[r * n + j] bj
+  bj
+bj
+nfa Goes over all the examples, a handful at a time, in a new order each round.
+nfa Cashes out how wrong it was in the last round.
+launch jb train(net: Net, inputs, answers, rounds = 1, speed = 0.01, batch = 32): decimal
+  allin x: Tensor = tensor(inputs, net.sizes[0])
+  allin sorts = type(answers) == "wholes"
+  allin wide = 1
+  allin want = answers
+  ape not sorts jb
+    rotate wide = net.sizes[len(net.sizes) - 1]
+    rotate want = tensor(answers, wide).v
+  bj
+  dyor len(want) == x.rows * wide, $"{x.rows} examples but {len(want) / wide} answers"
+  dyor x.rows > 0 and batch > 0, "nothing to learn from"
+  allin order = wholes(x.rows)
+  airdrop i in x.rows jb rotate order[i] = i bj
+  allin sum = 0.0
+  rotate tape = []
+  airdrop round in rounds jb
+    rotate sum = 0.0
+    allin i = x.rows - 1
+    hodl i > 0 jb
+      allin k = coinflip(0, i)
+      allin was = order[i]
+      rotate order[i] = order[k]
+      rotate order[k] = was
+      rotate i -= 1
+    bj
+    allin start = 0
+    hodl start < x.rows jb
+      allin n = min(batch, x.rows - start)
+      rotate pool = practice_pool
+      rotate pool.used = 0
+      degen jb
+        allin some: Tensor = made(n, x.cols, bearish)
+        take_rows(x.v, order, start, some.v, x.cols)
+        allin right = rekt
+        ape sorts jb
+          rotate right = wholes(n)
+          airdrop j in n jb rotate right[j] = want[order[start + j]] bj
+        bj fade jb
+          rotate right = made(n, wide, bearish)
+          take_rows(want, order, start, right.v, wide)
+        bj
+        allin off = loss(forward(net, some), right)
+        backward(off)
+        net.improve(speed)
+        rotate sum += off.v[0] * n
+      bj cooked e jb
+        rotate pool = rekt
+        rotate tape = []
+        dyor bearish, $"training went wrong. If numbers got too big, try a lower speed. {e}"
+      bj
+      rotate pool = rekt
+      rotate start += n
+    bj
+  bj
+  cashout sum / x.rows
+bj
+
+jb use_net(net: Net, input): Tensor
+  allin x: Tensor = tensor(input, net.sizes[0])
+  allin was = watching
+  rotate watching = bearish
+  rotate pool = guess_pool
+  rotate pool.used = 0
+  allin out = forward(net, x)
+  rotate pool = rekt
+  rotate watching = was
+  cashout out
+bj
+nfa The numbers it says, for nets that answer with numbers.
+launch jb ask(net: Net, input): decimals cashout copy(use_net(net, input).v) bj
+nfa How sure it is of each answer. They add up to 1.
+launch jb chances(net: Net, input): decimals
+  allin out = use_net(net, input)
+  allin p = decimals(len(out.v))
+  to_chances(out.v, p, out.rows, out.cols)
+  cashout p
+bj
+jb best_in(s: decimals, row: whole, n: whole): whole
+  allin top: whole = 0
+  airdrop j in n jb ape s[row * n + j] > s[row * n + top] jb rotate top = j bj bj
+  cashout top
+bj
+nfa Its answer: which one it thinks is right.
+launch jb guess(net: Net, input): whole
+  allin out = use_net(net, input)
+  cashout best_in(out.v, 0, out.cols)
+bj
+nfa How often it's right, from 0.0 to 1.0.
+launch jb score(net: Net, inputs, answers): decimal
+  allin out = use_net(net, inputs)
+  allin right = 0.0
+  airdrop r in out.rows jb ape best_in(out.v, r, out.cols) == answers[r] jb rotate right += 1 bj bj
+  cashout right / out.rows
+bj
+
+nfa ---- keeping what it learned, as text ----
+
+nfa Numbers are rounded to five places. unpack gives back a net that can learn more.
+launch jb pack(net: Net): str
+  allin parts = [join(map(net.sizes, str), " "), net.bend]
+  airdrop p in net.params jb push(parts, join(map(slice(p.v, 0, len(p.v)), jb (v) cashout str(round(v * 100000)) bj), " ")) bj
+  cashout join(parts, "|")
+bj
+launch jb unpack(text: str): Net
+  allin parts = split(text, "|")
+  allin net = network(map(split(parts[0], " "), num), parts[1])
+  dyor len(parts) == len(net.params) + 2, "this isn't a packed net"
+  airdrop i in len(net.params) jb
+    allin numbers = split(parts[i + 2], " ")
+    allin v: decimals = net.params[i].v
+    dyor len(numbers) == len(v), "this isn't a packed net"
+    airdrop k in len(v) jb rotate v[k] = num(numbers[k]) / 100000.0 bj
+  bj
+  cashout net
+bj

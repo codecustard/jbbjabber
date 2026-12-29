@@ -67,7 +67,7 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
     <pre class="log" id="log" role="log"></pre>
     <div class="given" id="given" hidden><div class="bar"><strong id="given-name"></strong><button class="go" id="given-copy">Copy</button></div><pre id="given-text" tabindex="0"></pre></div>
   </div>
-  <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Your game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button></div>
+  <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button><button id="tab-jbbjtorch" aria-pressed="false">JBBJTorch</button></div>
     <div class="pad"><div class="stack"><pre id="paint" aria-hidden="true"></pre><textarea id="code" aria-label="Game code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div></div>
 </div></section>
 
@@ -135,6 +135,13 @@ const REF = [
     ['stay_in(s)', 'Keeps it on the screen.'],
     ['survivors(list)', 'The sprites you have not marked with rotate s.rugged = bullish.'],
     ['timer(seconds)', 'Makes a timer. t.done(dt) is bullish once per lap.'],
+  ]],
+  ['AI: fork "jbbjtorch" as torch', [
+    ['torch.network([4, 16, 3])', 'A net that learns: 4 numbers in, 16 in the middle, 3 answers to pick from.'],
+    ['torch.train(ai, inputs, answers)', 'Learns from examples. inputs is a list of rows, answers is wholes. Do a little every frame.'],
+    ['torch.guess(ai, input)', 'The answer it picks. torch.chances gives how sure it is of each.'],
+    ['torch.score(ai, inputs, answers)', 'How often it is right, from 0.0 to 1.0.'],
+    ['torch.pack(ai), torch.unpack(text)', 'A net as text, to save and load. See Digits, and the JBBJTorch tab.'],
   ]],
   ['New in the language', [
     ['0.5', 'Decimals. 7 / 2 is still 3, and 7.0 / 2 is 3.5.'],
@@ -288,7 +295,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 
 // ---- editor ----
 
-const area = $('code'), TABS = ['game', 'jbbjodot', 'render'];
+const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch'];
 const BUILT = new Set(['every_frame', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
@@ -384,7 +391,7 @@ const start = async (data) => {
   if (!s) try { s = JSON.parse(localStorage.getItem('jbbjodot')); } catch {}
   edits = (s && s.edits) || {};
   try {
-    await Promise.all(['jbbjodot', 'render', ...GAMES.map((x) => x[0])].map(async (f) => {
+    await Promise.all(['jbbjodot', 'render', 'jbbjtorch', ...GAMES.map((x) => x[0])].map(async (f) => {
       const r = await fetch(f + '.txt');
       if (!r.ok) throw new Error(f);
       src[f] = (await r.text()).trimEnd() + '\n';
