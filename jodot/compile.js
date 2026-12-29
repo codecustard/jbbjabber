@@ -5,7 +5,7 @@
   const OPS = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'mod', '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
 
   // What the type pass in jbbj.js leaves on the tree, which isn't code.
-  const NOTES = new Set(['line', 't', 'v', 'hint', 'native']);
+  const NOTES = new Set(['line', 't', 'v', 'hint', 'native', 'direct', 'home']);
   const isWhole = (t) => t === 'whole' || t === 'small';
   const isNumber = (t) => isWhole(t) || t === 'decimal';
   // The type a hinted variable is sure to have. Lists and text gain nothing from it.
@@ -25,10 +25,21 @@
     return n;
   }
 
+  // Is a loop with this body sure to go all the way round, short of an error, with
+  // nothing to see on the way? Then its steps can be charged once, before it starts.
+  const LOUD = new Set(['cycles', 'input', 'map', 'filter', 'sort_by']);
+  function steady(x) {
+    if (x === null || typeof x !== 'object') return true;
+    if (Array.isArray(x)) return x.every(steady);
+    if (x.e === 'jb') return true;
+    if (['paperhands', 'cashout', 'shill'].includes(x.s) || (x.e === 'call' && (!x.native || LOUD.has(x.f.name)))) return false;
+    return Object.keys(x).every((k) => NOTES.has(k) || steady(x[k]));
+  }
+
   // linked: the files, from the linker in jbbj.js. natives: builtin name -> argument count.
   function toJS(linked, natives, hostNames) {
     let id = 0;
-    const globals = new Set(), consts = [];
+    const globals = new Set(), consts = [], fixed = new Map();
     const q = JSON.stringify;
     let file = linked.main;
     const others = () => (linked.prelude && file !== linked.prelude ? [...file.direct, linked.prelude] : file.direct);
@@ -79,6 +90,33 @@
       if (hint === 'whole' ? isWhole(t) : t === hint) return js;
       return `fit(${box(js, t)}, ${typeof hint === 'string' ? q(hint) : typeRef(hint)}, ${q(who)}, ${l})`;
     }
+    // A position in a list, without the checks for going past SAFE, or null if they're
+    // needed. Only for + and * of things that can't be negative: then a number that's
+    // too big stays too big, and falls outside the list. A minus, or multiplying by
+    // zero, could bring a wrongly rounded one back inside.
+    function atom(x, sc) {
+      if (x.e === 'lit') return x.t === 'small' && x.v >= 0;
+      if (x.e !== 'name') return false;
+      const found = find(sc, x.name);
+      if (!found || !found.v || found.v.rotated) return false;
+      if (found.counter) return true;
+      // How many times a loop we're in goes round.
+      for (let s = sc; s; s = s.next) if (s.counter === found.v) return true;
+      return false;
+    }
+    function quick(x, sc) {
+      if (atom(x, sc)) return code(x, sc);
+      if (x.e !== 'bin' || (x.op !== '+' && x.op !== '*')) return null;
+      if (x.op === '*' && !(atom(x.a, sc) && atom(x.b, sc))) return null;
+      const a = quick(x.a, sc), b = a && quick(x.b, sc);
+      return b && `(${a} ${x.op} ${b})`;
+    }
+
+    // Do these arguments need no checking against the hints?
+    const fits = (def, args) => args.every(({ t }, i) => {
+      const want = def.vars[i].t;
+      return want === null || (want === 'decimal' ? isNumber(t) : want === 'whole' ? isWhole(t) : t === want);
+    });
     const COMPARE = { '==': '===', '!=': '!==', '<': '<', '<=': '<=', '>': '>', '>=': '>=' };
     // Builtins with nothing left to check once the types are known.
     const EASY = new Set(['sin', 'cos', 'abs', 'min', 'max']);
@@ -111,6 +149,8 @@
           if (isPacked(x.a.t) && isWhole(x.i.t)) {
             const a = code(x.a, sc), i = code(x.i, sc);
             // A position outside the list finds undefined, and get has the error for that.
+            const fast = plain(a) && quick(x.i, sc);
+            if (fast) return `((d = ${a}[${fast}]) !== undefined ? d : get(${a}, ${i}, ${l}))`;
             if (plain(a)) return `((d = ${a}[u = ${i}]) !== undefined ? d : get(${a}, u, ${l}))`;
           }
           const js = field(x, sc, l);
@@ -121,6 +161,13 @@
         case 'jb': return func(x.def, sc, x.line);
         case 'call': {
           if (x.native && x.t && x.args.every((y) => isNumber(y.t)) && EASY.has(x.f.name)) return `${x.f.name === 'sin' || x.f.name === 'cos' ? '' : 'Math.'}${x.f.name}(${x.args.map((y) => code(y, sc)).join(', ')})`;
+          if (x.direct && fits(x.direct.def, x.args)) {
+            const { def, home } = x.direct, g = glob(def.name, home);
+            const args = x.args.map((y, i) => (def.vars[i].t === 'decimal' ? code(y, sc) : sub(y)));
+            while (args.length < def.params.length) args.push('undefined');
+            // If it isn't made yet, reading its name gives the error.
+            return `(${g} !== undefined ? ${g}$go(${[...args, l].join(', ')}) : ${sub(x.f)})`;
+          }
           const args = x.args.map(sub);
           const js = isNative(sc, x.f) && natives.get(x.f.name) === args.length ? `N.${x.f.name}.run([${args.join(', ')}], ${l})`
             : args.length > 5 ? `call(${sub(x.f)}, [${args.join(', ')}], ${l})`
@@ -144,20 +191,38 @@
     }
 
     const SCRATCH = 'let t, r, d, u;\n';
-    function func(def, sc, line) {
+    // split: the name of a top level function that's called directly. Its body goes in
+    // name$do, which trusts its arguments and gives a decimal unboxed. name$go adds the
+    // call to the path. What's left, the usual kind of function, checks and boxes.
+    function func(def, sc, line, split) {
+      let checks = '';
+      const head = `${q(def.name)}, ${q(def.params)}, ${def.defaults.filter((d) => !d).length}`;
       let fill = '';
       const names = def.params.map((p, i) => {
         const js = bind(p), v = def.vars[i];
-        if (def.defaults[i]) fill += `if (${js} === undefined) ${js} = ${expr(def.defaults[i], sc)};\n`;
-        if (v.hint) fill += `${js} = ${fit(js, null, v.hint, `${def.name} needs ${p} to be`, 'undefined')};\n`;
+        const check = v.hint ? `${js} = ${fit(js, null, v.hint, `${def.name} needs ${p} to be`, 'undefined')};` : '';
+        const preset = def.defaults[i] ? `${js} = ${expr(def.defaults[i], sc)};` : '';
+        // When split, whoever calls has checked what they passed.
+        if (split && check) checks += `if (${js} !== undefined) ${check}\n`;
+        if (split && v.t !== null) fill += preset && `if (${js} === undefined) { ${preset} ${check} }\n`;
+        else fill += (preset && `if (${js} === undefined) ${preset}\n`) + (check && `${check}\n`);
         sc = { name: p, js, v, next: sc };
         return js;
       });
-      const least = def.defaults.filter((d) => !d).length;
       const none = def.returns ? fit('null', null, def.returns, `${def.name} needs to cashout`, q(def.line)) : 'null';
       let body = def.mint ? `return new Coin(${typeRef(def.type)}, { ${def.params.map((p, i) => `$${p}: ${box(names[i], def.vars[i].t)}`).join(', ')} });`
-        : `${block(def.body, sc, { def })}return ${none};`;
-      const js = `func(${q(def.name)}, ${q(def.params)}, ${least}, (${names.join(', ')}) => { ${SCRATCH}tick(${1 + weigh(def.body)}, ${q(line)});\n${fill}${body} })`;
+        : `${block(def.body, sc, { def, unboxed: split })}return ${none};`;
+      const whole = `(${names.join(', ')}) => { ${SCRATCH}tick(${1 + weigh(def.body)}, ${q(line)});\n${fill}${body} }`;
+      if (split) {
+        const list = names.join(', '), again = `${split}$do(${list})`;
+        // It can only see top level names, so these can sit outside, where they never
+        // change and the browser can count on them.
+        // A module is written out at each fork, but these only once.
+        if (!fixed.has(split)) fixed.set(split, `const ${split}$do = ${whole};\n` +
+          `const ${split}$go = (${[...names, 'line'].join(', ')}) => { enterCall(${q(def.name)}, line); const got = ${again}; leaveCall(); return got; };\n`);
+        return `func(${head}, (${list}) => { ${checks}return ${known(def.returns) === 'decimal' ? `made(${again})` : again}; })`;
+      }
+      const js = `func(${head}, ${whole})`;
       return def.shader ? `asShader(${js}, ${def.shader})` : js;
     }
 
@@ -181,7 +246,7 @@
             const want = at.def && at.def.returns;
             if (at.main) out += `return cash(${st.x ? expr(st.x, sc) : 'null'});\n`;
             else if (!want) out += `return ${st.x ? expr(st.x, sc) : 'null'};\n`;
-            else out += `return ${box(fit(st.x ? code(st.x, sc) : 'null', st.x ? st.x.t : null, want, `${at.def.name} needs to cashout`, l), known(want))};\n`;
+            else out += `return ${box(fit(st.x ? code(st.x, sc) : 'null', st.x ? st.x.t : null, want, `${at.def.name} needs to cashout`, l), at.unboxed ? null : known(want))};\n`;
             break;
           }
           case 'dyor': out += `if (!${cond(st.cond, sc, 'dyor', l)}) dyor(${st.msg ? expr(st.msg, sc) : 'undefined'}, ${l});\n`; break;
@@ -199,10 +264,15 @@
           case 'airdrop': {
             const xs = bind('xs'), i = bind('i'), x = bind(st.name);
             const inner = { name: st.name, js: x, v: st.v, next: sc }, body = { ...at, top: false, loop: true };
-            const head = `tick(${1 + weigh(st.body)}, ${l});\n`;
+            const cost = 1 + weigh(st.body), sure = (isWhole(st.xs.t) || isPacked(st.xs.t)) && steady(st.body);
+            const head = sure ? '' : `tick(${cost}, ${l});\n`;
+            if (isWhole(st.xs.t)) {
+              const count = st.xs.e === 'name' && find(sc, st.xs.name);
+              inner.counter = (count && count.v) || true;
+            }
             if (isWhole(st.xs.t) || isPacked(st.xs.t)) {
               const end = isWhole(st.xs.t) ? xs : `${xs}.length`, item = isWhole(st.xs.t) ? i : st.v.t === 'decimal' || st.xs.t === 'wholes' ? `${xs}[${i}]` : `at(${xs}, ${i})`;
-              out += `{ const ${xs} = ${code(st.xs, sc)};\nfor (let ${i} = 0; ${i} < ${end}; ${i}++) {\nlet ${x} = ${item}; ${head}${block(st.body, inner, body)}} }\n`;
+              out += `{ const ${xs} = ${code(st.xs, sc)};\n${sure ? `if (${end} > 0) tick(${cost} * ${end}, ${l});\n` : ''}for (let ${i} = 0; ${i} < ${end}; ${i}++) {\nlet ${x} = ${item}; ${head}${block(st.body, inner, body)}} }\n`;
               break;
             }
             out += `{ const ${xs} = items(${expr(st.xs, sc)}, ${l});\nfor (let ${i} = 0; ${i} < (typeof ${xs} === 'number' ? ${xs} : ${xs}.length); ${i}++) {\n` +
@@ -220,7 +290,7 @@
             // Bind first, then fill in, so the function can see itself.
             out += declare(st.def.name, 'null');
             const js = at.top ? glob(st.def.name) : sc.js;
-            out += `${js} = ${func(st.def, sc, st.line)};\n`;
+            out += `${js} = ${func(st.def, sc, st.line, at.top && st.def.direct ? js : '')};\n`;
             break;
           }
           case 'rotate': out += rotate(st, sc, l); break;
@@ -274,7 +344,8 @@
       if (isPacked(a.t) && isWhole(i.t) && (a.t === 'decimals' ? isNumber(x.t) : isWhole(x.t) && op !== '/' && op !== '%')) {
         const now = op ? `${o}[${at}] ${op} ${w}` : w;
         const ok = a.t === 'decimals' ? (op ? `(d = ${now}) - d === 0` : '') : `(d = ${now}, (d | 0) === d)`;
-        return `{ const ${o} = ${code(a, sc)}, ${at} = ${code(i, sc)}, ${w} = ${code(x, sc)};\n` +
+        const fast = quick(i, sc), where = fast && i.e === 'bin' ? `(u = ${fast}) <= SAFE ? u : ${code(i, sc)}` : code(i, sc);
+        return `{ const ${o} = ${code(a, sc)}, ${at} = ${where}, ${w} = ${code(x, sc)};\n` +
           `if (${at} >= 0 && ${at} < ${o}.length${ok && ` && ${ok}`}) ${o}[${at}] = ${ok ? 'd' : w}; else ${slow(at)}; }\n`;
       }
       if (isField(i)) {
@@ -297,8 +368,8 @@
     const body = before + block(file.ast, null, { top: true, main: true });
     linked.types = types;
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, raw, asDecimal, asWhole, divide, divideWhole, modulo, toobig, toowhole } = R, types = R.types;\n` +
-      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}return () => { ${SCRATCH}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, raw, asDecimal, asWhole, divide, divideWhole, modulo, toobig, toowhole } = R, types = R.types;\n` +
+      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}${[...fixed.values()].join('')}return () => { ${SCRATCH}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 
   // Turns source into a function. Pages that forbid eval usually still allow a script tag.
