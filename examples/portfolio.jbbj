@@ -11,7 +11,7 @@ allin buy = wallet(100)
 buy(50)
 shill "balance: " + buy(-30)
 
-allin bags = {"CLOUD": 420, "ICP": 69}
+allin bags = {"GMCOIN": 420, "RUGZ": 69}
 airdrop coin in bags jb
   shill "holding " + bags[coin] + " " + coin
 bj

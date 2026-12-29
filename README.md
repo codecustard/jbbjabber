@@ -34,7 +34,7 @@ npm run build
 | `SPEC.md` | The rules, on one page |
 | `tests/cases.json` | The language tests as plain data, shared by every version |
 | `js/` | Interpreter, compiler to JavaScript, and the `jbbj` command |
-| `motoko/` | The first version, for the Internet Computer. Two releases behind |
+| `motoko/` | The first version, for the Internet Computer. Still at version 0.1 |
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `learn/` | A beginner course. 3 of 10 lessons so far |
 | `examples/` | Small programs |
