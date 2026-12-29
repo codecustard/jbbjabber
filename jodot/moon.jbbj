@@ -1,0 +1,406 @@
+nfa To the moon. A side-scrolling platformer made with JBBJodot.
+nfa Left and right to run. Up or action to jump, and hold it to jump higher.
+fork "jbbjodot"
+
+nfa # ground   = brick   ^ spikes   o coin   e paper hands   C checkpoint   M the moon
+allin level = [
+  "................................................................................................................",
+  "................................................................................................................",
+  "................................................................................................................",
+  "................................................................................................................",
+  "................................................................................................................",
+  "................................................................................................................",
+  "................................................................................................................",
+  "...................o..........................ooo............................o..o...............................",
+  "...............oo......oooo......oo...........===...........oooo............###.......ooo.......................",
+  ".......................====...............o.................====..........#####.......===........oo.............",
+  "......ooo.....####.......................===.......===..................#######.................................",
+  "............######..........e....^^.....................C....e....e...#########.......^^^..e.e............M.....",
+  "##################...##################................########################...###############..#############",
+  "##################...##################................########################...###############..#############",
+  "##################...##################................########################...###############..#############"
+]
+allin wide = len(level[0])
+allin tall = len(level)
+
+nfa What's solid, as numbers: 0 air, 1 ground, 2 brick, 3 spikes.
+allin tiles: wholes = wholes(wide * tall)
+allin coins = []
+allin foes = []
+allin flag = rekt
+allin moon = rekt
+
+mint Coin(x, y, taken = bearish)
+mint Foe(x: decimal, y: decimal, vx: decimal = -28.0, flat = 0)
+mint Bit(x: decimal, y: decimal, vx: decimal, vy: decimal, color, left: whole = 24)
+mint Hero(x: decimal, y: decimal, vx: decimal = 0.0, vy: decimal = 0.0,
+  grounded = bearish, facing = 1, grace: whole = 0, wish: whole = 0)
+
+jb read_level()
+  airdrop r in tall jb
+    allin row = chars(level[r])
+    airdrop c in wide jb
+      allin t = row[c]
+      allin x = c * 16
+      allin y = r * 16
+      allin kind = find("#=^", t)
+      ape kind != rekt jb rotate tiles[r * wide + c] = kind + 1 bj
+      ape t == "o" jb push(coins, Coin(x + 4, y + 4)) bj
+      ape t == "e" jb push(foes, Foe(x + 1, y + 4)) bj
+      ape t == "C" jb rotate flag = {"x": x, "y": y, "up": bearish} bj
+      ape t == "M" jb rotate moon = {"x": x + 8, "y": y - 40} bj
+    bj
+  bj
+bj
+
+jb tile(c: whole, r: whole): whole
+  ape c < 0 or c >= wide jb cashout 1 bj
+  ape r < 0 or r >= tall jb cashout 0 bj
+  cashout tiles[r * wide + c]
+bj
+
+nfa Is any part of this box inside a solid tile?
+jb blocked(x: decimal, y: decimal, w: whole, h: whole): bool
+  allin r = floor(y / 16)
+  hodl r <= floor((y + h - 0.01) / 16) jb
+    allin c = floor(x / 16)
+    hodl c <= floor((x + w - 0.01) / 16) jb
+      allin t = tile(c, r)
+      ape t == 1 or t == 2 jb cashout bullish bj
+      rotate c += 1
+    bj
+    rotate r += 1
+  bj
+  cashout bearish
+bj
+
+nfa Spikes only hurt in their lower half.
+jb spiked(x: decimal, y: decimal, w: whole, h: whole): bool
+  allin r = floor((y + h - 0.01) / 16)
+  ape y + h < r * 16 + 8 jb cashout bearish bj
+  cashout tile(floor((x + 2) / 16), r) == 3 or tile(floor((x + w - 2) / 16), r) == 3
+bj
+
+allin hero: Hero = Hero(36, 170)
+allin home = {"x": 36, "y": 170}
+allin bits = []
+allin camera = 0.0
+allin got = 0
+allin falls = 0
+allin ticks = 0
+allin won = bearish
+allin best = load("best")
+
+jb burst(x, y, color, n)
+  airdrop i in n jb
+    push(bits, Bit(x, y, coinflip(-60, 60), coinflip(-110, -20), color))
+  bj
+bj
+
+jb restart()
+  rotate tiles = wholes(wide * tall)
+  rotate coins = []
+  rotate foes = []
+  read_level()
+  rotate hero = Hero(36, 170)
+  rotate home = {"x": 36, "y": 170}
+  rotate got = 0
+  rotate falls = 0
+  rotate ticks = 0
+  rotate won = bearish
+bj
+
+jb rug()
+  rotate falls += 1
+  beep(110, 0.25)
+  burst(hero.x + 6, min(hero.y, 230.0), "#e10600", 14)
+  rotate hero = Hero(home.x, home.y)
+bj
+
+jb run_and_jump(dt)
+  rotate ticks += 1
+  allin want = 0
+  ape key("left") jb rotate want = -1 bj
+  ape key("right") jb rotate want = 1 bj
+  ape want != 0 jb rotate hero.facing = want bj
+
+  nfa Speed up fast on the ground and slower in the air.
+  allin gain = 1100 * dt
+  ape not hero.grounded jb rotate gain = 700 * dt bj
+  allin gap = want * 118.0 - hero.vx
+  rotate hero.vx += max(-gain, min(gap, gain))
+
+  nfa Two kindnesses: you can jump just after leaving a ledge, and a press just
+  nfa before landing still counts.
+  ape hero.grounded jb rotate hero.grace = 6 bj fade jb rotate hero.grace = max(0, hero.grace - 1) bj
+  ape pressed("up") or pressed("action") jb rotate hero.wish = 7 bj fade jb rotate hero.wish = max(0, hero.wish - 1) bj
+  ape hero.wish > 0 and hero.grace > 0 jb
+    rotate hero.vy = -330.0
+    rotate hero.wish = 0
+    rotate hero.grace = 0
+    beep(420, 0.05)
+  bj
+  allin pull = 950.0
+  ape hero.vy < 0 and not (key("up") or key("action") or pointer().down) jb rotate pull = 2400.0 bj
+  rotate hero.vy = min(hero.vy + pull * dt, 380.0)
+
+  nfa One direction at a time, so walls and floors don't get mixed up.
+  allin x = hero.x + hero.vx * dt
+  ape blocked(x, hero.y, 12, 14) jb
+    ape hero.vx > 0 jb rotate x = floor((x + 11.99) / 16) * 16 - 12 bj
+    fade jb rotate x = (floor(x / 16) + 1) * 16 bj
+    rotate hero.vx = 0
+  bj
+  rotate hero.x = x
+
+  allin y = hero.y + hero.vy * dt
+  rotate hero.grounded = bearish
+  ape blocked(hero.x, y, 12, 14) jb
+    ape hero.vy > 0 jb
+      rotate y = floor((y + 13.99) / 16) * 16 - 14
+      rotate hero.grounded = bullish
+    bj fade jb
+      rotate y = (floor(y / 16) + 1) * 16
+    bj
+    rotate hero.vy = 0
+  bj
+  rotate hero.y = y
+bj
+
+jb near(x, y, w, h)
+  cashout hero.x < x + w and x < hero.x + 12 and hero.y < y + h and y < hero.y + 14
+bj
+
+jb move_foes(dt)
+  airdrop f in foes jb
+    ape f.flat > 0 jb rotate f.flat += 1; btfd bj
+    allin x = f.x + f.vx * dt
+    nfa Turn round at walls, spikes and edges.
+    allin front = x
+    ape f.vx > 0 jb rotate front = x + 14 bj
+    allin c = floor(front / 16)
+    allin r = floor(f.y / 16)
+    ape tile(c, r) != 0 or tile(c, r + 1) == 0 jb rotate f.vx = -f.vx bj fade jb rotate f.x = x bj
+    ape near(f.x, f.y, 14, 12) jb
+      ape hero.vy > 40 and hero.y + 14 < f.y + 9 jb
+        rotate f.flat = 1
+        rotate hero.vy = -250.0
+        beep(240, 0.08)
+        burst(f.x + 7, f.y + 6, "#8fd3ff", 8)
+      bj fade jb
+        rug()
+        cashout
+      bj
+    bj
+  bj
+  allin left = []
+  airdrop f in foes jb ape f.flat < 20 jb push(left, f) bj bj
+  rotate foes = left
+bj
+
+jb pick_up()
+  airdrop c in coins jb
+    ape not c.taken and near(c.x, c.y, 8, 9) jb
+      rotate c.taken = bullish
+      rotate got += 1
+      beep(700 + got * 12, 0.05)
+      burst(c.x + 4, c.y + 4, "#ffd60a", 5)
+    bj
+  bj
+  ape not flag.up and hero.x > flag.x and hero.grounded jb
+    rotate flag.up = bullish
+    rotate home = {"x": flag.x, "y": flag.y - 2}
+    beep(520, 0.15)
+  bj
+  ape near(moon.x - 22, moon.y - 22, 44, 70) jb
+    rotate won = bullish
+    burst(moon.x, moon.y, "#fff6bf", 40)
+    beep(880, 0.4)
+    ape best == rekt or ticks < best jb
+      rotate best = ticks
+      save("best", best)
+    bj
+  bj
+bj
+
+nfa ---- drawing ----
+
+allin skin = {"b": "#a5632a", "d": "#7a4519", "y": "#ffd60a", "w": "#fffdf5", "k": "#0b0b0f"}
+allin stand = [
+  "...yyyyyy...",
+  "....bbbb....",
+  "..bbbbbbbb..",
+  ".bbbbbbbbbb.",
+  "bbbbwwbbwwbb",
+  "bbbbwkbbwkbb",
+  "bbbbwkbbwkbb",
+  "bbbbbbbbbbbb",
+  "bbbbbkkkkbbb",
+  "bbbbbbbbbbbb",
+  ".bbbbbbbbbb.",
+  "..bbbbbbbb..",
+  "..dd....dd..",
+  "..ddd...ddd."]
+allin step = slice(stand, 0, 12)
+push(step, "....dddd....")
+push(step, "...dddddd...")
+jb flip(art)
+  allin out = []
+  airdrop row in art jb push(out, join(reverse(chars(row)), "")) bj
+  cashout out
+bj
+allin poses = {"1": [stand, step], "-1": [flip(stand), flip(step)]}
+
+allin foe_skin = {"w": "#e8f0ff", "l": "#9fb4d9", "k": "#0b0b0f", "r": "#e10600"}
+allin foe_art = [
+  "..wwwwwwwwww..",
+  ".wwwwwwwwwwww.",
+  "wwkkwwwwwwkkww",
+  "wwwkkwwwwkkwww",
+  "wwwkkwwwwkkwww",
+  "wwllllllllllww",
+  "wwwwwwwwwwwwww",
+  "wwwwrrrrrrwwww",
+  "wwllllllllllww",
+  "wwwwwwwwwwwwww",
+  "wlwwlwwlwwlwwl",
+  "l..l..ll..l..l"]
+
+allin stars = []
+airdrop i in 45 jb push(stars, [coinflip(0, 339), coinflip(0, 175), rgb(1, 1, coinflip(6, 10) / 10.0)]) bj
+
+jb hills(speed, y, r, step, color)
+  allin shift = floor(camera * speed) % step
+  airdrop i in 320 / step + 3 jb circle(i * step - shift - step / 2, y, r, color) bj
+bj
+
+jb draw_tiles()
+  allin first = floor(camera / 16)
+  airdrop i in 21 jb
+    allin c = first + i
+    ape c < wide jb
+      allin x = c * 16 - floor(camera)
+      airdrop r in tall jb
+        allin t = tiles[r * wide + c]
+        allin y = r * 16
+        ape t == 1 jb
+          ape r > 0 and tiles[(r - 1) * wide + c] != 1 jb
+            fill(x, y, x + 16, y + 16, dirt)
+            fill(x, y, x + 16, y + 5, grass)
+            fill(x + c * 7 % 11, y + 5, x + c * 7 % 11 + 3, y + 7, grass)
+          bj fade jb
+            fill(x, y, x + 16, y + 16, dirt)
+            fill(x + (c * 5 + r * 3) % 12, y + (c * 3 + r * 7) % 12, x + (c * 5 + r * 3) % 12 + 3, y + (c * 3 + r * 7) % 12 + 2, pebble)
+          bj
+        bj fade ape t == 2 jb
+          fill(x, y, x + 16, y + 16, mortar)
+          fill(x, y + 1, x + 15, y + 7, clay)
+          fill(x, y + 9, x + 7, y + 15, clay)
+          fill(x + 9, y + 9, x + 16, y + 15, clay)
+        bj fade ape t == 3 jb
+          airdrop k in 8 jb
+            fill(x + 4 - k / 2, y + 8 + k, x + 5 + k / 2, y + 9 + k, steel)
+            fill(x + 12 - k / 2, y + 8 + k, x + 13 + k / 2, y + 9 + k, steel)
+          bj
+        bj
+      bj
+    bj
+  bj
+bj
+allin dirt = ink("#6b4a2f")
+allin pebble = ink("#83603f")
+allin grass = ink("#4fae5a")
+allin mortar = ink("#7a2d1c")
+allin clay = ink("#c4552f")
+allin steel = ink("#cfd6e4")
+
+jb clock_text(t)
+  cashout $"{t / 3600}:{slice(str(100 + t / 60 % 60), 1, 3)}.{t % 60 / 6}"
+bj
+
+jb draw_all()
+  clear("#1b2350")
+  rect(0, 120, 320, 60, "#2a3470")
+  rect(0, 180, 320, 60, "#40488a")
+  airdrop s in stars jb
+    allin x = (s[0] - floor(camera * 0.05) + 340) % 340
+    fill(x, s[1], x + 1, s[1] + 1, s[2])
+  bj
+  hills(0.2, 250, 70, 110, "#2f3a78")
+  hills(0.45, 262, 60, 84, "#27503f")
+  draw_tiles()
+
+  allin off = floor(camera)
+  allin mx = moon.x - off
+  ape mx < 360 jb
+    circle(mx, moon.y, 22, "#fff6bf")
+    circle(mx - 7, moon.y - 6, 5, "#e8d98f")
+    circle(mx + 8, moon.y + 3, 4, "#e8d98f")
+    circle(mx - 3, moon.y + 10, 3, "#e8d98f")
+  bj
+  allin fx = flag.x - off
+  rect(fx + 7, flag.y - 14, 2, 30, "#cfd6e4")
+  ape flag.up jb rect(fx + 9, flag.y - 14, 12, 8, "#4fae5a") bj
+  fade jb rect(fx + 9, flag.y - 2, 12, 8, "#e10600") bj
+
+  airdrop c in coins jb
+    ape not c.taken and c.x > off - 16 and c.x < off + 320 jb
+      nfa A spinning coin is just one that gets thinner and wider.
+      allin half = 1 + round(abs(sin(ticks * 0.08 + c.x)) * 3)
+      rect(c.x - off + 4 - half, c.y, half * 2, 9, "#ffd60a")
+      rect(c.x - off + 4 - half / 2, c.y + 2, max(1, half), 5, "#fff6bf")
+    bj
+  bj
+  airdrop f in foes jb
+    ape f.x > off - 16 and f.x < off + 320 jb
+      ape f.flat > 0 jb rect(f.x - off, f.y + 9, 14, 3, "#9fb4d9") bj
+      fade jb pixels(foe_art, foe_skin, floor(f.x) - off, f.y, 1) bj
+    bj
+  bj
+
+  allin pose = 0
+  ape hero.grounded and abs(hero.vx) > 20 jb rotate pose = ticks / 6 % 2 bj
+  ape not hero.grounded jb rotate pose = 1 bj
+  pixels(poses[str(hero.facing)][pose], skin, floor(hero.x) - off, floor(hero.y), 1)
+
+  airdrop b in bits jb
+    rect(b.x - off, b.y, 2, 2, b.color)
+  bj
+
+  text($"coins {got} of {len(coins)}", 52, 18, 9, "#fffdf5")
+  text(clock_text(ticks), 160, 18, 9, "#fffdf5")
+  text($"rugged {falls}", 280, 18, 9, "#fffdf5")
+  ape won jb
+    rect(50, 28, 220, 84, "#0b0b0f")
+    text("to the moon!", 160, 58, 27, "#ffd60a")
+    text($"{got} of {len(coins)} coins, {clock_text(ticks)}", 160, 78, 9, "#fffdf5")
+    text($"best {clock_text(best)}. tap or space to go again", 160, 98, 9, "#fffdf5")
+  bj
+bj
+
+read_level()
+every_frame(jb (dt)
+  ape won jb
+    ape pressed("action") jb restart() bj
+  bj fade jb
+    run_and_jump(dt)
+    move_foes(dt)
+    ape hero.y > 250 or spiked(hero.x, hero.y, 12, 14) jb rug() bj
+    pick_up()
+  bj
+
+  airdrop b in bits jb
+    rotate b.x += b.vx * dt
+    rotate b.y += b.vy * dt
+    rotate b.vy += 300 * dt
+    rotate b.left -= 1
+  bj
+  allin alive = []
+  airdrop b in bits jb ape b.left > 0 jb push(alive, b) bj bj
+  rotate bits = alive
+
+  nfa The camera leads a little in the direction you're facing.
+  allin aim = max(0.0, min(hero.x - 154.0 + hero.facing * 24, wide * 16 - 320.0))
+  rotate camera += (aim - camera) * 0.12
+  draw_all()
+bj)
