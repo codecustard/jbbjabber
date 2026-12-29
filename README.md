@@ -50,7 +50,7 @@ npm run build
 | `motoko/` | The first version, for the Internet Computer. Still at version 0.1 |
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `site/` | The front page |
-| `learn/` | A beginner course. 3 of 10 lessons so far |
+| `learn/` | A beginner course. 7 of 10 lessons so far |
 | `examples/` | Small programs |
 
 ## The Motoko version

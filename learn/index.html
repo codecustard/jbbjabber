@@ -37,7 +37,7 @@ nav a[aria-current=page]{background:var(--yellow);color:#0b0b0f}nav small{font:6
 @media(max-width:520px){nav a{padding:0 10px;font-size:15px}.hero .band,.hero.band{padding-block:20px}}
 </style>
 <header class="hero band"><div class="in">
-  <div><h1>Learn to code in the wrong language.</h1><p>JBBJabber, jbbj for short, is a joke. The programming is real. Ten lessons, three of them finished.</p></div>
+  <div><h1>Learn to code in the wrong language.</h1><p>JBBJabber, jbbj for short, is a joke. The programming is real. <span id="count"></span></p></div>
   <svg class="seal" viewBox="0 0 200 200" role="img" aria-label="Seal reading: learn jbbj, not financial advice, or career advice">
     <path id="burst" fill="#0b0b0f"/><circle cx="100" cy="100" r="78" fill="none" stroke="#ffd60a" stroke-width="1.6"/><circle cx="100" cy="100" r="52" fill="#e10600" stroke="#fffdf5" stroke-width="1.6"/>
     <path id="arcT" d="M37 100a63 63 0 0 1 126 0" fill="none"/><path id="arcB" d="M27.500 100a72.500 72.500 0 0 0 145 0" fill="none"/>
@@ -64,6 +64,7 @@ dt{font:600 15px/1.700 var(--mono)}dd{margin:0}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:#0b0b0f}
 .bar button{background:none;color:#fffdf5;border-color:#5d5d66}.bar button.go{background:var(--yellow);color:#0b0b0f;border-color:var(--yellow)}
 .bar label{display:flex;align-items:center;gap:8px;font-size:15px}.bar input[type=text]{width:6.500em;min-height:44px;padding:0 10px;font:16px var(--mono);color:#fffdf5;background:#17171d;border:2px solid #5d5d66;border-radius:6px}
+.bar input[type=text].wide{width:min(17em,64vw)}
 .out{margin:0;padding:12px 16px;border-top:1px solid #35353d;font:16px/1.550 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow-y:auto}
 .out:empty{display:none}.out i{font-style:normal;color:#a09e95}.out b{font-weight:600;color:#ff9d8f}
 .note{margin-top:14px;color:var(--soft)}
@@ -90,7 +91,7 @@ details pre{margin:0;padding:14px 16px;overflow-x:auto;border:2px solid var(--li
 .soon li>span{font:400 26px/1 Anton,Impact,sans-serif;color:var(--red)}.soon strong{display:block}
 footer{background:#e10600;color:#fff}footer p{max-width:80ch}footer p+p{margin-top:8px}
 </style>
-<section class="soon band"><div class="in"><h2>Still to come</h2><p class="lead">Seven more lessons are planned. They are not written yet, so nothing here pretends to be a link.</p><ol id="soon"></ol></div></section>
+<section class="soon band"><div class="in"><h2>Still to come</h2><p class="lead"><span id="left"></span></p><ol id="soon"></ol></div></section>
 <footer class="band"><div class="in"><p>JBBJabber was first written in Motoko, to run on the Internet Computer, as a joke. This page runs the JavaScript version. Your code stays in this browser.</p><p>Nothing on this page is financial advice. That includes the sums.</p></div></footer>
 
 <script src="shader.js"></script>
@@ -101,7 +102,7 @@ footer{background:#e10600;color:#fff}footer p{max-width:80ch}footer p+p{margin-t
 const $ = (q, el = document) => el.querySelector(q);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const KEY = 'learn-jbbj';
-const NATIVE = new Set('input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' '));
+const NATIVE = new Set('input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys copy sort sort_by map filter reverse fixed same floor round abs min max coinflip random'.split(' '));
 let state = { code: {}, input: {}, done: {} };
 
 const burst = [];
@@ -134,7 +135,7 @@ function editor(e) {
   eds[e.id] = e;
   const ask = e.input !== undefined;
   return `<div class="ed" data-ed="${e.id}"><div class="pad"><div class="stack"><pre aria-hidden="true"></pre><textarea id="code-${e.id}" aria-label="Code: ${esc(e.label)}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div>
-  <div class="bar"><button class="go" data-do="run">Run</button>${e.check ? '<button data-do="check">Check it</button>' : ''}${ask ? `<label>${e.top ? 'The top (1 to 100)' : 'User types'} <input type="text" inputmode="numeric" id="in-${e.id}" autocomplete="off"></label>` : ''}<button data-do="reset">Start over</button><span class="say" role="status"></span></div>
+  <div class="bar"><button class="go" data-do="run">Run</button>${e.check ? '<button data-do="check">Check it</button>' : ''}${ask ? `<label>${e.top ? 'The top (1 to 100)' : 'User types'} <input type="text"${e.words ? ' class="wide"' : ' inputmode="numeric"'} id="in-${e.id}" autocomplete="off"></label>` : ''}<button data-do="reset">Start over</button><span class="say" role="status"></span></div>
   ${e.top ? '<div class="sweep" hidden></div>' : ''}<pre class="out" role="log"></pre></div>`;
 }
 
@@ -194,7 +195,7 @@ let here = LESSONS[0].id;
 function show() {
   const at = Math.max(0, LESSONS.findIndex((l) => '#' + l.id === location.hash)), l = LESSONS[at], after = LESSONS[at + 1];
   here = l.id;
-  const demo = { id: l.id + '-demo', code: l.demo.code, label: l.title + ' example', top: l.demo.top, input: l.demo.top ? '73' : undefined };
+  const demo = { id: l.id + '-demo', code: l.demo.code, label: l.title + ' example', top: l.demo.top, input: l.demo.top ? '73' : l.demo.input };
   $('#main').innerHTML = `<section class="band"><div class="in split"><div><h2>${esc(l.title)}</h2><p class="lead">${esc(l.lead)}</p><dl>${l.points.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>
   <div>${editor(demo)}<p class="note">${esc(l.demo.note)}</p><details><summary>The same thing in Python</summary><pre>${esc(l.demo.python)}</pre></details></div></div></section>
   <section class="fixes band"><div class="in"><h2>Get unrugged</h2><p class="sub">Three broken programs. Run each one, read what went wrong, fix it, then press Check it.</p>${l.fixes.map((e) => exercise(e, 'h3')).join('')}</div></section>
@@ -207,6 +208,9 @@ function show() {
     redraw(id);
   }
   marks();
+  // On a phone the menu is wider than the screen, so bring this lesson's tab into it.
+  const tab = $('#tabs [aria-current]'), nav = $('nav');
+  nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
   run(demo.id);
 }
 
@@ -253,7 +257,10 @@ main.addEventListener('keydown', (ev) => {
   t.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
-$('#soon').innerHTML = COMING.map(([t, what, make], i) => `<li><span>${i + 3}</span><div><strong>${esc(t)}</strong>${esc(what)}. You build ${esc(make)}.</div></li>`).join('');
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+$('#count').textContent = `${WORDS[LESSONS.length + COMING.length]} lessons, ${WORDS[LESSONS.length].toLowerCase()} of them finished.`;
+$('#left').textContent = `${WORDS[COMING.length]} more lessons are planned. They are not written yet, so nothing here pretends to be a link.`;
+$('#soon').innerHTML = COMING.map(([t, what, make], i) => `<li><span>${i + LESSONS.length}</span><div><strong>${esc(t)}</strong>${esc(what)}. You build ${esc(make)}.</div></li>`).join('');
 addEventListener('hashchange', () => { show(); $('nav').scrollIntoView(); });
 const start = (data) => { load(data); show(); };
 const hot = window.claude?.hot;

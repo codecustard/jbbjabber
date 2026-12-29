@@ -30,7 +30,9 @@ for (const lesson of LESSONS) {
     const run = (code, input, liquidity) => start(code, { input, liquidity });
     check(`${ex.id} starts broken`, grade(ex, ex.code, run) !== null, true);
     check(`${ex.id} solution`, grade(ex, ex.solution, run), null);
+    if (ex.expect) check(`${ex.id} shows the right output`, start(ex.solution, { input: ex.input || '' }).output, ex.expect);
   }
+  check(`${lesson.id} example runs`, start(lesson.demo.code, { input: '73' }).error, null);
 }
 
 const read = (f) => fs.readFileSync(path.join(root, 'jodot', f + '.jbbj'), 'utf8');
