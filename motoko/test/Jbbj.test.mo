@@ -99,7 +99,6 @@ check("rotate x = 1", "", ?"rugged: can't rotate 'x', you never went allin (line
 check("shill 1 / 0", "", ?"rugged: divided by zero (line 1)");
 check("shill [1][1]", "", ?"rugged: index 1 but there's only 1 (line 1)");
 check("shill 1 + []", "", ?"rugged: can't do that with num and list (line 1)");
-check("shill [] == []", "", ?"rugged: can't compare a list with == (line 1)");
 check("ape 1 jb bj", "", ?"rugged: ape needs bullish or bearish, got num (line 1)");
 check("len()", "", ?"rugged: len takes 1 args, got 0 (line 1)");
 check("5(1)", "", ?"rugged: can't call a num (line 1)");

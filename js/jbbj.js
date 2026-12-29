@@ -10,7 +10,7 @@
     ('jb bj allin rotate shill cashout airdrop in degen cooked ape fade hodl paperhands btfd dyor ' +
       'and or not bullish bearish rekt fork as trust launch mint shader').split(' ')
   );
-  const MAX = { source: 1000000, text: 1000000, key: 1000, output: 200000, depth: 1500, trail: 8, calls: 2000, nesting: 60, packed: 16777216 };
+  const MAX = { source: 1000000, text: 1000000, key: 1000, output: 200000, depth: 1500, trail: 8, calls: 2000, nesting: 60, packed: 16777216, inside: 200 };
   const MAX_NUM = 2n ** 256n;
 
   class Fault extends Error {
@@ -32,58 +32,86 @@
     const inParen = () => nest[nest.length - 1] === 'paren';
     const digit = (c) => c >= '0' && c <= '9';
     const word = (c) => c !== undefined && /^[A-Za-z0-9_]$/.test(c);
-    while (i < cs.length) {
-      const c = cs[i];
-      if (c === '\n') {
-        if (!inParen()) add('nl');
-        line++; i++;
-      } else if (c === ';') { add('nl'); i++; }
-      else if (c === ' ' || c === '\t' || c === '\r') i++;
-      else if (digit(c)) {
-        const s = i;
-        while (i < cs.length && digit(cs[i])) if (++i - s > 77) bad('number too bullish');
-        if (cs[i] === '.' && cs[i + 1] !== undefined && digit(cs[i + 1])) {
-          i++;
-          while (i < cs.length && digit(cs[i])) if (++i - s > 77) bad('number too bullish');
-          if (word(cs[i])) bad("names can't start with a digit");
-          add('num', decimal(Number(cs.slice(s, i).join(''))));
-          continue;
-        }
-        if (word(cs[i])) bad("names can't start with a digit");
-        add('num', norm(BigInt(cs.slice(s, i).join(''))));
-      } else if (word(c)) {
-        const s = i;
-        while (word(cs[i])) i++;
-        const w = cs.slice(s, i).join('');
-        if (w === 'nfa') while (i < cs.length && cs[i] !== '\n') i++;
-        else if (KEYWORDS.has(w)) {
-          if (w === 'jb') nest.push('block');
-          else if (w === 'bj' && nest.length && !inParen()) nest.pop();
-          add('kw', w);
-        } else add('id', w);
-      } else if (c === '"') {
-        let s = '';
-        i++;
-        for (;;) {
-          if (i >= cs.length || cs[i] === '\n') bad('string never closed');
-          const d = cs[i++];
-          if (d === '"') break;
-          if (d !== '\\') { s += d; continue; }
-          if (i >= cs.length) bad('string never closed');
-          const e = { n: '\n', t: '\t', '"': '"', '\\': '\\' }[cs[i]];
-          if (e === undefined) bad('unknown escape \\' + cs[i]);
-          s += e; i++;
-        }
-        add('str', s);
-      } else {
-        const two = c + (cs[i + 1] || '');
-        if (['==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%='].includes(two)) { add('sym', two); i += 2; continue; }
-        if ('([{'.includes(c)) nest.push('paren');
-        else if (')]}'.includes(c)) { if (inParen()) nest.pop(); }
-        else if (!'+-*/%<>=,:.'.includes(c)) bad(`no idea what '${c}' is`);
-        add('sym', c); i++;
+    // The rest of a string. A template also stops after a {.
+    const text = (template) => {
+      let s = '';
+      for (;;) {
+        if (i >= cs.length || cs[i] === '\n') bad('string never closed');
+        const d = cs[i++];
+        if (d === '"' || (template && d === '{')) return s;
+        if (d !== '\\') { s += d; continue; }
+        if (i >= cs.length) bad('string never closed');
+        const e = { n: '\n', t: '\t', '"': '"', '\\': '\\', ...(template && { '{': '{', '}': '}' }) }[cs[i]];
+        if (e === undefined) bad('unknown escape \\' + cs[i]);
+        s += e; i++;
       }
-    }
+    };
+    // Everything up to the end, or in a template up to the } that closes it.
+    const run = (base) => {
+      while (i < cs.length) {
+        const c = cs[i];
+        if (base && c === '}' && nest.length <= base) return;
+        if (base && c === '\n') bad('string never closed');
+        if (c === '\n') {
+          if (!inParen()) add('nl');
+          line++; i++;
+        } else if (c === ';') { add('nl'); i++; }
+        else if (c === ' ' || c === '\t' || c === '\r') i++;
+        else if (digit(c)) {
+          const s = i;
+          while (i < cs.length && digit(cs[i])) if (++i - s > 77) bad('number too bullish');
+          if (cs[i] === '.' && cs[i + 1] !== undefined && digit(cs[i + 1])) {
+            i++;
+            while (i < cs.length && digit(cs[i])) if (++i - s > 77) bad('number too bullish');
+            if (word(cs[i])) bad("names can't start with a digit");
+            add('num', decimal(Number(cs.slice(s, i).join(''))));
+            continue;
+          }
+          if (word(cs[i])) bad("names can't start with a digit");
+          add('num', norm(BigInt(cs.slice(s, i).join(''))));
+        } else if (word(c)) {
+          const s = i;
+          while (word(cs[i])) i++;
+          const w = cs.slice(s, i).join('');
+          if (w === 'nfa') while (i < cs.length && cs[i] !== '\n') i++;
+          else if (KEYWORDS.has(w)) {
+            if (w === 'jb') nest.push('block');
+            else if (w === 'bj' && nest.length && !inParen()) nest.pop();
+            add('kw', w);
+          } else add('id', w);
+        } else if (c === '"') {
+          i++;
+          add('str', text(false));
+        } else if (c === '$' && cs[i + 1] === '"') {
+          // $"hp {x}" is short for ("hp " + (x) + "").
+          i += 2;
+          add('sym', '(');
+          add('str', text(true));
+          while (cs[i - 1] === '{') {
+            while (cs[i] === ' ') i++;
+            if (cs[i] === '}') bad('nothing between { and }');
+            add('sym', '+'); add('sym', '(');
+            nest.push('paren');
+            const depth = nest.length;
+            run(depth);
+            if (cs[i] !== '}') bad('string never closed');
+            nest.length = depth - 1;
+            i++;
+            add('sym', ')'); add('sym', '+');
+            add('str', text(true));
+          }
+          add('sym', ')');
+        } else {
+          const two = c + (cs[i + 1] || '');
+          if (['==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%='].includes(two)) { add('sym', two); i += 2; continue; }
+          if ('([{'.includes(c)) nest.push('paren');
+          else if (')]}'.includes(c)) { if (inParen()) nest.pop(); }
+          else if (!'+-*/%<>=,:.'.includes(c)) bad(`no idea what '${c}' is`);
+          add('sym', c); i++;
+        }
+      }
+    };
+    run(0);
     add('nl'); add('eof');
     return out;
   }
@@ -733,12 +761,23 @@
       return i < 0 || i >= n ? rug(`index ${i} but there's only ${n}`, line) : Number(i);
     };
 
-    const equal = (a, b, line) => {
+    const equal = (a, b, line, deep = 0) => {
       const t = typeOf(a);
       if (t !== typeOf(b)) return false;
-      if (a instanceof Coin) rug(`can't compare a ${t} with ==, use same(a, b)`, line);
       if (t === 'fork') return a === b;
-      if (t === 'list' || t === 'bag' || t === 'jb' || isPacked(a)) rug(`can't compare a ${t} with ==`, line);
+      if (t === 'jb') rug("can't compare a jb with ==, use same(a, b)", line);
+      // Lists, bags and minted things are equal if everything in them is.
+      if (a !== null && typeof a === 'object' && !(a instanceof Dec)) {
+        if (a === b) return true;
+        if (deep >= MAX.inside) rug('too many lists inside lists to compare', line);
+        const n = a instanceof Coin ? a.type.fields.length : a instanceof Map ? a.size : a.length;
+        if (a instanceof Coin ? a.type !== b.type : n !== (a instanceof Map ? b.size : b.length)) return false;
+        charge(n, line);
+        const both = (x, y) => equal(x, y, line, deep + 1);
+        if (a instanceof Coin) return a.type.fields.every((k) => both(a.v['$' + k], b.v['$' + k]));
+        if (a instanceof Map) return sortedKeys(a).every((k) => b.has(k) && both(a.get(k), b.get(k)));
+        return a.every((x, i) => (isPacked(a) ? x === b[i] : both(x, b[i])));
+      }
       if (t === 'num') return a === b || Number(a) === Number(b) && (isDec(a) || isDec(b));
       if (t === 'str' && a.length === b.length) charge(a.length / 8, line);
       return a === b;
@@ -1093,6 +1132,11 @@
       return s.split(sep);
     });
     native('find', 2, ([s, sub], l) => {
+      if (s instanceof Array) {
+        charge(s.length, l);
+        const at = s.findIndex((x) => typeOf(x) === typeOf(sub) && equal(x, sub, l));
+        return at < 0 ? null : at;
+      }
       asText(s, 'find', l);
       if (asText(sub, 'find', l) === '') return 0;
       charge((s.length * (sub.length + 1)) / 2, l);
@@ -1110,6 +1154,57 @@
     native('same', 2, ([a, b], l) => a === b || (typeOf(a) === typeOf(b) && isPlain(a) && equal(a, b, l)));
     native('dump', 2, ([m, k], l) => { asBag(m, 'dump', l).delete(asKey(k, l)); return m; });
     native('keys', 1, ([m], l) => { if (m instanceof Coin) return [...m.type.fields]; charge(asBag(m, 'keys', l).size, l); return sortedKeys(m); });
+
+    // New lists in order, smallest first. Equal ones stay as they were.
+    const ordered = (xs, keys, name, l) => {
+      const t = keys.length ? typeOf(keys[0]) : 'num';
+      if (t !== 'num' && t !== 'str') rug(`${name} needs nums or strs, got ${t}`, l);
+      const odd = keys.find((k) => typeOf(k) !== t);
+      if (odd !== undefined) rug(`${name} can't mix ${t} and ${typeOf(odd)}`, l);
+      charge(xs.length * Math.ceil(Math.log2(xs.length + 1)), l);
+      if (t === 'str') charge(keys.reduce((n, k) => n + k.length, 0) / 8, l);
+      const order = keys.map((_, i) => i).sort((i, j) => (keys[i] < keys[j] ? -1 : keys[i] > keys[j] ? 1 : i - j));
+      return order.map((i) => xs[i]);
+    };
+    native('sort', 1, ([xs], l) => {
+      if (isPacked(xs)) { charge(xs.length * Math.ceil(Math.log2(xs.length + 1)), l); return xs.slice().sort(); }
+      return ordered(asList(xs, 'sort', l), xs, 'sort', l);
+    });
+    native('sort_by', 2, ([xs, f], l) => {
+      const now = [...asList(xs, 'sort_by', l)];
+      if (!isJb(f)) rug(`sort_by needs a jb, got ${typeOf(f)}`, l);
+      return ordered(now, now.map((x) => call(f, [x], l)), 'sort_by', l);
+    });
+    native('reverse', 1, ([xs], l) => {
+      if (!isPacked(xs)) asList(xs, 'reverse', l);
+      charge(xs.length, l);
+      return xs.slice().reverse();
+    });
+    // Copies everything inside too. What was shared, or went in a circle, still does.
+    native('copy', 1, ([v], l) => {
+      const made = new Map();
+      const go = (x, deep) => {
+        if (x === null || typeof x !== 'object' || !(x instanceof Array || x instanceof Map || x instanceof Coin || isPacked(x))) return x;
+        if (made.has(x)) return made.get(x);
+        if (deep >= MAX.inside) rug('too many lists inside lists to copy', l);
+        charge(x instanceof Coin ? x.type.fields.length : x instanceof Map ? x.size : x.length, l);
+        if (isPacked(x)) { made.set(x, x.slice()); return made.get(x); }
+        const to = x instanceof Array ? [] : x instanceof Map ? new Map() : new Coin(x.type, {});
+        made.set(x, to);
+        if (x instanceof Array) for (const y of x) to.push(go(y, deep + 1));
+        else if (x instanceof Map) for (const [k, y] of x) to.set(k, go(y, deep + 1));
+        else for (const k of x.type.fields) to.v['$' + k] = go(x.v['$' + k], deep + 1);
+        return to;
+      };
+      return go(v, 0);
+    });
+    // Text with a set number of digits after the point: fixed(3.14159, 2) is "3.14".
+    native('fixed', 2, ([v, places], l) => {
+      asNum(v, 'fixed', l);
+      if (asWhole(places, 'fixed', l) < 0 || places > 20) rug('fixed needs 0 to 20 places', l);
+      const s = isDec(v) ? Number(v).toFixed(Number(places)) : String(v) + (places > 0 ? '.' + '0'.repeat(Number(places)) : '');
+      return /^-[0.]+$/.test(s) ? s.slice(1) : s;
+    });
 
     const math = (name, f) => native(name, 1, ([v], l) => {
       const r = f(Number(asNum(v, name, l)));

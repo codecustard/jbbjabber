@@ -1,4 +1,4 @@
-# JBBJabber, version 0.6 (draft)
+# JBBJabber, version 0.7 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -14,7 +14,7 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | Type | Written | Notes |
 |---|---|---|
 | `num` | `5`, `-2`, `0.5` | Whole numbers are exact, up to 2^256. Decimals are 64-bit |
-| `str` | `"gm\n"` | Escapes: `\n` `\t` `\"` `\\` |
+| `str` | `"gm\n"`, `$"hp {x}"` | Escapes: `\n` `\t` `\"` `\\`. See Text for `$` |
 | `bool` | `bullish`, `bearish` | The only values a condition accepts |
 | `rekt` | `rekt` | Nothing. Also what a missing bag key gives |
 | `list` | `[1, "two"]` | Shared, not copied, when passed around |
@@ -47,6 +47,12 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 
 `fade` and `cooked` may start the next line.
 
+## Text
+
+`$"hp {p.hp} of {top * 2}"` puts values inside text. Anything that gives a value works between `{` and `}`, on one line. For a real brace, write `\{` or `\}`. A plain `"..."` leaves braces alone.
+
+`fixed(3.14159, 2)` is `"3.14"`.
+
 ## Packed lists
 
 ```
@@ -71,7 +77,7 @@ rotate p.hp -= 5
 
 - The fields are fixed. Reading or changing one that doesn't exist is an error, with a guess at what you meant.
 - `type(p)` is `"Player"`. `keys(p)` and `airdrop` give the field names in order.
-- `==` between two of them is an error. `same(a, b)` asks if they are the very same one.
+- `==` is bullish if they have the same type and equal fields. `same(a, b)` asks if they are the very same one.
 
 ## Hints
 
@@ -128,15 +134,22 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 - `a.b` is `a["b"]`, for bags, minted values and forks.
 - `+` with a string on either side joins them as text.
-- `==` compares numbers, strings, bools and `rekt`. Different types are never equal. Comparing two lists, bags or functions is an error.
+- `==` compares what's inside, so `[1, [2]] == [1, [2]]` is bullish. Different types are never equal. Comparing two functions is an error; use `same`.
 
 ## Builtins
 
-`type` `str` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip` · `rgb` `red` `green` `blue`
+`type` `str` `fixed` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` `sort` `sort_by` `reverse` `copy` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip` · `rgb` `red` `green` `blue`
 
 `rgb(1.0, 0.5, 0.0)` makes a color, a whole number like `16744448`. `red`, `green` and `blue` take one apart again.
 
 `coinflip(lo, hi)` includes both ends. `floor` and `round` give whole numbers.
+
+`sort(xs)`, `sort_by(xs, f)`, `reverse(xs)` and `slice` make new lists and leave `xs` alone.
+
+- `sort` takes all numbers or all strings, smallest first. Strings go by character code, so `"B"` comes before `"a"`.
+- `sort_by` sorts by what `f(x)` cashes out, which has to be a number or string. Equal ones keep their order.
+- `copy(x)` copies everything inside too. `slice(xs, 0, len(xs))` copies only the list itself.
+- `find` gives the position in a string or list, or `rekt`.
 
 ## Errors
 
@@ -158,7 +171,7 @@ rugged: divided by zero (line 2 of lib, from your line 2)
 
 ## Differences between versions
 
-- The Motoko version is at 0.1: no decimals, packed lists, hints, shaders, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
+- The Motoko version is at 0.1: no `$` text, sorting, copying, comparing lists, decimals, packed lists, hints, shaders, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.
 - `sin` and `cos` may differ in the last digits between machines. This has to be fixed before version 1.

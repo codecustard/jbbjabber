@@ -98,6 +98,7 @@ const REF = [
   ]],
   ['From the browser', [
     ['every_frame(f)', 'Calls f(dt) every frame. dt is the time since the last one, in seconds.'],
+    ['after(seconds, f)', 'Calls f() once, that much later. For another go, have f call after again.'],
     ['key(name)', 'Is it held down? "left", "right", "up", "down" or "action" (space).'],
     ['pressed(name)', 'Like key, but only on the frame it went down. A tap counts as "action".'],
     ['pointer()', 'The mouse or finger, as a bag with x, y and down.'],
@@ -118,6 +119,11 @@ const REF = [
     ['0.5', 'Decimals. 7 / 2 is still 3, and 7.0 / 2 is 3.5.'],
     ['mint Player(x, y, hp = 3)', 'A new type. Player(10, 20) makes one, and p.hp reads a field. A misspelled field is an error.'],
     ['shader glow(x, y) jb ... bj', 'Works out the color of one pixel and cashes out rgb(red, green, blue), each from 0.0 to 1.0. Numbers and maths only. For looks, never for scores or rules.'],
+    ['$"hp {p.hp}"', 'Puts values inside text. Any maths or call works between { and }.'],
+    ['sort(xs), sort_by(xs, f)', 'A new list, smallest first. sort_by(xs, jb (p) cashout -p.score bj) puts the best on top.'],
+    ['a == b', 'Lists, bags and minted things are equal if everything in them is. same(a, b) asks if they are the very same one.'],
+    ['copy(x)', 'A full copy, with everything inside copied too.'],
+    ['fixed(3.14159, 2)', 'Text with a set number of digits: 3.14.'],
     ['jb f(a: whole): decimal', 'Hints. They catch mistakes and make maths faster. whole, decimal, str, bool, list, bag, or a minted type.'],
     ['wholes(100), decimals(100)', 'Fixed-length lists of numbers that take less memory.'],
     ['jb f(a, b = 2) ... bj', 'Arguments can have defaults.'],
@@ -160,8 +166,14 @@ const button = (k, what, l, c) => {
   return k;
 };
 const gpu = makeGpu(320, 240);
+let clock = 0, later = []; // game time, and what after() is waiting to call
 const natives = {
   every_frame: [1, ([f], l, c) => { frame = c.jb(f, 'every_frame', l); return null; }],
+  after: [2, ([secs, f], l, c) => {
+    if (later.length >= 1000) c.rug('too many things waiting', l);
+    later.push({ at: clock + Math.max(0, c.num(secs, 'after', l)), f: c.jb(f, 'after', l) });
+    return null;
+  }],
   screen: [1, ([list], l, c) => { if (c.list(list, 'screen', l).length !== 76800) c.rug('the screen needs 76800 pixels', l); px = list; return null; }],
   shade: [2, ([look, inputs], l, c) => {
     const s = c.shader(look, 'paint', l), given = c.list(inputs, 'paint', l);
@@ -213,6 +225,7 @@ let compiler = jbbjCompiler;
 try { compiler.build('return 1')(); } catch { compiler = null; }
 function boot() {
   cancelAnimationFrame(raf);
+  clock = 0; later = [];
   frame = px = null; paused = false; $('pause').textContent = 'Pause'; $('log').textContent = '';
   for (const k of BTN) keys[k] = fresh[k] = false;
   paint();
@@ -221,7 +234,7 @@ function boot() {
   $('stat').textContent = 'running';
   report(session);
   if (session.error) return void ($('stat').textContent = 'stopped');
-  if (!frame) return void ($('stat').textContent = 'finished');
+  if (!frame && !later.length) return void ($('stat').textContent = 'finished');
   last = performance.now();
   raf = requestAnimationFrame(tick);
 }
@@ -230,7 +243,19 @@ function tick(now) {
   if (paused) return;
   const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  const t0 = performance.now(), r = session.callAgain(frame, [jbbj.decimal(dt)]);
+  const t0 = performance.now();
+  let r = { output: '', error: null, trail: [] };
+  clock += dt;
+  const due = later.filter((x) => x.at <= clock).sort((a, b) => a.at - b.at);
+  later = later.filter((x) => x.at > clock);
+  const calls = due.map((x) => [x.f, []]);
+  if (frame) calls.push([frame, [jbbj.decimal(dt)]]);
+  for (const [f, args] of calls) {
+    const before = r.output;
+    r = session.callAgain(f, args);
+    r.output = [before, r.output].filter(Boolean).join('\n');
+    if (r.error) break;
+  }
   blit();
   spent += performance.now() - t0; count++;
   for (const k of BTN) fresh[k] = false;
@@ -265,7 +290,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render'];
-const BUILT = new Set([...Object.keys(natives), ...'paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set([...Object.keys(natives), ...'sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';
