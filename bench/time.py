@@ -1,6 +1,7 @@
 # Times one program: python3 bench/time.py bench/programs/loops.py
 import importlib.util, json, sys, time
 
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("program", sys.argv[1])
 program = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(program)
