@@ -7,6 +7,7 @@ const path = require('path');
 const at = (...p) => path.join(__dirname, '..', ...p);
 const FILES = ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'jodot/play.js', 'jodot/check.js'];
 const modules = Object.fromEntries(['render', 'jbbjodot', 'bags', 'moon', 'pong', 'night', 'spin', 'digits', 'pixels', 'sounds', 'tiny'].map((n) => [n, fs.readFileSync(at('jodot', `${n}.jbbj`), 'utf8')]));
+for (const n of ['jbbj3d', 'jbbjlender', 'stall']) modules[n] = fs.readFileSync(at('lender', `${n}.jbbj`), 'utf8');
 modules.jbbjtorch = fs.readFileSync(at('torch/jbbjtorch.jbbj'), 'utf8');
 // The same way a page loads them, so this works in any engine.
 const LOAD = `var self = globalThis; ${FILES.map((f) => fs.readFileSync(at(f), 'utf8')).join('\n')}\n`;
@@ -28,7 +29,7 @@ if (require.main !== module) return;
   same('interpreter and compiler', here(false, 30), short);
 
   const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { play, inputs, robot } = require('../jodot/play.js');
-  for (const name of ['bags', 'moon', 'pong', 'night', 'spin', 'digits', 'pixels', 'sounds', 'tiny']) {
+  for (const name of ['bags', 'moon', 'pong', 'night', 'spin', 'stall', 'digits', 'pixels', 'sounds', 'tiny']) {
     const saved = { best: 3 }, host = { gpu: () => true, save: (k, v) => { saved[k] = v; }, load: (k) => saved[k] };
     const a = play({ jbbj, compiler, code: modules[name], modules, host }), hand = robot(99);
     for (let i = 0; i < 2000 && a.alive(); i++) { if (a.tick(hand(i)).error) break; if (i % 3) a.draw(); }

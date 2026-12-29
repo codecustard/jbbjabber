@@ -51,7 +51,7 @@ for (const game of ['blank', 'pong', 'bags']) {
   check(`game: ${game}`, error, null);
 }
 
-for (const more of ['./lane.js', './torch.js', './jodot.js', './bench.js', './calls.js', './guess.js']) {
+for (const more of ['./lane.js', './torch.js', './jodot.js', './bench.js', './calls.js', './guess.js', './lender.js']) {
   const r = require(more).check();
   passed += r.passed;
   failures.push(...r.failed);
