@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const at = (...p) => path.join(__dirname, '..', ...p);
-const FILES = ['js/shader.js', 'js/jbbj.js', 'js/compile.js', 'jodot/play.js', 'jodot/check.js'];
+const FILES = ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'jodot/play.js', 'jodot/check.js'];
 const modules = Object.fromEntries(['render', 'jbbjodot', 'bags', 'moon', 'pong', 'night', 'spin', 'digits', 'pixels', 'tiny'].map((n) => [n, fs.readFileSync(at('jodot', `${n}.jbbj`), 'utf8')]));
 // The same way a page loads them, so this works in any engine.
 const LOAD = `var self = globalThis; ${FILES.map((f) => fs.readFileSync(at(f), 'utf8')).join('\n')}\n`;
