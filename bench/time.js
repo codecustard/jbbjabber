@@ -39,7 +39,8 @@
   // The same program with the hints taken out.
   const HINT = /(?<=[\w)]): ?(whole|decimals?|wholes|num|str|bool|list|bag|Thing)\b/g;
   const unhinted = (code) => code.replace(HINT, '');
-  const hinted = (code) => unhinted(code) !== code;
+  // Rows where that says something. In training the maths is all in JBBJTorch, which keeps its hints.
+  const hinted = (name, code) => name !== 'training' && unhinted(code) !== code;
 
   // Text has to match. A decimal may differ in its last digits, because exp and log do.
   const alike = (a, b) => {

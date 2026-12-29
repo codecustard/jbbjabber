@@ -7,7 +7,7 @@ function check() {
   const failed = [];
   for (const name of NAMES) {
     const want = measure('js', name, kit.program(name, 'js'), kit, twice).answer, code = kit.program(name, 'jbbj');
-    for (const lang of hinted(code) ? ['jbbj', 'plain'] : ['jbbj']) {
+    for (const lang of hinted(name, code) ? ['jbbj', 'plain'] : ['jbbj']) {
       let got;
       try { got = measure(lang, name, code, kit, twice).answer; } catch (e) { got = e.message; }
       if (alike(want, got)) passed++; else failed.push(`bench: ${name}, ${lang}\n  got  ${got}\n  want ${want}`);

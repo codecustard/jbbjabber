@@ -5,6 +5,6 @@ onmessage = ({ data: { lang, name } }) => {
   try {
     let compiler = jbbjCompiler;
     try { compiler.build('return 1')(); } catch { compiler = null; }
-    postMessage(jbbjBench.measure(lang, name, benchKit[lang][name], { jbbj, compiler, modules: benchKit.modules }));
+    postMessage(jbbjBench.measure(lang, name, benchKit[lang === 'js' ? 'js' : 'jbbj'][name], { jbbj, compiler, modules: benchKit.modules }));
   } catch (e) { postMessage({ error: String((e && e.message) || e) }); }
 };

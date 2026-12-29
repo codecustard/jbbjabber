@@ -30,7 +30,7 @@ const cc = find(['clang', 'gcc', 'cc'], ['--version']), py = find(['python3', 'p
 const LANGS = { // JavaScript first: the others have to match its answer
   js: (n) => sh(process.execPath, [__filename, '--one', 'js', n]),
   jbbj: (n) => sh(process.execPath, [__filename, '--one', 'jbbj', n]),
-  plain: (n) => (hinted(kit.program(n, 'jbbj')) && n !== 'training' ? sh(process.execPath, [__filename, '--one', 'plain', n]) : null),
+  plain: (n) => (hinted(n, kit.program(n, 'jbbj')) ? sh(process.execPath, [__filename, '--one', 'plain', n]) : null),
   python: (n) => (py ? sh(py[0], [here('time.py'), here('programs', `${n}.py`)]) : null),
   c: (n) => {
     if (!cc) return null;
