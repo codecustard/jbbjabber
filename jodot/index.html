@@ -354,7 +354,9 @@ const start = async (data) => {
       src[f] = (await r.text()).trimEnd() + '\n';
     }));
   } catch (e) { $('log').innerHTML = '<b>The games did not load. Reload the page to try again.</b>'; return; }
-  pick(GAMES.some((x) => x[0] === s?.game) ? s.game : 'bags');
+  // jodot/#moon opens that game.
+  const asked = location.hash.slice(1);
+  pick([asked, s?.game].find((g) => GAMES.some((x) => x[0] === g)) || 'bags');
 };
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ game, edits }));

@@ -12,6 +12,9 @@ for (const [name, files] of Object.entries(pages)) {
   // Some hosts only serve file types they know, so programs ship as .txt.
   for (const f of files) fs.copyFileSync(at(f), at('dist', name, path.basename(f).replace(/\.jbbj$/, '.txt')));
 }
+// The front page, which plays a recording with the files in jodot/.
+for (const f of ['index.html', 'run.js', 'card.png']) if (fs.existsSync(at('site', f))) fs.copyFileSync(at('site', f), at('dist', f));
+fs.writeFileSync(at('dist/.nojekyll'), '');
 // What the games should give, for the page's "Check this device".
 fs.writeFileSync(at('dist/jodot/expected.js'), `var jodotExpected = ${JSON.stringify(Object.fromEntries(require('./tests/same.js').here(true)))};\n`);
-console.log('dist/learn and dist/jodot are ready');
+console.log('dist is ready: the front page, dist/jodot and dist/learn');

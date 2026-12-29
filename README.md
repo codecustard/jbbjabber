@@ -2,14 +2,27 @@
 
 **Finally, jibber-jabber that compiles.**
 
+[![To the moon, a platformer written in JBBJabber](site/card.png)](https://codecustard.github.io/jbbjabber/)
+
+**[Play it in your browser](https://codecustard.github.io/jbbjabber/jodot/#moon)** · [Learn it from zero](https://codecustard.github.io/jbbjabber/learn/) · [The rules, on one page](SPEC.md)
+
 ```
-jb moon(bags)
-  allin x = bags * 100
-  shill "we are so early: " + x
-  cashout x
+airdrop day in 3 jb
+  shill $"day {day + 1}: we are so early"
 bj
 
-moon(5)
+degen jb
+  shill 100 / 0
+bj cooked why jb
+  shill $"ngmi. {why}"
+bj
+```
+
+```
+day 1: we are so early
+day 2: we are so early
+day 3: we are so early
+ngmi. rugged: divided by zero (line 6)
 ```
 
 JBBJabber (say "jibber-jabber", write `jbbj`) is a small programming language where `jb` opens a block and `bj` closes it. The keywords are a joke. The language is real: functions, closures, lists, maps, error handling, modules, a compiler, a game engine and a beginner course.
@@ -25,7 +38,7 @@ npm run fuzz
 npm run build
 ```
 
-`build` puts two web pages in `dist/`. Serve that folder with any static server, such as `npx serve dist`.
+`build` puts the website in `dist/`. Serve that folder with any static server, such as `npx serve dist`.
 
 ## What's here
 
@@ -36,6 +49,7 @@ npm run build
 | `js/` | Interpreter, compiler to JavaScript, and the `jbbj` command |
 | `motoko/` | The first version, for the Internet Computer. Still at version 0.1 |
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
+| `site/` | The front page |
 | `learn/` | A beginner course. 3 of 10 lessons so far |
 | `examples/` | Small programs |
 
