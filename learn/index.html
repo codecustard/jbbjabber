@@ -7,6 +7,8 @@
 <meta name="claude:search" content="An interactive beginner programming course for JBBJabber (jbbj), a joke language with crypto slang for keywords. Read a short lesson, edit and run code in the page, fix broken programs and pass checked builds. Loud yellow, red and black infomercial look. Similar to A Tour of Go, Rustlings or a code playground.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
+/* Show <= as the two keys you type, not as one symbol. */
+*{font-variant-ligatures:none}
 :root{color-scheme:light dark;--bg:light-dark(#fffdf5,#0b0b0f);--ink:light-dark(#0b0b0f,#fffdf5);--soft:light-dark(#55534a,#b9b6aa);--line:light-dark(#0b0b0f,#46464f);--card:light-dark(#fff,#16161c);--red:light-dark(#d00600,#ff5a4f);--yellow:#ffd60a;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -259,7 +261,7 @@ main.addEventListener('keydown', (ev) => {
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 $('#count').textContent = `${WORDS[LESSONS.length + COMING.length]} lessons, ${WORDS[LESSONS.length].toLowerCase()} of them finished.`;
-$('#left').textContent = `${WORDS[COMING.length]} more lessons are planned. They are not written yet, so nothing here pretends to be a link.`;
+$('#left').textContent = `${WORDS[COMING.length]} more ${COMING.length === 1 ? 'lesson is planned. It is' : 'lessons are planned. They are'} not written yet, so nothing here pretends to be a link.`;
 $('#soon').innerHTML = COMING.map(([t, what, make], i) => `<li><span>${i + LESSONS.length}</span><div><strong>${esc(t)}</strong>${esc(what)}. You build ${esc(make)}.</div></li>`).join('');
 addEventListener('hashchange', () => { show(); $('nav').scrollIntoView(); });
 const start = (data) => { load(data); show(); };

@@ -342,15 +342,115 @@ const LESSONS = [
       win: 'Counting things in a bag is behind word counts, vote tallies and top ten lists. Feed it a book and you have the most used words in the book.',
     },
   },
+  {
+    id: 'errors',
+    title: 'Getting cooked',
+    lead: 'Programs go wrong. Somebody types "lots" where a number should be, and everything stops. You can\'t prevent that, so good programs expect it and carry on.',
+    points: [
+      ['rugged: ...', 'means it broke while running. The message says what happened and on which line. Read it first, every time.'],
+      ['degen jb ... bj', 'tries something risky.'],
+      ['cooked e jb ... bj', 'comes right after, and only runs if the risky part broke. e is the message.'],
+      ['dyor test, "why"', 'breaks it on purpose if the test is bearish. Use it to stop bad numbers before they do damage.'],
+    ],
+    demo: {
+      code: 'jb share(coins, people)\n  dyor people > 0, "nobody to share with"\n  cashout coins / people\nbj\n\nairdrop word in ["4", "lots", "0", "5"] jb\n  degen jb\n    shill share(100, num(word))\n  bj cooked e jb\n    shill e\n  bj\nbj\nshill "still alive"',
+      python: 'def share(coins, people):\n    assert people > 0, "nobody to share with"\n    return coins // people\n\nfor word in ["4", "lots", "0", "5"]:\n    try:\n        print(share(100, int(word)))\n    except Exception as e:\n        print(e)\nprint("still alive")',
+      note: 'Two of the four broke, and the program carried on. Look at "lots": num doesn\'t complain, it just gives rekt, and line 2 breaks when it compares that with 0. Python stops at the conversion instead, and words its messages differently.',
+    },
+    fixes: [
+      {
+        id: 'errors-1', title: 'No seatbelt', goal: 'It should print "no coins" and then "done".',
+        code: 'allin coins = 0\nshill 100 / coins\nshill "done"', solution: 'allin coins = 0\ndegen jb\n  shill 100 / coins\nbj cooked e jb\n  shill "no coins"\nbj\nshill "done"', tests: [{ out: 'no coins\ndone' }],
+        must: [[/\bdegen\b[\s\S]*100 \/ coins[\s\S]*\bcooked\b/, 'Keep 100 / coins, and catch it with degen and cooked.']],
+        hint: 'Put the risky line inside degen jb ... bj, and shill "no coins" inside cooked e jb ... bj.',
+      },
+      {
+        id: 'errors-2', title: 'One bad coin', goal: 'Skip the bad one and add up the rest. It should print "skipped one" and then 15.',
+        code: 'allin total = 0\ndegen jb\n  airdrop word in ["10", "moon", "5"] jb\n    rotate total += num(word)\n  bj\nbj cooked e jb\n  shill "skipped one"\nbj\nshill total', solution: 'allin total = 0\nairdrop word in ["10", "moon", "5"] jb\n  degen jb\n    rotate total += num(word)\n  bj cooked e jb\n    shill "skipped one"\n  bj\nbj\nshill total', tests: [{ out: 'skipped one\n15' }],
+        must: [[/\bdegen\b/, 'Keep the degen. It is only in the wrong place.']],
+        hint: 'When something breaks, everything left inside degen is skipped, and here that includes the rest of the loop. Put the loop outside and the degen inside.',
+      },
+      {
+        id: 'errors-3', title: 'Backwards research', goal: 'You can only sell coins you have. It should print 7 and then "blocked".',
+        code: 'jb sell(coins, amount)\n  dyor amount > coins, "not enough coins"\n  cashout coins - amount\nbj\n\nairdrop amount in [3, 50] jb\n  degen jb\n    shill sell(10, amount)\n  bj cooked e jb\n    shill "blocked"\n  bj\nbj', solution: 'jb sell(coins, amount)\n  dyor amount <= coins, "not enough coins"\n  cashout coins - amount\nbj\n\nairdrop amount in [3, 50] jb\n  degen jb\n    shill sell(10, amount)\n  bj cooked e jb\n    shill "blocked"\n  bj\nbj', tests: [{ out: '7\nblocked' }],
+        must: [[/\bdyor\b/, 'Keep the dyor. Its test is the problem.']],
+        hint: 'After dyor goes what has to be true for things to be fine, not what is wrong.',
+      },
+    ],
+    build: {
+      id: 'errors-build', title: 'The unruggable portfolio',
+      goal: 'The user types amounts with a space between them, and some are nonsense. Add up the good ones. An amount is only good if it is a number above 0. Say which ones you skipped.',
+      input: '10 moon 5 -3 20', words: true,
+      expect: 'skipped moon\nskipped -3\ntotal: 35\ngood ones: 3',
+      code: 'allin total = 0\nallin good = 0\n\nairdrop word in split(input(), " ") jb\n  nfa your code here\nbj\n\nshill "total: " + total\nshill "good ones: " + good',
+      solution: 'allin total = 0\nallin good = 0\n\nairdrop word in split(input(), " ") jb\n  degen jb\n    allin amount = num(word)\n    dyor amount > 0, "has to be above 0"\n    rotate total += amount\n    rotate good += 1\n  bj cooked e jb\n    shill "skipped " + word\n  bj\nbj\n\nshill "total: " + total\nshill "good ones: " + good',
+      tests: ['10 moon 5 -3 20', '1 2 3', 'wen lambo', '0 8 0', '-1 x 100 7 y'].map((s) => {
+        const words = s.split(' '), good = words.filter((w) => Number(w) > 0);
+        return { in: s, out: [...words.filter((w) => !good.includes(w)).map((w) => `skipped ${w}`), `total: ${good.reduce((n, w) => n + Number(w), 0)}`, `good ones: ${good.length}`].join('\n') };
+      }),
+      must: [[/\bdegen\b/, 'Catch the bad ones with degen and cooked.']],
+      hint: 'Inside the loop: a degen that turns the word into a number, checks with dyor that it is above 0, then adds it. A word that isn\'t a number becomes rekt, and comparing rekt with 0 breaks, so the same dyor catches both. The cooked part says what was skipped.',
+      win: 'Every form you have ever filled in does this. "Please enter a valid number" is a cooked block with manners.',
+    },
+  },
+  {
+    id: 'values',
+    title: 'Inside info',
+    lead: 'A function is a value, like a number or some text. You can put one in a box, hand it to another function, or get one back. It sounds like a trick. It is how most real programs are put together.',
+    points: [
+      ['double', 'without brackets is the function itself. double(5) runs it. Handing over double is a tip. Handing over double(5) is just 10.'],
+      ['jb (n) ... bj', 'is a function with no name, for when you only need it once.'],
+      ['map(xs, f)', 'makes a new list by running f on every item.'],
+      ['filter(xs, f)', 'makes a new list with only the items where f cashes out bullish.'],
+    ],
+    demo: {
+      code: 'jb double(n)\n  cashout n * 2\nbj\njb twice(f, x)\n  cashout f(f(x))\nbj\n\nshill twice(double, 5)\nshill twice(jb (n) cashout n + 1 bj, 5)\nshill map([1, 2, 3], double)\nshill filter([5, 50, 500], jb (n) cashout n > 10 bj)\n\njb counter()\n  allin count = 0\n  cashout jb ()\n    rotate count += 1\n    cashout count\n  bj\nbj\nallin next = counter()\nnext()\nshill next()',
+      python: 'def double(n):\n    return n * 2\ndef twice(f, x):\n    return f(f(x))\n\nprint(twice(double, 5))\nprint(twice(lambda n: n + 1, 5))\nprint(list(map(double, [1, 2, 3])))\nprint(list(filter(lambda n: n > 10, [5, 50, 500])))\n\ndef counter():\n    count = 0\n    def step():\n        nonlocal count\n        count += 1\n        return count\n    return step\nnext = counter()\nnext()\nprint(next())',
+      note: 'counter hands back a function that still remembers its own count, even though counter finished long ago. Programmers call that a closure.',
+    },
+    fixes: [
+      {
+        id: 'values-1', title: 'Too early', goal: 'Double every number. It should print [2, 4, 6].',
+        code: 'jb double(n)\n  cashout n * 2\nbj\n\nshill map([1, 2, 3], double(2))', solution: 'jb double(n)\n  cashout n * 2\nbj\n\nshill map([1, 2, 3], double)', tests: [{ out: '[2, 4, 6]' }],
+        must: [[/\bmap\s*\(/, 'Keep using map.']],
+        hint: 'double(2) runs right away and leaves you with 4. map wants the function, not an answer from it.',
+      },
+      {
+        id: 'values-2', title: 'Kept it to itself', goal: 'Keep only the prices above 10. It should print [50, 99].',
+        code: 'allin prices = [3, 50, 8, 99]\nshill filter(prices, jb (n) n > 10 bj)', solution: 'allin prices = [3, 50, 8, 99]\nshill filter(prices, jb (n) cashout n > 10 bj)', tests: [{ out: '[50, 99]' }],
+        must: [[/\bfilter\s*\(/, 'Keep using filter.']],
+        hint: 'A function with no name still has to cashout its answer.',
+      },
+      {
+        id: 'values-3', title: 'Shared wallet', goal: 'Each wallet should count its own coins, so it should print 1, 2 and then 1.',
+        code: 'allin count = 0\njb wallet()\n  cashout jb ()\n    rotate count += 1\n    cashout count\n  bj\nbj\n\nallin yours = wallet()\nallin mine = wallet()\nshill yours()\nshill yours()\nshill mine()', solution: 'jb wallet()\n  allin count = 0\n  cashout jb ()\n    rotate count += 1\n    cashout count\n  bj\nbj\n\nallin yours = wallet()\nallin mine = wallet()\nshill yours()\nshill yours()\nshill mine()', tests: [{ out: '1\n2\n1' }],
+        must: [[/shill yours\(\)\s+shill yours\(\)\s+shill mine\(\)/, 'Leave the last three lines alone. Fix wallet.']],
+        hint: 'There is one count and both wallets use it. Make it inside wallet, so every wallet gets a new one.',
+      },
+    ],
+    build: {
+      id: 'values-build', title: 'Do your own map and filter',
+      goal: 'Write map and filter yourself. my_map runs f on every item. my_filter keeps the items where f cashes out bullish. Both make a new list, and you can\'t use the built in ones.',
+      input: '5 120 30 400', words: true,
+      expect: '[10, 240, 60, 800]\n[120, 400]',
+      code: 'jb my_map(xs, f)\n  nfa your code here\nbj\n\njb my_filter(xs, f)\n  nfa your code here\nbj\n\nallin prices = my_map(split(input(), " "), num)\nshill my_map(prices, jb (p) cashout p * 2 bj)\nshill my_filter(prices, jb (p) cashout p >= 100 bj)',
+      solution: 'jb my_map(xs, f)\n  allin out = []\n  airdrop x in xs jb\n    push(out, f(x))\n  bj\n  cashout out\nbj\n\njb my_filter(xs, f)\n  allin out = []\n  airdrop x in xs jb\n    ape f(x) jb\n      push(out, x)\n    bj\n  bj\n  cashout out\nbj\n\nallin prices = my_map(split(input(), " "), num)\nshill my_map(prices, jb (p) cashout p * 2 bj)\nshill my_filter(prices, jb (p) cashout p >= 100 bj)',
+      tests: ['5 120 30 400', '1', '100 99 101', '7 7 7'].map((s) => {
+        const n = s.split(' ').map(Number);
+        return { in: s, out: `[${n.map((x) => x * 2).join(', ')}]\n[${n.filter((x) => x >= 100).join(', ')}]` };
+      }),
+      must: [[/^(?![\s\S]*\b(?:map|filter)\s*\()/, 'No built in map or filter. That is insider trading.'], [/\bmy_map\s*\([\s\S]*\bmy_filter\s*\(/, 'Keep both my_map and my_filter.']],
+      hint: 'Both start with an empty list and cash it out at the end. In between, loop over xs. my_map pushes f(x). my_filter pushes x, but only if f(x) is bullish.',
+      win: 'Look at the line that makes prices: it hands num, a function that comes with jbbj, to one you wrote. Yours works as well as the built in one.',
+    },
+  },
 ];
 LESSONS[1].build.code = LESSONS[1].demo.code;
 LESSONS[1].build.input = '73';
 LESSONS[1].build.solution = LESSONS[1].demo.code.replace(...LESSONS[1].build.solutionFrom);
 
 const COMING = [
-  ['Getting cooked', 'Handling errors', 'a portfolio that survives bad data'],
-  ['Inside info', 'Functions as values', 'your own map and filter'],
-  ['jbbj in jbbj', 'Final project', 'a small language, written in this one'],
+  ['The final project', 'Everything at once', 'something worth showing off'],
 ];
 
 // Runs an exercise. Returns null on a pass, or what went wrong.
