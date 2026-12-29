@@ -19,6 +19,7 @@ h2{font-size:clamp(32px,5vw,46px)}h3{font-size:22px}p{margin:0;max-width:68ch}
 button{font:700 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid #5d5d66;border-radius:6px;background:none;color:#fffdf5;cursor:pointer}
 button.go,a.go{background:var(--yellow);color:#0b0b0f;border-color:var(--yellow)}
 a.go{display:inline-flex;align-items:center;font:700 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;text-decoration:none}
+a.go[hidden]{display:none}
 :focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
 code,pre,textarea{font-variant-ligatures:none}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -220,7 +221,9 @@ const host = {
     a.href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }));
     a.download = file;
     $('model').hidden = false;
-    $('model-name').textContent = `${file}, ${Math.ceil(data.length / 1024)} KB`;
+    // Pages shown inside another one often can't save files.
+    a.hidden = self !== top;
+    $('model-name').textContent = `${file}, ${Math.ceil(data.length / 1024)} KB${a.hidden ? ". This view can't save files" : ''}`;
   },
   give(name, text) {
     $('given').hidden = false;
