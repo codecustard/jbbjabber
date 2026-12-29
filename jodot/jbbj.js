@@ -483,7 +483,7 @@
       } else return null;
       const all = declared(m, name);
       if (all.length) all[0].home = m;
-      return all.length === 1 && (all[0].s === 'allin' ? all[0].v && all[0].v.hint : !m.rotated.has(name)) ? all[0] : null;
+      return all.length === 1 && (all[0].s === 'allin' ? all[0].v && (all[0].v.hint || all[0].fixed !== undefined) : !m.rotated.has(name)) ? all[0] : null;
     };
     const find = (sc, name) => { while (sc && sc.name !== name) sc = sc.next; return sc && sc.v; };
     const isNative = (x, sc) => x.e === 'name' && !find(sc, x.name) && natives.has(x.name) && !hostNames.has(x.name) &&
@@ -496,6 +496,7 @@
           return typeof x.v === 'boolean' ? 'bool' : isDec(x.v) ? 'decimal' : typeof x.v === 'number' ? 'small' : null;
         case 'name': {
           const v = find(sc, x.name), st = v ? null : meaning(x, sc);
+          if (st && st.s === 'allin') x.global = st;
           return v ? v.t : st && st.s === 'allin' ? st.v.t : null;
         }
         case 'bin': {
@@ -508,6 +509,7 @@
         case 'index': {
           const a = type(x.a, sc), st = meaning(x, sc);
           type(x.i, sc);
+          if (st && st.s === 'allin') x.global = st;
           if (st) return st.s === 'allin' ? st.v.t : null;
           if (a === 'decimals') return 'decimal';
           if (a === 'wholes') return 'small';
@@ -615,7 +617,12 @@
       if (st.s === 'def' || st.s === 'mint') hints(st.def);
       if (st.s !== 'allin') continue;
       variable(st);
-      if (!st.hint) st.v.t = null;
+      // A top level number that never changes has a known type without a hint.
+      const n = st.x.e === 'neg' ? st.x.a : st.x;
+      if (!st.hint && n.e === 'lit' && (typeof n.v === 'number' || isDec(n.v)) && !file.rotated.has(st.name) && declared(file, st.name).length === 1) {
+        st.fixed = st.x === n ? Number(n.v) : isDec(n.v) ? -n.v : 0 - n.v;
+        st.v.t = isDec(n.v) ? 'decimal' : 'small';
+      } else if (!st.hint) st.v.t = null;
       else if (declared(file, st.name).length > 1) rug(`'${st.name}' has a type, so it can only be made once`, st.line);
     }
     // A variable's type depends on what's put in it, which depends on other
@@ -846,6 +853,8 @@
     const forked = new Set();
     const out = [], natives = new Map();
     let outSize = 0, steps = 0, depth = 0;
+    let lane = null; // for functions that also run as WebAssembly, see wasm.js
+    const packedList = (Kind, n) => (lane ? lane.list(Kind, n) : new Kind(n));
     // The calls we're in, outermost first, so errors can show the path.
     const callNames = [], callLines = [];
     let calls = 0;
@@ -1309,7 +1318,7 @@
         if (made.has(x)) return made.get(x);
         if (deep >= MAX.inside) rug('too many lists inside lists to copy', l);
         charge(x instanceof Coin ? x.type.fields.length : x instanceof Map ? x.size : x.length, l);
-        if (isPacked(x)) { made.set(x, x.slice()); return made.get(x); }
+        if (isPacked(x)) { const to = packedList(x.constructor, x.length); to.set(x); made.set(x, to); return to; }
         const to = x instanceof Array ? [] : x instanceof Map ? new Map() : new Coin(x.type, {});
         made.set(x, to);
         if (x instanceof Array) for (const y of x) to.push(go(y, deep + 1));
@@ -1354,11 +1363,11 @@
         const n = asWhole(v, name, l);
         if (n < 0 || n > MAX.packed) rug(`${name} needs a length from 0 to ${MAX.packed}`, l);
         charge(Number(n) / 8, l);
-        return new Kind(Number(n));
+        return packedList(Kind, Number(n));
       }
       if (!(v instanceof Array) && !isPacked(v)) rug(`${name} needs a length or a list, got ${typeOf(v)}`, l);
       charge(v.length, l);
-      const list = new Kind(v.length);
+      const list = packedList(Kind, v.length);
       for (let i = 0; i < v.length; i++) list[i] = fits(list, isPacked(v) ? unpack(v, i) : v[i], l);
       return list;
     });
@@ -1472,7 +1481,7 @@
         put(a, i, () => v, l);
       },
       // For code whose types are known. raw takes a decimal out of its box.
-      made, fit, SAFE, sin, cos, enterCall,
+      lane: null, home: null, made, fit, SAFE, sin, cos, enterCall,
       leaveCall() { calls--; },
       asShader: (f, n) => { f.def.shader = n; return f; },
       raw: (v) => (typeof v === 'number' ? v : v.v),
@@ -1481,6 +1490,7 @@
       divide(a, b, l) { const n = a / b; return n - n === 0 ? n : Number(arith('/', made(a), made(b), l)); },
       divideWhole: (a, b, l) => (b === 0 ? rug('divided by zero', l) : Math.trunc(a / b) + 0),
       modulo: (a, b, l) => (b === 0 ? rug('divided by zero', l) : a % b + 0),
+      remainder: (a, b, l) => (b === 0 ? rug('divided by zero', l) : a % b), // for decimals, where -0.0 isn't 0.0
       toobig: (l) => rug('number too bullish', l),
       toowhole: (l) => rug('number too bullish for a whole', l),
       setop: (a, i, v, op, l) => put(a, i, (old) => op(old, v, l), l),
@@ -1524,6 +1534,41 @@
       call4(f, a, b, c, d, l) { if (!enter(f, 4, l)) return call(f, [a, b, c, d], l); const r = f.fn(a, b, c, d); calls--; return r; },
       call5(f, a, b, c, d, e, l) { if (!enter(f, 5, l)) return call(f, [a, b, c, d, e], l); const r = f.fn(a, b, c, d, e); calls--; return r; },
     };
+    // Starts up the WebAssembly half of a program and adds what compiled code needs to use it.
+    function openLane({ bytes, sites, why, SLOT, room }) {
+      const arena = room();
+      if (!arena) return;
+      const { talk, calls: inside } = arena;
+      try {
+        const maths = { sin, cos, exp, log, atan2, rem: (a, b) => a % b };
+        R.lane = new WebAssembly.Instance(new WebAssembly.Module(bytes), { e: { memory: arena.memory, ...maths } }).exports;
+      } catch { return; } // some pages don't allow it
+      lane = arena;
+      const says = {
+        [why.WHOLE]: () => 'number too bullish for a whole', [why.BIG]: () => 'number too bullish', [why.ZERO]: () => 'divided by zero',
+        [why.INDEX]: (a, b) => `index ${a} but there's only ${b}`, [why.FIT]: (a) => `${a} doesn't fit in a wholes list`,
+        [why.LENGTH]: (a, b, name) => `${name} needs a length from 0 to ${MAX.packed}`,
+        [why.REKT]: (a, b, [name, hint]) => `${name} needs to cashout ${HINTS[hint]}, got rekt`,
+        [why.NOFOR]: (a, b, [name, t]) => `no ${name} for ${show(t === 'i' ? a : decimal(a))}`,
+      };
+      Object.assign(R, {
+        home: arena.buffer, back: arena.back,
+        before() { talk[SLOT.steps] = steps; talk[SLOT.limit] = liquidity; talk[SLOT.depth] = calls; talk[SLOT.heap] = arena.top; talk[SLOT.end] = arena.end; talk[SLOT.site] = -1; arena.used++; },
+        after() { steps = talk[SLOT.steps]; },
+        // It stopped. Gives the error it stopped with, or comes back if it only ran out of room.
+        stopped(e) {
+          const site = talk[SLOT.site];
+          if (!(e instanceof WebAssembly.RuntimeError) || site < 0) throw e;
+          const [code, line, more] = sites[site];
+          if (code === why.NOROOM) return;
+          steps = talk[SLOT.steps];
+          for (const to = talk[SLOT.depth]; calls < to; calls++) [, callLines[calls], callNames[calls]] = sites[inside[calls]];
+          if (code === why.BROKE) broke(line);
+          if (code === why.DEEP) throw new Fault('overleveraged: too much recursion', line);
+          rug(says[code](talk[SLOT.a], talk[SLOT.b], more), line);
+        },
+      });
+    }
     // Runs f, turning a fault into { error, line }.
     const guard = (f) => {
       try { f(); return { error: null, line: null, trail: [] }; } catch (e) {
@@ -1544,8 +1589,9 @@
       linked.shaders = shaders.check(linked, { rug, suggest });
       infer(linked, arity, hostNames);
       if (host.compiler) {
-        const js = host.compiler.toJS(linked, arity, hostNames);
+        const js = host.compiler.toJS(linked, arity, hostNames, host.fast !== false);
         R.types = linked.types;
+        if (linked.fast) openLane(linked.fast);
         host.compiler.build(js)(R)();
         return;
       }

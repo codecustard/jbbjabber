@@ -2,10 +2,13 @@
 // Locals become JavaScript variables, so the browser can optimise them. The
 // language rules (types, errors, step limit) live in the runtime it calls, R.
 (function (root) {
+  const wasm = typeof module !== 'undefined' ? require('./wasm.js') : root.jbbjWasm;
   const OPS = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'mod', '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
 
+  const MAX_CALLS = 2000; // as in jbbj.js
+
   // What the type pass in jbbj.js leaves on the tree, which isn't code.
-  const NOTES = new Set(['line', 't', 'v', 'hint', 'native', 'direct', 'home']);
+  const NOTES = new Set(['line', 't', 'v', 'hint', 'native', 'direct', 'home', 'global']);
   const isWhole = (t) => t === 'whole' || t === 'small';
   const isNumber = (t) => isWhole(t) || t === 'decimal';
   // The type a hinted variable is sure to have. Lists and text gain nothing from it.
@@ -37,8 +40,17 @@
   }
 
   // linked: the files, from the linker in jbbj.js. natives: builtin name -> argument count.
-  function toJS(linked, natives, hostNames) {
+  // fast: also write the functions that qualify as WebAssembly. That goes in linked.fast.
+  function toJS(linked, natives, hostNames, fast = true) {
     let id = 0;
+    const lane = new Map();
+    linked.fast = null;
+    if (fast && wasm) {
+      const { funcs, sites, skipped } = wasm.lower(linked.files, { weigh, steady });
+      // Without a loop there's nothing to win back the cost of going there.
+      if (funcs.some((f) => f.loops) && wasm.room()) funcs.forEach((f, i) => { if (f.loops) { lane.set(f.def, { ...f, i }); f.def.direct = true; } });
+      if (lane.size) linked.fast = { bytes: wasm.toWasm(funcs, MAX_CALLS), sites, skipped, why: wasm.why, SLOT: wasm.SLOT, room: wasm.room };
+    }
     const globals = new Set(), consts = [], fixed = new Map();
     const q = JSON.stringify;
     let file = linked.main;
@@ -75,7 +87,7 @@
       const nonzero = by && by.e === 'lit' && Number(by.v) !== 0;
       if (t === 'decimal') {
         if (op === '/' && !nonzero) return `divide(${a}, ${b}, ${l})`;
-        if (op === '%') return nonzero ? `(${a} % ${b})` : `modulo(${a}, ${b}, ${l})`;
+        if (op === '%') return nonzero ? `(${a} % ${b})` : `remainder(${a}, ${b}, ${l})`;
         return `((d = ${a} ${op} ${b}) - d === 0 ? d : toobig(${l}))`;
       }
       if (op === '/') return nonzero ? `(Math.trunc(${a} / ${b}) + 0)` : `divideWhole(${a}, ${b}, ${l})`;
@@ -191,6 +203,21 @@
     }
 
     const SCRATCH = 'let t, r, d, u;\n';
+    // name$do for a function that's also WebAssembly. That's used if everything it needs is
+    // made and every list is in the memory it can reach. Otherwise it's name$js.
+    function picks({ def, i, ret, params, outer, needs, undo }, name, args) {
+      const near = (js) => `${js}.buffer === home`, isList = (t) => t === 'w' || t === 'd';
+      const globs = [...needs].filter((x) => x.def !== def).map((x) => glob(x.name || x.def.name, x.home));
+      const extra = outer.map((g) => glob(g.name, g.home)), all = [...args, ...extra], lists = all.filter((_, k) => isList(params[k]));
+      const tests = ['lane !== null', ...def.defaults.flatMap((d, k) => (d ? [`${args[k]} !== undefined`] : [])), ...globs.map((g) => `${g} !== undefined`), ...lists.map(near)];
+      const give = all.map((js, k) => (isList(params[k]) ? `${js}.byteOffset - 8` : k >= args.length && params[k] === 'f' ? `raw(${js})` : js));
+      const again = `return ${name}$js(${args.join(', ')});`;
+      const saved = undo ? lists.map((js, k) => [`s${k}`, js]) : [];
+      const done = ret === 'v' ? 'null' : ret === 'b' ? 'got !== 0' : isList(ret) ? `back(${ret === 'd' ? 'Float64Array' : 'Int32Array'}, got, [${lists.join(', ')}])` : 'got';
+      return `const ${name}$do = (${args.join(', ')}) => {\nif (!(${tests.join(' && ')})) ${again}\n${saved.map(([s, js]) => `const ${s} = ${js}.slice();\n`).join('')}let got;\nbefore();\n` +
+        `try { got = lane.f${i}(${give.join(', ')}); } catch (e) { stopped(e); ${saved.map(([s, js]) => `${js}.set(${s}); `).join('')}${again} }\nafter();\nreturn ${done};\n};\n`;
+    }
+
     // split: the name of a top level function that's called directly. Its body goes in
     // name$do, which trusts its arguments and gives a decimal unboxed. name$go adds the
     // call to the path. What's left, the usual kind of function, checks and boxes.
@@ -218,7 +245,8 @@
         // It can only see top level names, so these can sit outside, where they never
         // change and the browser can count on them.
         // A module is written out at each fork, but these only once.
-        if (!fixed.has(split)) fixed.set(split, `const ${split}$do = ${whole};\n` +
+        const f = lane.get(def);
+        if (!fixed.has(split)) fixed.set(split, (f ? `const ${split}$js = ${whole};\n${picks(f, split, names)}` : `const ${split}$do = ${whole};\n`) +
           `const ${split}$go = (${[...names, 'line'].join(', ')}) => { enterCall(${q(def.name)}, line); const got = ${again}; leaveCall(); return got; };\n`);
         return `func(${head}, (${list}) => { ${checks}return ${known(def.returns) === 'decimal' ? `made(${again})` : again}; })`;
       }
@@ -368,7 +396,7 @@
     const body = before + block(file.ast, null, { top: true, main: true });
     linked.types = types;
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, raw, asDecimal, asWhole, divide, divideWhole, modulo, toobig, toowhole } = R, types = R.types;\n` +
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, lane, home, before, after, stopped, back, raw, asDecimal, asWhole, divide, divideWhole, modulo, remainder, toobig, toowhole } = R, types = R.types;\n` +
       `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}${[...fixed.values()].join('')}return () => { ${SCRATCH}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 
