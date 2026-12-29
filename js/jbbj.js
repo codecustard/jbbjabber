@@ -663,6 +663,57 @@
   const eitherDec = (a, b) => a instanceof Dec || b instanceof Dec;
   const cmp = (a, b) => eitherDec(a, b) && inside(a) === inside(a) && inside(b) === inside(b);
   const made = (n) => (whole1(n) ? new Dec(n) : n);
+  // ---- the same answers everywhere ----
+  //
+  // + - * / and sqrt give exactly the same answer on every device, but browsers
+  // each have their own sin and cos. These only use the first kind. The method and
+  // its numbers are from fdlibm, by Sun Microsystems, free to use with this notice.
+  const turn = (x) => { // x as a number of quarter turns, plus what's left as y0 + y1
+    if (x > 1e6 || x < -1e6) x %= 6.283185307179586;
+    const n = Math.floor(x * 0.6366197723675814 + 0.5);
+    const a = x - n * 1.5707963267341256, b = n * 6.077100506303966e-11, r = a - b;
+    const w = n * 2.0222662487959506e-21 - ((a - r) - b), y0 = r - w;
+    return [n & 3, y0, (r - y0) - w];
+  };
+  const sine = (x, y) => {
+    const z = x * x, v = z * x;
+    const r = 8.33333333332248946124e-3 + z * (-1.98412698298579493134e-4 + z * (2.75573137070700676789e-6 + z * (-2.50507602534068634195e-8 + z * 1.58969099521155010221e-10)));
+    return x - ((z * (0.5 * y - v * r) - y) + v * 1.66666666666666324348e-1);
+  };
+  const cosine = (x, y) => {
+    const z = x * x, h = 0.5 * z, w = 1 - h;
+    const r = z * (4.16666666666666019037e-2 + z * (-1.38888888888741095749e-3 + z * (2.48015872894767294178e-5 + z * (-2.75573143513906633035e-7 + z * (2.08757232129817482790e-9 + z * -1.13596475577881948265e-11)))));
+    return w + (((1 - w) - h) + (z * r - x * y));
+  };
+  const wave = (shift) => (x) => {
+    const [n, a, b] = turn(x), k = (n + shift) & 3, s = k & 1 ? cosine(a, b) : sine(a, b);
+    return k & 2 ? -s : s;
+  };
+  const sin = wave(0), cos = wave(1);
+
+  // Random numbers from a seed: the same seed gives the same numbers. This is sfc32.
+  function dice(seed) {
+    let n = BigInt.asUintN(64, BigInt(seed)), a = Number(n & 0xffffffffn) | 0, b = Number(n >> 32n) | 0, c = 0x6a62626a, d = 1;
+    const next = () => { // 0 to 4294967295
+      const t = (((a + b) | 0) + d) | 0;
+      d = (d + 1) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = (c << 21) | (c >>> 11);
+      c = (c + t) | 0;
+      return t >>> 0;
+    };
+    for (let i = 0; i < 15; i++) next();
+    // 0 to size - 1, all equally likely: throws away the few that would favor some.
+    return (size) => {
+      const big = size > 4294967296, all = big ? 9007199254740992 : 4294967296, fair = all - (all % size);
+      for (;;) {
+        const r = big ? (next() >>> 11) * 4294967296 + next() : next();
+        if (r < fair) return r % size;
+      }
+    };
+  }
+
   // Something minted: its type and its fields. Each field is stored under "$" + name.
   class Coin {
     constructor(type, v) { this.type = type; this.v = v; }
@@ -730,9 +781,11 @@
   const NEXT = { f: 'next' }, PAPERHANDS = { f: 'paperhands' }, BTFD = { f: 'btfd' };
 
   // host: { natives: { name: [arity, fn(args, line, check)] }, modules: { name: source },
-  //   prelude: a module to load first, random, compiler }
+  //   prelude: a module to load first, seed, compiler }
   function exec(prog, input, liquidity, host = {}) {
-    const random = host.random || Math.random, forked = new Set();
+    const seed = host.seed ?? Math.floor(Math.random() * 9007199254740992);
+    let roll = dice(seed);
+    const forked = new Set();
     const out = [], natives = new Map();
     let outSize = 0, steps = 0, depth = 0;
     // The calls we're in, outermost first, so errors can show the path.
@@ -1210,8 +1263,8 @@
       const r = f(Number(asNum(v, name, l)));
       return Number.isNaN(r) ? rug(`no ${name} for ${show(v)}`, l) : mkDec(r, l);
     });
-    math('sin', Math.sin);
-    math('cos', Math.cos);
+    math('sin', sin);
+    math('cos', cos);
     math('sqrt', Math.sqrt);
     const whole = (name, f) => native(name, 1, ([v], l) =>
 {
@@ -1242,9 +1295,13 @@
     packed('decimals', Float64Array);
     // A whole number from lo to hi, both included.
     native('coinflip', 2, ([lo, hi], l) => {
-      const a = Number(asWhole(lo, 'coinflip', l)), b = Number(asWhole(hi, 'coinflip', l));
-      return a > b ? rug('coinflip needs the small number first', l) : a + Math.floor(random() * (b - a + 1));
+      const a = asWhole(lo, 'coinflip', l), b = asWhole(hi, 'coinflip', l);
+      if (a > b) rug('coinflip needs the small number first', l);
+      if (typeof a === 'bigint' || typeof b === 'bigint' || b - a >= SAFE) rug("coinflip can't go that far", l);
+      return a + roll(b - a + 1);
     });
+    // From here on, coinflip gives the same numbers for the same seed.
+    native('seed', 1, ([n], l) => { roll = dice(asWhole(n, 'seed', l)); return null; });
     // A color is a whole number, 0xRRGGBB. These use 0.0 to 1.0 for each part.
     native('rgb', 3, (parts, l) => parts.reduce((n, p) => n * 256 + Math.round(Math.max(0, Math.min(Number(asNum(p, 'rgb', l)), 1)) * 255), 0));
     ['red', 'green', 'blue'].forEach((name, i) => native(name, 1, ([c], l) =>
@@ -1338,7 +1395,7 @@
         put(a, i, () => v, l);
       },
       // For code whose types are known. raw takes a decimal out of its box.
-      made, fit, SAFE,
+      made, fit, SAFE, sin, cos,
       asShader: (f, n) => { f.def.shader = n; return f; },
       raw: (v) => (typeof v === 'number' ? v : v.v),
       asDecimal: (v, who, l) => (typeof v === 'number' ? v : Number(fit(v, 'decimal', who, l))),
@@ -1426,7 +1483,7 @@
       const r = guard(() => call(f, args, null));
       return { output: out.join('\n'), steps, ...r };
     };
-    return { output: out.join('\n'), error, line, trail, steps, callAgain };
+    return { output: out.join('\n'), error, line, trail, steps, seed, callAgain };
   }
 
   function start(src, { input = '', liquidity = 1000000, ...host } = {}) {

@@ -4,7 +4,7 @@ const path = require('path');
 const at = (...p) => path.join(__dirname, ...p);
 const pages = {
   learn: ['learn/index.html', 'learn/lessons.js', 'js/shader.js', 'js/jbbj.js'],
-  jodot: ['jodot/index.html', 'js/shader.js', 'js/jbbj.js', 'js/compile.js', 'jodot/gpu.js', ...['jbbjodot', 'render', 'bags', 'pong', 'night', 'blank'].map((f) => `jodot/${f}.jbbj`)],
+  jodot: ['jodot/index.html', 'js/shader.js', 'js/jbbj.js', 'js/compile.js', 'jodot/gpu.js', 'jodot/play.js', 'jodot/check.js', ...['jbbjodot', 'render', 'bags', 'pong', 'night', 'blank'].map((f) => `jodot/${f}.jbbj`)],
 };
 fs.rmSync(at('dist'), { recursive: true, force: true });
 for (const [name, files] of Object.entries(pages)) {
@@ -12,4 +12,6 @@ for (const [name, files] of Object.entries(pages)) {
   // Some hosts only serve file types they know, so programs ship as .txt.
   for (const f of files) fs.copyFileSync(at(f), at('dist', name, path.basename(f).replace(/\.jbbj$/, '.txt')));
 }
+// What the games should give, for the page's "Check this device".
+fs.writeFileSync(at('dist/jodot/expected.js'), `var jodotExpected = ${JSON.stringify(Object.fromEntries(require('./tests/same.js').here(true)))};\n`);
 console.log('dist/learn and dist/jodot are ready');

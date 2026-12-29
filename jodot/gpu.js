@@ -1,4 +1,4 @@
-// Runs a jbbj shader over the whole screen, on the graphics card if there is one.
+// Runs a jbbj shader over the whole screen, on the graphics card.
 // The answer goes back into the game's own list of pixels, so shaders mix with
 // ordinary drawing in whatever order the game likes.
 (function (root) {
@@ -41,9 +41,8 @@
       return made;
     }
 
-    // px: W * H colors, changed in place. slow(x, y): the shader's answer from the
-    // processor, for when there's no graphics card. Returns whether it used one.
-    return function paint(shader, inputs, px, slow) {
+    // px: W * H colors, changed in place. Gives false if there's no graphics card.
+    function paint(shader, inputs, px) {
       const made = wake() && program(shader);
       if (made) {
         if (shader.under) {
@@ -60,12 +59,14 @@
           return true;
         }
       }
-      // Four by four blocks, or it would be far too slow.
-      const N = 4, out = [];
-      for (let y = 0; y < H; y += N) for (let x = 0; x < W; x += N) out.push(slow(x, y));
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px[y * W + x] = out[Math.floor(y / N) * (W / N) + Math.floor(x / N)];
       return false;
+    }
+    // What the browser calls it. Some won't say.
+    const name = () => {
+      const more = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      return gl ? gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '';
     };
+    return Object.assign(paint, { called: name });
   }
   root.makeGpu = makeGpu;
 })(self);

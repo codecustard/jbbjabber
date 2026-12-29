@@ -257,5 +257,10 @@
   {"group":"basics","needs":"v0.7","code":"shill fixed(3.14159, 2); shill fixed(5, 2); shill fixed(2.5, 0); shill fixed(-0.001, 2); shill fixed(7, 0); shill type(fixed(1, 1))\nfixed(1, 21)","output":"3.14\n5.00\n3\n0.00\n7\nstr","error":"rugged: fixed needs 0 to 20 places (line 2)"},
   {"group":"basics","needs":"v0.7","code":"shill find([5, 6, 7], 6); shill find([\"a\", [1]], [1]); shill find([1], 9); shill find([], 1); shill find(\"gm gm\", \"m\")","output":"1\n1\nrekt\nrekt\n1"},
   {"group":"basics","needs":"v0.7","code":"allin deep = []; airdrop i in 300 jb rotate deep = [deep] bj; shill deep == copy(deep)","error":"rugged: too many lists inside lists to copy (line 1)"},
-  {"group":"basics","needs":"v0.7","code":"allin a = [0]; airdrop i in 60 jb rotate a = [a, a] bj; shill len(copy(a))","output":"2"}
+  {"group":"basics","needs":"v0.7","code":"allin a = [0]; airdrop i in 60 jb rotate a = [a, a] bj; shill len(copy(a))","output":"2"},
+  {"group":"same everywhere","needs":"v0.8","code":"seed(42); allin a = [coinflip(1, 100), coinflip(1, 100), coinflip(1, 100)]; seed(42); shill a == [coinflip(1, 100), coinflip(1, 100), coinflip(1, 100)]; shill a; seed(-1); shill coinflip(0, 9007199254740990); seed(100000000000000000000); shill coinflip(5, 5)","output":"bullish\n[98, 41, 84]\n8062869885520543\n5"},
+  {"group":"same everywhere","needs":"v0.8","code":"seed(\"a\")","error":"rugged: seed needs a num, got str (line 1)"},
+  {"group":"same everywhere","needs":"v0.8","code":"coinflip(0, 9007199254740991)","error":"rugged: coinflip can't go that far (line 1)"},
+  {"group":"same everywhere","needs":"v0.8","code":"coinflip(1, 100000000000000000000)","error":"rugged: coinflip can't go that far (line 1)"},
+  {"group":"same everywhere","needs":"v0.8","code":"jb whole(x: decimal) cashout floor(x * 1000000000000000.0) bj; shill whole(sin(1)); shill whole(cos(1)); shill whole(sin(0.5)); shill whole(cos(1000000.5)); shill whole(sin(-2.5)); shill sin(0); shill cos(0)","output":"841470984807896\n540302305868139\n479425538604203\n989873155217704\n-598472144103957\n0.0\n1.0"}
 ]

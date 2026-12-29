@@ -120,7 +120,7 @@
         case 'bag': return `new Map([${x.kvs.map(([k, v]) => `[key(${sub(k)}, ${l}), ${sub(v)}]`).join(', ')}])`;
         case 'jb': return func(x.def, sc, x.line);
         case 'call': {
-          if (x.native && x.t && x.args.every((y) => isNumber(y.t)) && EASY.has(x.f.name)) return `Math.${x.f.name}(${x.args.map((y) => code(y, sc)).join(', ')})`;
+          if (x.native && x.t && x.args.every((y) => isNumber(y.t)) && EASY.has(x.f.name)) return `${x.f.name === 'sin' || x.f.name === 'cos' ? '' : 'Math.'}${x.f.name}(${x.args.map((y) => code(y, sc)).join(', ')})`;
           const args = x.args.map(sub);
           const js = isNative(sc, x.f) && natives.get(x.f.name) === args.length ? `N.${x.f.name}.run([${args.join(', ')}], ${l})`
             : args.length > 5 ? `call(${sub(x.f)}, [${args.join(', ')}], ${l})`
@@ -297,7 +297,7 @@
     const body = before + block(file.ast, null, { top: true, main: true });
     linked.types = types;
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, made, fit, SAFE, raw, asDecimal, asWhole, divide, divideWhole, modulo, toobig, toowhole } = R, types = R.types;\n` +
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, raw, asDecimal, asWhole, divide, divideWhole, modulo, toobig, toowhole } = R, types = R.types;\n` +
       `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}return () => { ${SCRATCH}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 

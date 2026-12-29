@@ -1,4 +1,4 @@
-# JBBJabber, version 0.7 (draft)
+# JBBJabber, version 0.8 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -138,11 +138,11 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 ## Builtins
 
-`type` `str` `fixed` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` `sort` `sort_by` `reverse` `copy` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip` · `rgb` `red` `green` `blue`
+`type` `str` `fixed` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` `sort` `sort_by` `reverse` `copy` · `wholes` `decimals` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `coinflip` `seed` · `rgb` `red` `green` `blue`
 
 `rgb(1.0, 0.5, 0.0)` makes a color, a whole number like `16744448`. `red`, `green` and `blue` take one apart again.
 
-`coinflip(lo, hi)` includes both ends. `floor` and `round` give whole numbers.
+`coinflip(lo, hi)` includes both ends. After `seed(42)` it gives the same numbers every time. `floor` and `round` give whole numbers.
 
 `sort(xs)`, `sort_by(xs, f)`, `reverse(xs)` and `slice` make new lists and leave `xs` alone.
 
@@ -169,9 +169,15 @@ rugged: divided by zero (line 2 of lib, from your line 2)
   in go, called on line 3
 ```
 
+## The same everywhere
+
+The same code with the same seed and inputs gives exactly the same results on every device. `sin`, `cos` and random numbers are worked out by jbbj itself, because browsers don't agree on them. Three things don't count: what a graphics card draws, `cycles()`, and exactly where the step and recursion limits hit, which differ between the interpreter and the compiler. Keep them out of scores and rules.
+
+JBBJodot runs games in ticks of 1/60 of a second, so a recording is just the code, the seed, the inputs and what `load` gave.
+
 ## Differences between versions
 
 - The Motoko version is at 0.1: no `$` text, sorting, copying, comparing lists, decimals, packed lists, hints, shaders, `a.b`, `mint`, default arguments, modules or maths builtins. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.
-- `sin` and `cos` may differ in the last digits between machines. This has to be fixed before version 1.
+- Only the JavaScript version has `seed` so far.

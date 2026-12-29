@@ -59,7 +59,7 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
     <div class="screen"><canvas id="screen" width="320" height="240" tabindex="0" aria-label="Game screen. Use the arrow keys and space, or drag."></canvas></div>
     <div class="pads" id="pads"><div>
       <button data-k="left" aria-label="Left"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M15 2v16L3 10z"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M5 2v16l12-8z"/></svg></button></div><div><button data-k="up" aria-label="Up"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M2 15h16L10 3z"/></svg></button><button data-k="down" aria-label="Down"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M2 5h16l-8 12z"/></svg></button><button class="act" data-k="action">Action</button></div></div>
-    <div class="bar"><button class="go" id="run">Run</button><button id="pause">Pause</button><button id="reset">Undo my edits</button><span class="stat" id="stat"></span></div>
+    <div class="bar"><button class="go" id="run">Run</button><button id="pause">Pause</button><button id="replay">Replay</button><button id="reset">Undo my edits</button><span class="stat" id="stat"></span></div>
     <pre class="log" id="log" role="log"></pre>
   </div>
   <div class="ed"><div class="tabs" role="group" aria-label="Files"><button id="tab-game" aria-pressed="true">Your game</button><button id="tab-jbbjodot" aria-pressed="false">Engine</button><button id="tab-render" aria-pressed="false">Renderer</button></div>
@@ -71,13 +71,17 @@ canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;touch
 .ref dl{margin:10px 0 0}.ref dl div{padding:9px 0;border-top:1px solid var(--line)}.ref dt{font:600 15px/1.5 var(--mono);overflow-wrap:anywhere}.ref dd{margin:0;color:var(--soft)}
 footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 </style>
-<section class="band"><div class="in"><h2>Everything it can do</h2><p style="margin-top:10px">The screen is 320 wide and 240 tall, with 0, 0 at the top left. A game calls every_frame once, and the engine runs your function about 60 times a second.</p><div class="ref" id="ref"></div></div></section>
+<section class="band"><div class="in"><h2>Everything it can do</h2><p style="margin-top:10px">The screen is 320 wide and 240 tall, with 0, 0 at the top left. A game calls every_frame once, and the engine runs your function 60 times a second.</p><div class="ref" id="ref"></div></div></section>
+<section class="band" style="padding-top:0"><div class="in"><h2>Same on every device</h2><p style="margin:10px 0 16px">A game played on one device should replay exactly on any other. This plays three games with a made-up player and compares the results with the ones they should give. It takes a few seconds.</p><button class="go" id="check">Check this device</button><pre class="log" id="checked" role="log" style="max-height:none;color:inherit"></pre></div></section>
 <footer class="band"><div class="in"><p>Your edits and high scores stay in this browser.</p></div></footer>
 
 <script src="shader.js"></script>
 <script src="jbbj.js"></script>
 <script src="compile.js"></script>
 <script src="gpu.js"></script>
+<script src="play.js"></script>
+<script src="check.js"></script>
+<script src="expected.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -97,7 +101,7 @@ const REF = [
     ['px[y * 320 + x]', 'The screen itself. Set any pixel to a color number, or to ink("red").'],
   ]],
   ['From the browser', [
-    ['every_frame(f)', 'Calls f(dt) every frame. dt is the time since the last one, in seconds.'],
+    ['every_frame(f)', 'Calls f(dt) 60 times a second. dt is always 1/60, so a game plays the same on every device.'],
     ['after(seconds, f)', 'Calls f() once, that much later. For another go, have f call after again.'],
     ['key(name)', 'Is it held down? "left", "right", "up", "down" or "action" (space).'],
     ['pressed(name)', 'Like key, but only on the frame it went down. A tap counts as "action".'],
@@ -129,6 +133,7 @@ const REF = [
     ['jb f(a, b = 2) ... bj', 'Arguments can have defaults.'],
     ['coin.x', 'Reads a field, or a bag key.'],
     ['coinflip(1, 6)', 'A random whole number from 1 to 6.'],
+    ['seed(42)', 'From here on, coinflip gives the same numbers every time. Good for daily levels.'],
     ['floor round abs min max', 'Rounding and comparing.'],
     ['sin cos sqrt', 'For circles, waves and distances.'],
     ['fork "jbbjodot"', 'Loads the engine. Read its code in the Engine tab.'],
@@ -143,78 +148,42 @@ $('burst').setAttribute('d', 'M' + pts.join('L') + 'Z');
 
 const cv = $('screen'), g = cv.getContext('2d');
 const shot = g.createImageData(320, 240), dots = new Uint32Array(shot.data.buffer);
-let px = null; // the game's own list of 76800 colors
-// The only drawing JavaScript does: copy that list to the screen.
+// The only drawing JavaScript does: copy the game's list of 76800 colors to the screen.
 function blit() {
+  const px = run && run.px;
   if (!px) return;
   for (let i = 0; i < 76800; i++) { const c = px[i]; dots[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255); }
   g.putImageData(shot, 0, 0);
 }
+const { BUTTONS, RATE } = jodot;
 const keys = {}, fresh = {}, ptr = { x: 160, y: 120, down: false };
-let audio = null, frame = null, game = null, session = null, last = 0, raf = 0, paused = false, view = 'game';
+let audio = null, game = null, run = null, raf = 0, paused = false, view = 'game';
+let tape = null, next = null; // the last game played, and its inputs while replaying it
 const mem = {};
-const store = (k, v) => {
-  const id = `jbbjodot:${game}:${k}`;
-  if (v === undefined) { try { mem[id] ??= JSON.parse(localStorage.getItem(id)); } catch {} return mem[id] ?? null; }
-  mem[id] = v;
-  try { localStorage.setItem(id, JSON.stringify(v)); } catch {}
-  return null;
-};
-const BTN = ['left', 'right', 'up', 'down', 'action'];
-const button = (k, what, l, c) => {
-  if (!BTN.includes(c.text(k, what, l))) c.rug(`${what} knows left, right, up, down and action, not "${k}"`, l);
-  return k;
-};
+const slot = (k) => `jbbjodot:${game}:${k}`;
 const gpu = makeGpu(320, 240);
-let clock = 0, later = []; // game time, and what after() is waiting to call
-const natives = {
-  every_frame: [1, ([f], l, c) => { frame = c.jb(f, 'every_frame', l); return null; }],
-  after: [2, ([secs, f], l, c) => {
-    if (later.length >= 1000) c.rug('too many things waiting', l);
-    later.push({ at: clock + Math.max(0, c.num(secs, 'after', l)), f: c.jb(f, 'after', l) });
-    return null;
-  }],
-  screen: [1, ([list], l, c) => { if (c.list(list, 'screen', l).length !== 76800) c.rug('the screen needs 76800 pixels', l); px = list; return null; }],
-  shade: [2, ([look, inputs], l, c) => {
-    const s = c.shader(look, 'paint', l), given = c.list(inputs, 'paint', l);
-    if (s.returns !== 'color') c.rug(`paint needs a shader that cashes out rgb, and ${s.name} doesn't`, l);
-    if (s.params.length < 2 || s.params[0] !== 'decimal' || s.params[1] !== 'decimal') c.rug(`paint needs ${s.name} to start with x and y`, l);
-    if (given.length !== s.params.length - 2) c.rug(`${s.name} needs ${s.params.length - 2} inputs after x and y, got ${given.length}`, l);
-    const numbers = given.map((v, i) => {
-      if (s.params[i + 2] === 'bool') return typeof v === 'boolean' ? Number(v) : c.rug(`${s.name} needs bullish or bearish for input ${i + 1}`, l);
-      return c.num(v, s.name, l);
-    });
-    if (px) gpu(s, numbers, px, (x, y) => c.call(look, [c.dec(x), c.dec(y), ...given], l));
-    return null;
-  }],
-  key: [1, ([k], l, c) => !!keys[button(k, 'key', l, c)]],
-  pressed: [1, ([k], l, c) => !!fresh[button(k, 'pressed', l, c)]],
-  pointer: [0, (_, l, c) => new Map([['x', c.dec(ptr.x)], ['y', c.dec(ptr.y)], ['down', ptr.down]])],
-  beep: [2, ([hz, secs], l, c) => {
-    const f = c.num(hz, 'beep', l), d = Math.min(2, Math.max(0.01, c.num(secs, 'beep', l)));
-    if (!audio || audio.state !== 'running') return null;
+const host = {
+  gpu,
+  load(k) { try { mem[slot(k)] ??= JSON.parse(localStorage.getItem(slot(k))); } catch {} return mem[slot(k)] ?? null; },
+  save(k, v) { mem[slot(k)] = v; try { localStorage.setItem(slot(k), JSON.stringify(v)); } catch {} },
+  beep(pitch, secs) {
+    if (!audio || audio.state !== 'running') return;
     const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
     o.type = 'square';
-    o.frequency.value = Math.min(8000, Math.max(20, f));
+    o.frequency.value = pitch;
     v.gain.setValueAtTime(0.06, t);
-    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + secs);
     o.connect(v).connect(audio.destination);
     o.start(t);
-    o.stop(t + d);
-    return null;
-  }],
-  save: [2, ([k, v], l, c) => {
-    c.text(k, 'save', l);
-    if (typeof v !== 'number' && typeof v !== 'string' && typeof v !== 'boolean') c.rug('save keeps a whole num, a str or a bool', l);
-    return store(k, v);
-  }],
-  load: [1, ([k], l, c) => store(c.text(k, 'load', l))],
+    o.stop(t + secs);
+  },
 };
 
 // ---- running ----
 
 let src = {}, edits = {};
 const codeOf = () => edits[game] ?? src[game];
+const status = (text) => { $('stat').textContent = text; };
 function report(r) {
   if (!r.output && !r.error) return;
   $('log').innerHTML = esc(r.output) + (r.error ? `${r.output ? '\n' : ''}<b>${esc(r.error)}</b>${r.trail.length ? '\n' + esc(jbbj.showTrail(r.trail)) : ''}` : '');
@@ -223,47 +192,51 @@ function report(r) {
 // If the page isn't allowed to make code, games still run, just slower.
 let compiler = jbbjCompiler;
 try { compiler.build('return 1')(); } catch { compiler = null; }
-function boot() {
+
+// Starts the game, or with a recording, plays that back.
+function boot(from = null) {
   cancelAnimationFrame(raf);
-  clock = 0; later = [];
-  frame = px = null; paused = false; $('pause').textContent = 'Pause'; $('log').textContent = '';
-  for (const k of BTN) keys[k] = fresh[k] = false;
+  paused = false; $('pause').textContent = 'Pause'; $('log').textContent = '';
+  for (const k of BUTTONS) keys[k] = fresh[k] = false;
   paint();
-  session = jbbj.start(codeOf(), { natives, modules: src, prelude: 'render', compiler, liquidity: 3e7 });
+  next = from && jodot.inputs(from);
+  run = jodot.play({ jbbj, compiler, modules: src, code: from ? from.code : codeOf(), seed: from ? from.seed : undefined,
+    loads: from && from.loads, host: from ? { gpu, beep: host.beep } : host });
+  if (!from) tape = run.tape;
+  $('replay').disabled = !run.alive();
   blit();
-  $('stat').textContent = 'running';
-  report(session);
-  if (session.error) return void ($('stat').textContent = 'stopped');
-  if (!frame && !later.length) return void ($('stat').textContent = 'finished');
-  last = performance.now();
-  raf = requestAnimationFrame(tick);
+  report(run.first);
+  status(run.first.error ? 'stopped' : run.alive() ? (from ? 'replaying' : 'running') : 'finished');
+  if (run.alive()) go();
 }
-let shown = 0, spent = 0, count = 0;
+function go() { last = performance.now(); owed = 1; raf = requestAnimationFrame(tick); }
+let last = 0, owed = 0, shown = 0, spent = 0, count = 0;
 function tick(now) {
   if (paused) return;
-  const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+  // Screens don't all refresh 60 times a second, so work out how many ticks are due.
+  // A device that can't keep up slows down instead of skipping.
+  owed = Math.min(4, owed + Math.max(0, now - last) * RATE / 1000);
   last = now;
   const t0 = performance.now();
-  let r = { output: '', error: null, trail: [] };
-  clock += dt;
-  const due = later.filter((x) => x.at <= clock).sort((a, b) => a.at - b.at);
-  later = later.filter((x) => x.at > clock);
-  const calls = due.map((x) => [x.f, []]);
-  if (frame) calls.push([frame, [jbbj.decimal(dt)]]);
-  for (const [f, args] of calls) {
-    const before = r.output;
-    r = session.callAgain(f, args);
-    r.output = [before, r.output].filter(Boolean).join('\n');
-    if (r.error) break;
+  let error = null, ran = 0;
+  for (; owed > 0.9 && !error && !(next && run.ticks >= tape.ticks); owed--) {
+    const held = (from) => BUTTONS.reduce((n, k, i) => n | (from[k] ? 1 << i : 0), 0);
+    const r = run.tick(next ? next() : { held: held(keys), fresh: held(fresh), x: ptr.x, y: ptr.y, down: ptr.down });
+    for (const k of BUTTONS) fresh[k] = false;
+    ran++;
+    report(r);
+    error = r.error;
   }
-  blit();
-  spent += performance.now() - t0; count++;
-  for (const k of BTN) fresh[k] = false;
-  report(r);
-  if (r.error) return void ($('stat').textContent = 'stopped');
-  if (now - shown > 700) { $('stat').textContent = `${(spent / count).toFixed(1)} ms a frame${compiler ? '' : ', not compiled'}`; shown = now; spent = count = 0; }
+  if (ran) blit();
+  spent += performance.now() - t0; count += ran;
+  if (next && run.ticks >= tape.ticks) return void status(run.hash() === tape.end ? 'replay matched exactly' : 'replay came out different');
+  if (error) { stopped(); return void status('stopped'); }
+  if (!run.alive()) return void status('finished');
+  if (now - shown > 700 && count) { status(`${next ? 'replaying, ' : ''}${(spent / count).toFixed(1)} ms a tick${compiler ? '' : ', not compiled'}`); shown = now; spent = count = 0; }
   raf = requestAnimationFrame(tick);
 }
+// Remembers how a game ended up, to compare its replay with.
+function stopped() { if (run && !next) tape.end = run.hash(); }
 
 // ---- input ----
 
@@ -272,7 +245,7 @@ const press = (k, on) => { if (on && !keys[k]) fresh[k] = true; keys[k] = on; };
 const NAMES = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', ' ': 'action' };
 cv.addEventListener('keydown', (e) => { const k = NAMES[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); wake(); press(k, true); } });
 addEventListener('keyup', (e) => { const k = NAMES[e.key]; if (k) press(k, false); });
-addEventListener('blur', () => BTN.forEach((k) => press(k, false)));
+addEventListener('blur', () => BUTTONS.forEach((k) => press(k, false)));
 const place = (e) => {
   const b = cv.getBoundingClientRect();
   ptr.x = Math.max(0, Math.min(320, ((e.clientX - b.left) / b.width) * 320));
@@ -290,7 +263,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render'];
-const BUILT = new Set([...Object.keys(natives), ...'sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set(['every_frame', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'save', 'load', ...'after sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';
@@ -334,12 +307,41 @@ $('games').addEventListener('click', (e) => { const b = e.target.closest('button
 for (const t of TABS) $('tab-' + t).onclick = () => look(t);
 $('run').onclick = () => { wake(); if (view !== 'game') look('game'); boot(); if (matchMedia('(pointer:fine)').matches) cv.focus({ preventScroll: true }); };
 $('pause').onclick = () => {
-  if (!frame || $('stat').textContent === 'stopped') return;
+  if (!run || !run.alive() || $('stat').textContent === 'stopped' || $('stat').textContent.startsWith('replay ')) return;
   paused = !paused;
   $('pause').textContent = paused ? 'Resume' : 'Pause';
-  if (!paused) { last = performance.now(); raf = requestAnimationFrame(tick); }
+  if (paused) cancelAnimationFrame(raf); else go();
 };
+$('replay').onclick = () => { wake(); stopped(); if (tape && tape.ticks) boot(tape); };
 $('reset').onclick = () => { delete edits[game]; pick(game); };
+
+// ---- check this device ----
+
+$('check').onclick = async () => {
+  const breathe = () => new Promise((f) => setTimeout(f, 30)), lines = [];
+  const say = (text) => { lines.push(text); $('checked').textContent = lines.join('\n'); return breathe(); };
+  if (run && run.alive() && !paused && !$('stat').textContent.startsWith('replay ')) $('pause').click();
+  $('check').disabled = true;
+  try {
+    await say('Checking...');
+    lines.length = 0;
+    let good = true;
+    for (const [name, got] of jodotCheck.run({ jbbj, compiler, modules: src })) {
+      const ok = got === jodotExpected[name];
+      good = good && ok;
+      await say(`${ok ? 'Same' : 'DIFFERENT'}: ${{ maths: 'maths', bags: 'Catch the coins', pong: 'Pong', night: 'Night swim, without a graphics card' }[name]}${ok ? '' : ` (${got}, not ${jodotExpected[name]})`}`);
+    }
+    // The graphics card only has to be close. It draws; it never decides anything.
+    let used = 0;
+    const counted = (...a) => { const ok = gpu(...a); if (ok) used++; return ok; };
+    const p = jodot.play({ jbbj, compiler, modules: src, code: src.night, seed: 1, host: { gpu: counted } }), t = performance.now();
+    for (let i = 0; i < 60; i++) p.tick();
+    const each = (performance.now() - t) / 60;
+    await say(used ? `Graphics card: working, ${each.toFixed(1)} ms a tick (${gpu.called() || 'unnamed'})` : `Graphics card: not available, so shaders are blocky. ${each.toFixed(1)} ms a tick`);
+    await say(good ? 'This device passes.' : 'This device does NOT give the same results.');
+  } catch (e) { await say(`The check broke: ${e.message}`); }
+  $('check').disabled = false;
+};
 
 const start = async (data) => {
   let s = data && data.edits ? data : null;
