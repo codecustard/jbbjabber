@@ -84,10 +84,21 @@ function typed() {
     () => `allin z = jb (y${hint()} = ${n(1)}) rotate ${pick(['a', 'b', 'i'])} ${op()} y; cashout a bj\nshill z()`,
   ])();
   const args = () => `${pick(['0', '1', '2', '5', '-7', '9007199254740991', '9007199254740993', '2.0', 'i'])}, ${pick(['1', '0.5', '2.0', '-3.25', '0', '1' + '0'.repeat(76), '"s"'])}, wholes([1, 2, 3]), decimals([1, 0.5, 9]), Q(1.5, 2)`;
+  // Loops that count, positions worked out from the counters, and calls between hinted functions.
+  const spot = () => pick(['u', 'v', 'u + v', 'u * k', 'u * k + v', 'u * v', 'u + 1', '(u * k) * v', '(u + v) * k', 'u * 2 + v', 'u - v', 'k', 'v * o + u', 'u * o']);
+  const deep = () => pick([
+    () => `rotate s += d[${spot()}] * ${pick(['1.5', 'd[' + spot() + ']', 'half(s)'])}`, () => `rotate w[${spot()}] ${pick(['=', '+=', '*='])} ${pick(['v', 'w[' + spot() + ']', 'twice(u, v)', 'k'])}`,
+    () => `rotate d[${spot()}] ${pick(['=', '+='])} ${pick(['s', 'u', 'half(u)', 'twice(v)'])}`, () => `ape ${pick(['u == v', 'v > 1', 's > 9.0'])} jb ${pick(['paperhands', 'btfd', 'cashout s', 'rotate s += 1', 'shill s'])} bj`,
+    () => `rotate ${pick(['k', 'u', 'v', 'o', 's'])} ${pick(['+=', '-='])} ${pick(['1', 'v', 'twice(u)'])}`, () => `shill [${spot()}, s, twice(${pick(['u', 'v', 'k', 's'])})]`,
+  ])();
+  const lines = () => Array.from({ length: 1 + rnd(2) }, deep).join('\n');
+  const grid = `jb twice(x: whole, y${hint()} = ${pick(['1', 'x * 2', '0.5'])}): ${pick(['whole', 'decimal', 'num'])} ape x > ${rnd(9)} jb cashout twice(x - 3${rnd(2) ? ', y' : ''}) bj; cashout x ${pick(['*', '+', '/'])} ${pick(['2', 'y'])} bj\n` +
+    `jb grid(w: wholes, d: decimals, k: whole, o: whole): decimal\nallin s = 0.0\nairdrop u in ${pick(['k', 'k', 'o', '3', 'len(w)'])} jb\n${lines()}\nairdrop v in ${pick(['k', 'k', '2', 'u'])} jb\n${lines()}\nbj\n${lines()}\nbj\ncashout s\nbj\n` +
+    Array.from({ length: 3 }, () => `degen jb shill grid(wholes(${pick(['9', '[1, 2, 3, 4]'])}), decimals([1, 0.5, 9, 2, 0, 3]), ${pick(['0', '1', '2', '3', '2', '-2', '9007199254740991'])}, ${pick(['1', '2', '3', '-1', '9007199254740991', '4503599627370497'])}) bj cooked e jb shill e bj\n`).join('');
   return `allin T: ${pick(['whole = 3', 'decimal = 2', 'decimal = 0.5'])}\njb half(v: decimal): decimal cashout v / 2 bj\n` +
     `jb t(i: whole, x: decimal, w: wholes, d: decimals, q: Q)${hint()}\nallin j = 1\nallin a = ${n(1)}\nallin b = ${n(1)}\nallin c = ${n(0)}\n` +
     `${Array.from({ length: 2 + rnd(6) }, () => line(2)).join('\n')}\ncashout ${n(2)}\nbj\n` +
-    Array.from({ length: 3 }, () => `degen jb shill t(${args()}) bj cooked e jb shill e bj\n`).join('');
+    Array.from({ length: 3 }, () => `degen jb shill t(${args()}) bj cooked e jb shill e bj\n`).join('') + grid;
 }
 
 const count = Number(process.argv[2]) || 20000;

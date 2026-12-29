@@ -482,6 +482,7 @@
         if (!m.launched.has(name)) return null;
       } else return null;
       const all = declared(m, name);
+      if (all.length) all[0].home = m;
       return all.length === 1 && (all[0].s === 'allin' ? all[0].v && all[0].v.hint : !m.rotated.has(name)) ? all[0] : null;
     };
     const find = (sc, name) => { while (sc && sc.name !== name) sc = sc.next; return sc && sc.v; };
@@ -529,6 +530,11 @@
             return null;
           }
           const st = meaning(x.f, sc);
+          // Sure to be this function, so the compiler can skip working out what it is.
+          if (st && st.s === 'def' && !st.def.shader && ts.length <= st.def.params.length && ts.length >= st.def.defaults.filter((d) => !d).length) {
+            x.direct = st;
+            st.def.direct = true;
+          }
           return st && st.s === 'mint' ? typeOfMint(st.def) : st && st.s === 'def' ? known(st.def.returns) : null;
         }
       }
@@ -586,6 +592,7 @@
             st.v = find(sc, target.name) || (own.length === 1 && own[0].s === 'allin' && own[0].v) || { hint: null, t: null };
             st.t = op ? mathType(st.v.t, t) : t;
             join(st.v, st.t);
+            st.v.rotated = true;
           }
         }
       }
@@ -1465,7 +1472,8 @@
         put(a, i, () => v, l);
       },
       // For code whose types are known. raw takes a decimal out of its box.
-      made, fit, SAFE, sin, cos,
+      made, fit, SAFE, sin, cos, enterCall,
+      leaveCall() { calls--; },
       asShader: (f, n) => { f.def.shader = n; return f; },
       raw: (v) => (typeof v === 'number' ? v : v.v),
       asDecimal: (v, who, l) => (typeof v === 'number' ? v : Number(fit(v, 'decimal', who, l))),
