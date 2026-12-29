@@ -102,7 +102,11 @@ int rem(int a, int b) { return a - b * (a / b); }`;
         }
         const one = () => { const [a] = takes(name, args, 1, l); return isNumber(a.t) ? a : rug(`${name} needs a num, got ${CALLED[a.t]}`, l); };
         switch (name) {
-          case 'sin': case 'cos': case 'sqrt': return { t: 'decimal', js: `${name}(${float(one())})` };
+          case 'sin': case 'cos': case 'sqrt': case 'exp': case 'log': return { t: 'decimal', js: `${name}(${float(one())})` };
+          case 'atan2': {
+            const [y, x] = takes(name, args, 2, l).map((v) => want(v, 'decimal', name, l));
+            return { t: 'decimal', js: `atan(${y}, ${x})` };
+          }
           case 'abs': { const a = one(); return { t: a.t, js: `abs(${a.js})` }; }
           case 'floor': { const a = one(); return a.t === 'whole' ? a : { t: 'whole', js: `int(floor(${a.js}))` }; }
           case 'round': { const a = one(); return a.t === 'whole' ? a : { t: 'whole', js: `int(floor(${a.js} + 0.5))` }; }
@@ -118,7 +122,7 @@ int rem(int a, int b) { return a - b * (a / b); }`;
             const [c] = takes(name, args, 1, l);
             return { t: 'decimal', js: `${want(c, 'color', name, l)}.${name[0]}` };
           }
-          default: return rug(`a shader can't use '${name}'${suggest(name, ['sin', 'cos', 'sqrt', 'abs', 'floor', 'round', 'min', 'max', 'rgb', 'red', 'green', 'blue'])}`, l);
+          default: return rug(`a shader can't use '${name}'${suggest(name, ['sin', 'cos', 'sqrt', 'exp', 'log', 'atan2', 'abs', 'floor', 'round', 'min', 'max', 'rgb', 'red', 'green', 'blue'])}`, l);
         }
       }
 
