@@ -1,9 +1,9 @@
-// The web framework, on a stand-in for a browser's page that keeps track of what was asked of it.
+// ReJabber, on a stand-in for a browser's page that keeps track of what was asked of it.
 const fs = require('fs'), path = require('path');
-const read = (f) => fs.readFileSync(path.join(__dirname, '../framework', f), 'utf8');
-const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { run } = require('../framework/bridge.js'), { html } = require('../framework/html.js');
+const read = (f) => fs.readFileSync(path.join(__dirname, '../rejabber', f), 'utf8');
+const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { run } = require('../rejabber/bridge.js'), { html } = require('../rejabber/html.js');
 
-const LIBRARY = Object.fromEntries(['site', 'pieces', 'dates'].map((n) => [n, read(`${n}.jbbj`)]));
+const LIBRARY = Object.fromEntries(['rejabber', 'pieces', 'dates'].map((n) => [n, read(`${n}.jbbj`)]));
 
 class El {
   constructor(tag, doc) { Object.assign(this, { tag, doc, kids: [], parent: null, attrs: {}, on: {}, own: '', cls: '', val: '' }); }
@@ -42,7 +42,7 @@ function open(code, more = {}) {
   const type = (el, s) => { el.val = s; el.on.input(); }, send = () => at.all('form')[0].on.submit({ preventDefault() {} });
   return { doc, at, rules, said, r, type, send, press: (el) => (el.attrs.type === 'submit' ? send() : el.on.click()) };
 }
-const P = 'fork "site" trust web\nfork "pieces"\nfork "dates" trust clock\n';
+const P = 'fork "rejabber" trust web\nfork "pieces"\nfork "dates" trust clock\n';
 // The page as text, looks included, for comparing.
 const tree = (el) => `${el.tag}${Object.entries(el.attrs).sort().map(([k, v]) => ` ${k}=${v}`).join('')}${el.val ? ` value=${el.val}` : ''}${el.disabled ? ' off' : ''}${el.checked ? ' ticked' : ''} ${el.doc.look(el.className)}[${el.own}${el.kids.map(tree).join('')}]`;
 
@@ -67,7 +67,7 @@ function check() {
 
   // ---- looks and settings come from a list ----
   const refused = (more) => open(`${P}page("a", jb () cashout text("x", ${more}) bj)`).said[0] || 'fine';
-  test('a color', refused('{"color": "red;background:url(x)"}'), 'rugged: color needs a color, like "#ffd60a" (line 174 of site, from your line 4)'.replace('174', /line (\d+)/.exec(refused('{"color": "red;background:url(x)"}'))[1]));
+  test('a color', refused('{"color": "red;background:url(x)"}'), 'rugged: color needs a color, like "#ffd60a" (line 174 of rejabber, from your line 4)'.replace('174', /line (\d+)/.exec(refused('{"color": "red;background:url(x)"}'))[1]));
   for (const bad of ['{"back": "url(https://a.example)"}', '{"size": "18px"}', '{"size": 100000}', '{"font": "Comic Sans"}', '{"position": "fixed"}', '{"constructor": 1}', '{"__proto__": 1}', '{"pad": [1, 2, 3]}', '{"wrap": 1}', '{"hover": {"hover": {}}}', '{"hover": 3}', '{"name": "a b"}', '{"name": "<b>"}', '{"keys": "evil"}', '{"limit": -1}', '{"alert": "yes"}', '{"onclick": "alert(1)"}', '{"style": "x"}', '{"tall": "calc(1px)"}']) test(`refuses ${bad}`, refused(bad) !== 'fine', true);
   test('a look', refused('{"color": "red", "size": 20, "pad": [1, 2], "phone": {"size": 12.5}, "hover": {"back": "#fff"}}'), 'fine');
 
@@ -149,7 +149,7 @@ function check() {
   const file = html('shill "</script><script>alert(1)</script>"', {}, { title: '<b>"x"</b>' });
   test('one script ends where it should', [file.match(/<\/script>/g).length, file.includes('<b>"x"'), /https?:\/\/(?!www\.w3\.org)/.test(file.split('<script type')[0])], [2, false, false]);
   // ---- the guide's examples ----
-  const examples = [...read('README.md').matchAll(/```\n(fork "site"[\s\S]*?)```/g)].map((m) => m[1]);
+  const examples = [...read('README.md').matchAll(/```\n(fork "rejabber"[\s\S]*?)```/g)].map((m) => m[1]);
   const buttons = (p, name) => p.at.all('button').filter((b) => b.textContent === name);
   test('the counter in the guide is counter.jbbj', examples[0], read('counter.jbbj'));
   const count = open(examples[0]);
@@ -180,7 +180,7 @@ function check() {
 
   // ---- state ----
   const said = (code) => open(P + code).said[0];
-  test('state outside', said('state(1)'), "dyor failed: state only works in a component, while it's being drawn (line 41 of site, from your line 4)".replace('41', /line (\d+) of site/.exec(said('state(1)'))[1]));
+  test('state outside', said('state(1)'), "dyor failed: state only works in a component, while it's being drawn (line 41 of rejabber, from your line 4)".replace('41', /line (\d+) of rejabber/.exec(said('state(1)'))[1]));
   test('state that comes and goes', /same state every time/.test((() => { const p = open(`${P}allin on = bullish\njb c() ape on jb allin a = state(1) bj; cashout button("b", jb () rotate on = not on bj) bj\npage("a", c)`); p.press(p.at.all('button')[0]); return p.said[0]; })()), true);
   test('and that comes later', /same state every time/.test((() => { const p = open(`${P}allin on = bearish\njb c() ape on jb allin a = state(1) bj; cashout button("b", jb () rotate on = not on bj) bj\npage("a", c)`); p.press(p.at.all('button')[0]); return p.said[0]; })()), true);
   const kinds = open(`${P}jb a() allin s = state(0); cashout button($"a{s.now}", jb () rotate s.now += 1 bj) bj\njb b() allin s = state(5); cashout button($"b{s.now}", jb () rotate s.now += 1 bj) bj\nallin on = bullish\njb c() ape on jb cashout [use(a), button("x", jb () rotate on = bearish bj)] bj; cashout [use(b), button("x", jb () bj)] bj\npage("a", c)`);

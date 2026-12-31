@@ -1,4 +1,4 @@
-nfa Keeps a web page matching a program's values. Components are plain functions that cash
+nfa ReJabber. Keeps a web page matching a program's values. Components are plain functions that cash
 nfa out a description of part of a page. After anything happens they're asked again, the
 nfa new description is compared with the last one, and only what's different is changed.
 nfa README.md is the guide. pieces.jbbj has buttons and so on, made with this.

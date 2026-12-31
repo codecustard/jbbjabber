@@ -1,4 +1,4 @@
-// The browser's side of site.jbbj: the only code that touches a real page.
+// The browser's side of rejabber.jbbj: the only code that touches a real page.
 // It takes a list of small changes and allows only what's named here, so nothing a
 // program or a visitor supplies can turn into markup, script or a stylesheet.
 (function (root) {

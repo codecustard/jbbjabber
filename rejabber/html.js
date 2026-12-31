@@ -1,10 +1,10 @@
-// Makes one HTML file out of a jbbj program that uses site.jbbj. It needs nothing else,
+// Makes one HTML file out of a jbbj program that uses rejabber.jbbj. It needs nothing else,
 // and the browser is told to refuse anything it didn't come with: no other scripts, no
 // connections, and nowhere to send a form.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const jbbj = require('../js/jbbj.js'), compile = require('../js/compile.js');
 const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8');
-const LIBRARY = Object.fromEntries(['site', 'pieces', 'dates'].map((n) => [n, read(`${n}.jbbj`)]));
+const LIBRARY = Object.fromEntries(['rejabber', 'pieces', 'dates'].map((n) => [n, read(`${n}.jbbj`)]));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23e10600'/%3E%3Cpath d='M12 9v14l12-7z' fill='%23fffdf5'/%3E%3C/svg%3E";
 

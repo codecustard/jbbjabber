@@ -1,4 +1,4 @@
-fork "site" trust web
+fork "rejabber" trust web
 fork "pieces"
 
 allin SMALL = {"size": 15, "pad": [12, 12], "back": "fog", "color": "ink", "hover": {"back": "line"}}

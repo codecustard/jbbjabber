@@ -1,6 +1,6 @@
-nfa Buttons, boxes and so on for site.jbbj, with looks that are fine as they are. Nothing
+nfa Buttons, boxes and so on for rejabber.jbbj, with looks that are fine as they are. Nothing
 nfa here is special: they're made with element, and your own can be too.
-fork "site"
+fork "rejabber"
 
 launch allin colors = {
   "ink": "#16150f", "soft": "#5c594e", "line": "#d9d5c7", "paper": "#ffffff", "fog": "#f3f2ec",

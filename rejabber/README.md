@@ -1,11 +1,9 @@
-# Web pages
+# ReJabber
 
 Make web pages out of your own components, in JBBJabber. A component is a function that says what part of a page looks like. When a value changes, only what's different on the page is updated.
 
-(It has no name yet. The module is called `site` for now.)
-
 ```
-fork "site" trust web
+fork "rejabber" trust web
 fork "pieces"
 
 jb counter()
@@ -22,13 +20,13 @@ page("Counter", counter)
 Make it one HTML file that works on its own:
 
 ```
-node js/cli.js page framework/counter.jbbj counter.html
+node js/cli.js page rejabber/counter.jbbj counter.html
 ```
 
 **Your own component**
 
 ```
-fork "site" trust web
+fork "rejabber" trust web
 fork "pieces"
 
 jb player(name)
@@ -61,7 +59,7 @@ page("Game", game)
 
 `todo.jbbj` and `careers.jbbj` are bigger examples.
 
-**How it works:** `site.jbbj` keeps a description of what's on the page. When something happens it asks the components for a new one, compares the two, and sends the browser a short list of changes. All of that is JBBJabber. `bridge.js` only carries out the list, checks it, and reports what was pressed or typed.
+**How it works:** `rejabber.jbbj` keeps a description of what's on the page. When something happens it asks the components for a new one, compares the two, and sends the browser a short list of changes. All of that is JBBJabber. `bridge.js` only carries out the list, checks it, and reports what was pressed or typed.
 
 **Next to React:** `compare/` has the same counter and the same list of 1,000 lines for both, and builds a page that times them. On our test machine React is about 3 times faster on the list, and up to 8 times when one line changes its own state. `still` halves the gap. For a page of normal size you won't notice either.
 
@@ -79,7 +77,7 @@ page("Game", game)
 | `card(things)` | A box around things |
 | `row(things)`, `column(things)` | Side by side, or on top of each other. A row wraps when it runs out of room |
 | `when(test, thing)` | Nothing, if `test` is `bearish` or `rekt` |
-| `element(tag, kids, look, set, does, key)` | From `site.jbbj`. What all of these are made with, for making others |
+| `element(tag, kids, look, set, does, key)` | From `rejabber.jbbj`. What all of these are made with, for making others |
 
 Something typed or ticked is only kept if your program keeps it. `fork "dates" trust clock` has `days_since(year, month, day)` and `today()`, by the visitor's own calendar.
 

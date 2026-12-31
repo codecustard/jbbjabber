@@ -22,7 +22,7 @@ for (const f of fs.readdirSync(folder)) {
   if (f.endsWith('.jbbj')) modules[f.slice(0, -5)] = fs.readFileSync(path.join(folder, f), 'utf8');
 }
 if (cmd === 'page') {
-  const { html } = require('../framework/html.js');
+  const { html } = require('../rejabber/html.js');
   delete modules[path.basename(file, '.jbbj')];
   let page;
   try { page = html(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
