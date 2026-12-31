@@ -1,0 +1,17 @@
+nfa Dates, by the visitor's own calendar.
+
+allin MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+launch jb date_text(year, month, day) cashout $"{MONTHS[month - 1]} {day}, {year}" bj
+
+nfa Days since the year 0, counting years from March so a leap day comes last.
+jb day_number(year, month, day)
+  allin y = year
+  ape month < 3 jb rotate y -= 1 bj
+  cashout 365 * y + y // 4 - y // 100 + y // 400 + ((month + 9) % 12 * 153 + 2) // 5 + day
+bj
+nfa How long ago a date was, by the visitor's own calendar.
+launch jb days_since(year, month, day)
+  allin now = clock()
+  cashout day_number(now[0], now[1], now[2]) - day_number(year, month, day)
+bj
+launch jb today() allin now = clock(); cashout date_text(now[0], now[1], now[2]) bj

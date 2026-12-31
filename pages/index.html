@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>JBBJabber page editor</title>
+<meta name="description" content="Write a web page in JBBJabber and watch it change as you type. Nothing to install.">
+<meta property="og:title" content="JBBJabber page editor">
+<meta property="og:description" content="Write a web page in JBBJabber and watch it change as you type. Nothing to install.">
+<meta property="og:url" content="https://codecustard.github.io/jbbjabber/pages/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800'%3E%3Crect width='800' height='800' rx='170' fill='%23ffd60a'/%3E%3Cg transform='translate(0 20)'%3E%3Cpath d='M210 150H590Q670 150 670 230V430Q670 510 590 510H330L215 610L235 508Q130 500 130 420V230Q130 150 210 150Z' fill='%230b0b0f'/%3E%3Crect x='262' y='262' width='54' height='86' rx='27' fill='%23fffdf5'/%3E%3Crect x='484' y='262' width='54' height='86' rx='27' fill='%23fffdf5'/%3E%3Crect x='318' y='404' width='164' height='26' rx='13' fill='%23fffdf5'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Show <= as the two keys you type, not as one symbol. */
+*{box-sizing:border-box;min-width:0;font-variant-ligatures:none}
+:root{color-scheme:light;--yellow:#ffd60a;--red:#c40d06;--ink:#0b0b0f;--code:#17171d;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+html,body{height:100%}
+body{margin:0;height:var(--tall,100dvh);display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);overflow:hidden;background:var(--code);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;background:var(--yellow)}
+header a{display:flex;align-items:center;gap:8px;color:inherit;font-weight:700;text-decoration:none}
+header svg{width:40px;height:36px}
+h1{font:inherit;margin:0}
+button,select{min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:6px;background:none;color:inherit;font:600 16px/1 Inter,system-ui,sans-serif;cursor:pointer}
+button.go{background:var(--ink);color:#fffdf5}
+select{padding-right:8px;background:#fffdf5}
+label{display:flex;align-items:center;gap:8px;font-weight:600}
+.do{display:flex;gap:8px;margin-left:auto}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
+.tabs{display:none}
+#left{display:grid;grid-template-rows:minmax(0,1fr) auto auto;background:var(--code);color:#fffdf5}
+.pad{position:relative;overflow:auto;overscroll-behavior:contain}
+.sheet{position:relative;display:grid;grid-template-columns:auto minmax(max-content,1fr);min-width:100%;width:max-content;min-height:100%;font:16px/1.6 var(--mono);tab-size:2}
+#nums{position:sticky;left:0;z-index:2;padding:12px 10px 40px 12px;background:var(--code);color:#8b8a97;text-align:right;user-select:none;white-space:pre}
+#nums .bad{color:#fff;background:var(--red);margin:0 -10px 0 -12px;padding:0 10px 0 12px}
+.text{position:relative}
+#paint,#code{margin:0;padding:12px 24px 40px 4px;font:inherit;letter-spacing:0;white-space:pre;tab-size:2}
+#paint{pointer-events:none;min-height:100%}
+#paint div{min-height:1.6em}#paint .bad{background:#7a0d09;margin:0 -24px 0 -4px;padding:0 24px 0 4px}
+#code{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;color:transparent;caret-color:var(--yellow);resize:none;overflow:hidden;outline:none}
+#code::selection{background:#3b5bdb99}
+.pad:focus-within{outline:2px solid #2f6bff;outline-offset:-2px}
+.k{color:#ffd60a;font-weight:600}.s{color:#8ce99a}.n{color:#8fc7ff}.c{color:#a19fae}.b{color:#ffb38a}
+#say{padding:12px 16px;background:var(--red);color:#fff;font:600 16px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
+#say small{display:block;margin-top:4px;font-size:14px;font-weight:400}
+#keys{display:none;gap:6px;padding:6px;background:#26262f;overflow-x:auto}
+#keys button{flex:none;min-width:44px;padding:0 10px;border:0;background:#43434f;font:600 17px/1 var(--mono)}
+#right{position:relative;background:#fff;border-left:2px solid var(--ink)}
+#right iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#right iframe.next{visibility:hidden}#right iframe.old{opacity:.45}
+#hint{position:absolute;inset:0;margin:0;padding:24px;color:#5c594e;font-size:17px;max-width:46ch}
+#hint code{font:.92em var(--mono);color:var(--ink)}
+[hidden]{display:none!important}
+dialog{max-width:380px;border:2px solid var(--ink);border-radius:8px;padding:20px;color:var(--ink)}
+dialog p{margin:0 0 16px}dialog div{display:flex;gap:8px;flex-wrap:wrap}dialog::backdrop{background:#0b0b0fb0}
+@media(max-width:760px){
+  body{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
+  header{gap:6px;padding:6px 8px}h1,label span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  label{flex:1 1 120px;order:1}select{width:100%;padding-left:8px}
+  .do{display:contents}.do button{order:3;padding:0 10px}#run{order:2;padding:0 20px}
+  .tabs{display:flex;order:3;flex:1 1 140px;border:2px solid var(--ink);border-radius:6px;overflow:hidden}
+  .tabs button{flex:1;min-height:40px;padding:0 6px;border:0;border-radius:0}.tabs button[aria-pressed=true]{background:var(--ink);color:#fffdf5}
+  #left,#right{grid-area:2/1;border:0}
+  body[data-tab=code] #right{visibility:hidden}body[data-tab=page] #left{visibility:hidden}body[data-tab=page] #right{z-index:1}
+  body[data-tab=code] #right iframe{visibility:hidden}
+}
+@media(pointer:coarse){#keys{display:flex}}
+</style>
+</head>
+<body data-tab="code">
+<header>
+  <a href="../" aria-label="JBBJabber, front page"><svg viewBox="0 0 600 520" aria-hidden="true"><g transform="translate(-100 -140)"><path d="M210 150H590Q670 150 670 230V430Q670 510 590 510H330L215 610L235 508Q130 500 130 420V230Q130 150 210 150Z" fill="#0b0b0f"/><rect x="262" y="262" width="54" height="86" rx="27" fill="#fffdf5"/><rect x="484" y="262" width="54" height="86" rx="27" fill="#fffdf5"/><rect x="318" y="404" width="164" height="26" rx="13" fill="#fffdf5"/></g></svg></a>
+  <h1>Page editor</h1>
+  <label><span>Start from</span><select id="starter"></select></label>
+  <div class="tabs" role="group" aria-label="Show"><button data-tab="code" aria-pressed="true">Code</button><button data-tab="page" aria-pressed="false">Page</button></div>
+  <div class="do"><button class="go" id="run">Run</button><button id="reset">Reset</button><button id="download">Download</button></div>
+</header>
+<section id="left" aria-label="Code">
+  <div class="pad"><div class="sheet"><div id="nums" aria-hidden="true"></div><div class="text"><div id="paint" aria-hidden="true"></div><textarea id="code" aria-label="Your program. Tab indents. To leave with the keyboard, press Escape, then Tab." spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div></div></div>
+  <div id="say" role="alert" hidden></div>
+  <div id="keys" role="group" aria-label="Keys that are hard to find on a phone"></div>
+</section>
+<section id="right" aria-label="Your page"><p id="hint"></p></section>
+<dialog id="sure" aria-labelledby="sure-what"><p id="sure-what"></p><div><button class="go" id="sure-yes">Reset it</button><button id="sure-no" autofocus>Keep mine</button></div></dialog>
+
+<script src="shader.js"></script>
+<script src="jbbj.js"></script>
+<script src="compile.js"></script>
+<script src="make.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), area = $('code'), right = $('right');
+const STARTERS = { empty: 'Empty', counter: 'Counter', todo: 'To-do list', careers: 'Careers' };
+const FROM = { empty: 'fork "rejabber" trust web\nfork "pieces"\n\n' };
+const WAIT = 350; // after the last key, in milliseconds
+const STEPS = 2e7; // for one press or one drawing. A page that needs more has a loop that never ends
+const text = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} didn't load`); return r.text(); };
+let which = null, sources = null;
+
+// ---- what's kept ----
+const load = (k) => { try { return localStorage.getItem(`pages:${k}`); } catch { return null; } };
+const save = (k, v) => { try { if (v === null) localStorage.removeItem(`pages:${k}`); else localStorage.setItem(`pages:${k}`, v); } catch {} };
+
+// ---- the page being made ----
+// It runs in a frame that counts as another site: it can't see this page, what's kept here,
+// or the internet. A new one loads out of sight and takes over when it works, so the last
+// good page stays up while the code is broken.
+let page = null, next = null, turn = 0, timer = 0, asked = 0;
+const said = (error, line, trail) => {
+  $('say').hidden = !error;
+  $('say').textContent = error || '';
+  if (trail) { const t = document.createElement('small'); t.textContent = trail; $('say').append(t); }
+  paint(typeof line === 'number' ? line : 0);
+  if (page) page.classList.toggle('old', Boolean(error));
+};
+const hint = (parts) => { $('hint').replaceChildren(...parts.map((p, i) => { if (i % 2 === 0) return p; const c = document.createElement('code'); c.textContent = p; return c; })); };
+const hash = async (s) => { const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); return btoa(String.fromCharCode(...b)); };
+async function build(inside) {
+  const p = jbbjPage.prepare(area.value, {}, { title: which === 'empty' ? 'page' : which }, sources, inside);
+  return p.page(...await Promise.all([hash(p.script), hash(p.css)]));
+}
+async function run() {
+  clearTimeout(timer);
+  if (!sources) return;
+  const mine = ++turn;
+  let html;
+  try { html = await build(STEPS); } catch (e) {
+    if (mine !== turn) return;
+    if (next) { next.remove(); next = null; }
+    if (!page) hint(['Your page shows up here once the code works.']);
+    return said(e.message, e.line, e.trail && jbbj.showTrail(e.trail));
+  }
+  if (mine !== turn) return;
+  if (next) next.remove();
+  next = document.createElement('iframe');
+  next.className = 'next';
+  next.title = 'Your page';
+  next.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox');
+  next.srcdoc = html;
+  right.append(next);
+}
+addEventListener('message', (e) => {
+  const from = next && e.source === next.contentWindow ? next : page && e.source === page.contentWindow ? page : null;
+  if (!from || typeof e.data !== 'object' || e.data === null) return;
+  const d = e.data;
+  if (d.ready && from === next) {
+    if (page) page.remove();
+    [page, next] = [next, null];
+    page.classList.remove('next');
+    said(null);
+    page.hidden = Boolean(d.blank);
+    hint(!d.blank ? [] : ['Nothing on the page yet. Write a function that cashes out some pieces, then start it with ', 'page("Name", function)', '.']);
+    self.took = performance.now() - asked;
+  } else if (typeof d.error === 'string') {
+    if (from === next) { next.remove(); next = null; if (!page) hint(['Your page shows up here once the code works.']); }
+    said(d.error.slice(0, 2000), d.line, d.error.startsWith('out of liquidity') ? 'It ran for too long. Look for a loop that never ends.' : String(d.trail || '').slice(0, 2000));
+  }
+});
+
+// ---- the code ----
+const BUILT = new Set('page state use still element title heading text column row card list link button field check form when days_since today date_text type str fixed num len input chars join split find slice upper lower ord chr push pop sort sort_by map filter reverse copy bag has dump keys same floor round abs min max sin cos sqrt exp log atan2 coinflip random seed'.split(' '));
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const color = (line) => line.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
+  const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';
+  return c ? `<span class="${c}">${esc(t)}</span>` : esc(t);
+});
+function paint(bad = 0) {
+  const lines = area.value.split('\n');
+  $('paint').innerHTML = lines.map((l, i) => `<div${i + 1 === bad ? ' class="bad"' : ''}>${color(l)}</div>`).join('');
+  $('nums').innerHTML = lines.map((_, i) => `<div${i + 1 === bad ? ' class="bad"' : ''}>${i + 1}</div>`).join('');
+}
+function changed() {
+  save(which, area.value === FROM[which] ? null : area.value);
+  paint();
+  follow();
+  asked = performance.now();
+  clearTimeout(timer);
+  timer = setTimeout(run, WAIT);
+}
+// Keeps the spot you're typing at in sight. The browser only does part of it.
+let wide = 0;
+function follow() {
+  if (document.activeElement !== area) return;
+  const pad = area.closest('.pad'), nums = $('nums').offsetWidth, tall = parseFloat(getComputedStyle(area).lineHeight);
+  if (!wide) { const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(area).font; wide = c.measureText('m').width; }
+  const end = area.selectionDirection === 'backward' ? area.selectionStart : area.selectionEnd, lines = area.value.slice(0, end).split('\n');
+  const x = lines.at(-1).length * wide, y = 12 + (lines.length - 1) * tall, room = pad.clientWidth - nums - 40;
+  if (x < room) pad.scrollLeft = 0; else if (x < pad.scrollLeft + 20 || x > pad.scrollLeft + room) pad.scrollLeft = x - room * 0.7;
+  if (y < pad.scrollTop + 4) pad.scrollTop = y - 12; else if (y + tall + 12 > pad.scrollTop + pad.clientHeight) pad.scrollTop = y + tall + 24 - pad.clientHeight;
+}
+document.addEventListener('selectionchange', follow);
+// Goes through the browser's own typing, so undo still works.
+function type(s, back = 0) {
+  area.focus();
+  if (!document.execCommand('insertText', false, s)) { area.setRangeText(s, area.selectionStart, area.selectionEnd, 'end'); changed(); }
+  if (back) area.setSelectionRange(area.selectionEnd - back, area.selectionEnd - back);
+}
+const before = () => area.value.slice(area.value.lastIndexOf('\n', area.selectionStart - 1) + 1, area.selectionStart);
+// Does the next line go further in? It does after an open jb, ( [ or {.
+const opens = (line) => { const l = line.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"/g, ''); return (l.match(/\bjb\b|[([{]/g) || []).length > (l.match(/\bbj\b|[)\]}]/g) || []).length; };
+function indent(out) {
+  const from = area.value.lastIndexOf('\n', area.selectionStart - 1) + 1, end = area.selectionEnd, to = end > from && area.value[end - 1] === '\n' ? end - 1 : end;
+  const old = area.value.slice(from, to), now = old.replace(/^/gm, out ? '' : '  ').replace(out ? /^ {1,2}/gm : /$^/, '');
+  if (old === now) return;
+  area.setSelectionRange(from, to);
+  type(now);
+  area.setSelectionRange(old.includes('\n') ? from : from + now.length, from + now.length);
+}
+let leaving = false;
+area.addEventListener('input', changed);
+area.addEventListener('beforeinput', (e) => {
+  // Phones like to turn a typed " into a curly one.
+  if (e.inputType === 'insertText' && /^[\u201c\u201d]$/.test(e.data)) { e.preventDefault(); type('"'); }
+});
+area.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
+  if (e.key === 'Escape') { leaving = true; return; }
+  if (e.key === 'Tab' && !leaving && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    if (e.shiftKey || area.selectionStart !== area.selectionEnd) indent(e.shiftKey); else type('  ');
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) run(); else { const l = before(); type('\n' + /^ */.exec(l)[0] + (opens(l) ? '  ' : '')); }
+  }
+  if (e.key !== 'Shift') leaving = false;
+});
+// bj, ) ] and } at the start of a line go back out.
+area.addEventListener('input', (e) => {
+  if (e.inputType !== 'insertText' || area.selectionStart !== area.selectionEnd) return;
+  const l = before(), m = /^( {2,})(bj|[)\]}])$/.exec(l);
+  if (!m || !e.data || !m[2].endsWith(e.data)) return;
+  const above = area.value.slice(0, area.selectionStart - l.length).replace(/\s+$/, '').split('\n').pop();
+  const want = /^ */.exec(above)[0].length + (opens(above) ? 2 : 0);
+  if (m[1].length !== want) return; // moved by hand already
+  const at = area.selectionStart;
+  area.setSelectionRange(at - l.length, at);
+  type(m[1].slice(2) + m[2]);
+});
+const KEYS = { '{ }': ['{}', 1], '" "': ['""', 1], '( )': ['()', 1], '[ ]': ['[]', 1], ':': [':'], '=': [' = '], ',': [', '], '.': ['.'], 'jb': ['jb '], 'bj': ['bj'], '$" "': ['$""', 1], '_': ['_'], 'Tab': ['  '] };
+for (const [name, [s, back]] of Object.entries(KEYS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.tabIndex = -1;
+  b.addEventListener('pointerdown', (e) => e.preventDefault()); // keeps the keyboard up
+  b.addEventListener('click', () => type(s, back));
+  $('keys').append(b);
+}
+
+// ---- the buttons ----
+const show = (tab) => { document.body.dataset.tab = tab; for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab)); };
+for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => show(b.dataset.tab));
+$('run').addEventListener('click', async () => { asked = performance.now(); await run(); if ($('say').hidden) show('page'); });
+$('reset').addEventListener('click', () => { $('sure-what').textContent = `Put ${STARTERS[which]} back the way it was? What you wrote there will be gone.`; $('sure').showModal(); });
+$('sure-no').addEventListener('click', () => $('sure').close());
+$('sure-yes').addEventListener('click', () => { $('sure').close(); area.value = FROM[which]; changed(); run(); show('code'); });
+$('download').addEventListener('click', async () => {
+  let html;
+  try { html = await build(); } catch (e) { return said(e.message, e.line, e.trail && jbbj.showTrail(e.trail)); }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  a.download = `${which === 'empty' ? 'page' : which}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+});
+for (const [k, name] of Object.entries(STARTERS)) $('starter').add(new Option(name, k));
+$('starter').addEventListener('change', () => { location.hash = $('starter').value; });
+
+function open(name) {
+  which = Object.hasOwn(STARTERS, name) ? name : 'empty';
+  $('starter').value = which;
+  save('last', which);
+  area.value = load(which) ?? FROM[which];
+  if (page) { page.remove(); page = null; }
+  hint([]);
+  said(null);
+  $('left').querySelector('.pad').scrollTo(0, 0);
+  show('code');
+  asked = performance.now();
+  run();
+}
+addEventListener('hashchange', () => open(location.hash.slice(1)));
+// Keeps everything above the keyboard on phones that slide it over the page.
+if (self.visualViewport) { const fit = () => document.body.style.setProperty('--tall', `${Math.round(visualViewport.height)}px`); visualViewport.addEventListener('resize', fit); fit(); }
+
+(async () => {
+  try {
+    const [shader, core, bridge, rejabber, pieces, dates, counter, todo, careers] = await Promise.all(['shader.js', 'jbbj.js', 'bridge.js', 'rejabber.txt', 'pieces.txt', 'dates.txt', 'counter.txt', 'todo.txt', 'careers.txt'].map(text));
+    sources = { shader, jbbj: core, bridge, library: { rejabber, pieces, dates } };
+    Object.assign(FROM, { counter, todo, careers });
+  } catch (e) { return said(`Part of the editor didn't load. Reload the page to try again. (${e.message})`); }
+  open(location.hash.slice(1) || load('last'));
+})();
+</script>
+</body>
+</html>

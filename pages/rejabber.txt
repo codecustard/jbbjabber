@@ -1,0 +1,321 @@
+nfa ReJabber. Keeps a web page matching a program's values. Components are plain functions that cash
+nfa out a description of part of a page. After anything happens they're asked again, the
+nfa new description is compared with the last one, and only what's different is changed.
+nfa README.md is the guide. pieces.jbbj has buttons and so on, made with this.
+
+nfa Part of a page: an element, what's in it, and what to call when something happens to it.
+mint Piece(tag, kids, look, set, key, does)
+nfa Part of a page that a component makes. Not called until it's drawn.
+mint Part(tag, key, make, args, still)
+nfa What's on the page now, for either one. ids: the elements in it, in order. cells: a
+nfa component's state. saw: what was in the cells when it was last drawn.
+mint Live(id, tag, key, kids, look, set, does, ids, make, args, cells, saw, inner)
+nfa One remembered value.
+mint State(now)
+
+launch jb element(tag, kids = [], look = {}, set = {}, does = rekt, key = rekt)
+  cashout Piece(tag, tidy(kids, []), look, set, key, does)
+bj
+
+nfa A copy of a component, with state of its own. With a key, it keeps that state when it moves.
+launch jb use(component, args = [], key = rekt) cashout Part("part", key, component, args, bearish) bj
+
+nfa The same, but it's left alone while its args are equal. Only for a component that depends
+nfa on nothing but its args and its own state.
+launch jb still(component, args = [], key = rekt) cashout Part("part", key, component, args, bullish) bj
+
+nfa ---- state ----
+
+allin drawing = rekt
+allin turn = 0
+
+nfa A value this copy of the component remembers. Read it and change it as .now.
+launch jb state(first)
+  dyor drawing != rekt, "state only works in a component, while it's being drawn"
+  rotate turn += 1
+  ape turn > len(drawing.cells) jb
+    dyor drawing.saw == rekt, "a component has to ask for the same state every time it's drawn"
+    push(drawing.cells, State(first))
+  bj
+  cashout drawing.cells[turn - 1]
+bj
+
+jb plain(v) allin t = type(v); cashout t == "num" or t == "str" or t == "bool" or t == "rekt" bj
+
+nfa Is everything in these cells as it was? A list or a bag could have been changed inside.
+jb quiet(it)
+  airdrop i in len(it.cells) jb
+    allin v = it.cells[i].now
+    ape not plain(v) or v != it.saw[i] jb cashout bearish bj
+  bj
+  cashout bullish
+bj
+
+jb alike(a, b)
+  ape len(a) != len(b) jb cashout bearish bj
+  airdrop i in len(a) jb
+    ape not same(a[i], b[i]) and not (plain(a[i]) and a[i] == b[i]) jb cashout bearish bj
+  bj
+  cashout bullish
+bj
+
+nfa ---- what's in a piece ----
+
+nfa Lists inside are opened up, and words become a piece. rekt stays, to hold the place of
+nfa something that may be back.
+jb tidy(xs, out)
+  ape type(xs) != "list" jb rotate xs = [xs] bj
+  airdrop x in xs jb
+    allin t = type(x)
+    ape t == "list" jb tidy(x, out) bj
+    fade ape t == "Piece" or t == "Part" or t == "rekt" jb push(out, x) bj
+    fade jb push(out, Piece("span", [], {}, {"text": str(x)}, rekt, rekt)) bj
+  bj
+  cashout out
+bj
+
+jb same_kind(k, o)
+  cashout k.key == o.key and k.tag == o.tag and (k.tag != "part" or same(k.make, o.make))
+bj
+
+nfa Which of the old kids each new one carries on from, or rekt. With a key: the one that had
+nfa it. Without: the one in the same place, or else the next of the same kind left over.
+jb pair_up(kids, old)
+  allin keyed = {}
+  allin left = {}
+  allin out = []
+  airdrop i in len(old) jb
+    allin o = old[i]
+    ape o == rekt jb btfd bj
+    ape o.key != rekt jb rotate keyed[str(o.key)] = o; btfd bj
+    ape i < len(kids) and kids[i] != rekt and same_kind(kids[i], o) jb btfd bj
+    ape left[o.tag] == rekt jb rotate left[o.tag] = [] bj
+    push(left[o.tag], o)
+  bj
+  allin seen = {}
+  airdrop i in len(kids) jb
+    allin k = kids[i]
+    allin was = rekt
+    ape k == rekt jb push(out, rekt); btfd bj
+    ape k.key != rekt jb
+      allin name = str(k.key)
+      ape has(seen, name) jb dyor bearish, $"two pieces next to each other have the key {name}" bj
+      rotate seen[name] = bullish
+      rotate was = keyed[name]
+      ape was != rekt and not same_kind(k, was) jb rotate was = rekt bj
+    bj fade ape i < len(old) and old[i] != rekt and same_kind(k, old[i]) jb
+      rotate was = old[i]
+    bj fade ape left[k.tag] != rekt jb
+      airdrop j in len(left[k.tag]) jb
+        allin o = left[k.tag][j]
+        ape o != rekt and same_kind(k, o) jb
+          rotate was = o
+          rotate left[k.tag][j] = rekt
+          paperhands
+        bj
+      bj
+    bj
+    push(out, was)
+  bj
+  cashout out
+bj
+
+nfa ---- what changed ----
+
+allin next_id = 1
+allin lives = {}
+
+nfa Makes what's on the page match k. was is rekt for something new.
+jb match(k, was, changes)
+  allin it = was
+  ape it == rekt jb
+    rotate it = Live(next_id, k.tag, k.key, [], {}, {}, rekt, [], rekt, [], [], rekt, bearish)
+    rotate next_id += 1
+    ape k.tag != "part" jb
+      rotate lives[str(it.id)] = it
+      push(changes, ["make", it.id, k.tag])
+    bj
+  bj
+  ape k.tag == "part" jb
+    allin rest = k.still and was != rekt and alike(k.args, it.args) and quiet(it)
+    rotate it.make = k.make
+    rotate it.args = k.args
+    ape rest jb wake(it, changes) bj fade jb draw(it, changes) bj
+    cashout it
+  bj
+  ape not same(it.look, k.look) and it.look != k.look jb push(changes, ["look", it.id, k.look]) bj
+  airdrop name in it.set jb ape not has(k.set, name) jb push(changes, ["set", it.id, name, rekt]) bj bj
+  airdrop name in k.set jb ape it.set[name] != k.set[name] jb push(changes, ["set", it.id, name, k.set[name]]) bj bj
+  rotate it.look = k.look
+  rotate it.set = k.set
+  rotate it.does = k.does
+  ape len(k.kids) + len(it.kids) > 0 jb match_kids(k.kids, it, changes) bj
+  cashout it
+bj
+
+nfa There's no way to call a function with a list of arguments, so one line for each length.
+jb call_with(f, a)
+  allin n = len(a)
+  ape n == 0 jb cashout f() bj
+  ape n == 1 jb cashout f(a[0]) bj
+  ape n == 2 jb cashout f(a[0], a[1]) bj
+  ape n == 3 jb cashout f(a[0], a[1], a[2]) bj
+  ape n == 4 jb cashout f(a[0], a[1], a[2], a[3]) bj
+  ape n == 5 jb cashout f(a[0], a[1], a[2], a[3], a[4]) bj
+  dyor n == 6, "a component takes up to 6 args. Put more in a bag"
+  cashout f(a[0], a[1], a[2], a[3], a[4], a[5])
+bj
+
+nfa Asks a component what it looks like now, and makes that so.
+jb draw(it, changes)
+  allin outer = drawing
+  allin outer_turn = turn
+  rotate drawing = it
+  rotate turn = 0
+  allin looks = tidy(call_with(it.make, it.args), [])
+  dyor turn == len(it.cells), "a component has to ask for the same state every time it's drawn"
+  rotate drawing = outer
+  rotate turn = outer_turn
+  rotate it.saw = map(it.cells, jb (c) cashout c.now bj)
+  match_kids(looks, it, changes)
+bj
+
+nfa Leaves this as it is, but redraws any component further in whose own state changed.
+nfa Cashes out bullish if one did.
+jb wake(it, changes)
+  allin any = bearish
+  ape it.inner jb
+    airdrop k in it.kids jb
+      ape k == rekt jb btfd bj
+      ape k.tag == "part" and not quiet(k) jb draw(k, changes); rotate any = bullish bj
+      fade ape wake(k, changes) jb rotate any = bullish bj
+    bj
+    ape any and it.tag != "part" jb settle(it, changes) bj
+  bj
+  cashout any
+bj
+
+jb match_kids(kids, it, changes)
+  allin was = pair_up(kids, it.kids)
+  allin kept = {}
+  airdrop w in was jb ape w != rekt jb rotate kept[str(w.id)] = bullish bj bj
+  allin gone = []
+  airdrop k in it.kids jb ape k != rekt and not has(kept, str(k.id)) jb drop(k, gone) bj bj
+  ape len(gone) > 0 jb push(changes, ["drop", gone]) bj
+  allin now = []
+  rotate it.inner = bearish
+  airdrop i in len(kids) jb
+    allin k = rekt
+    ape kids[i] != rekt jb
+      rotate k = match(kids[i], was[i], changes)
+      ape k.inner or k.tag == "part" jb rotate it.inner = bullish bj
+    bj
+    push(now, k)
+  bj
+  rotate it.kids = now
+  ape it.tag != "part" jb settle(it, changes) bj
+bj
+
+jb drop(it, gone)
+  ape it.tag != "part" jb
+    dump(lives, str(it.id))
+    push(gone, it.id)
+  bj
+  airdrop k in it.kids jb ape k != rekt jb drop(k, gone) bj bj
+bj
+
+nfa ---- the order things are in ----
+
+nfa The elements in here, looking through components, which have none of their own.
+jb elements(kids, out)
+  airdrop k in kids jb
+    ape k == rekt jb btfd bj
+    ape k.tag == "part" jb elements(k.kids, out) bj
+    fade jb push(out, k.id) bj
+  bj
+  cashout out
+bj
+
+nfa Puts an element's kids in order, moving as few as it can.
+jb settle(it, changes)
+  allin ids = elements(it.kids, [])
+  ape ids == it.ids jb cashout bj
+  allin stays = longest_run(it.ids, ids)
+  rotate it.ids = ids
+  nfa From the end, so whatever each one goes in front of is already in place.
+  allin before = 0
+  allin run = []
+  allin i = len(ids) - 1
+  hodl i >= 0 jb
+    ape stays[i] jb
+      ape len(run) > 0 jb push(changes, ["put", it.id, reverse(run), before]); rotate run = [] bj
+      rotate before = ids[i]
+    bj fade jb push(run, ids[i]) bj
+    rotate i -= 1
+  bj
+  ape len(run) > 0 jb push(changes, ["put", it.id, reverse(run), before]) bj
+bj
+
+nfa Which of ids can stay put: the most that are already in the right order. ends[n] is
+nfa where the best row of n + 1 of them ends, and back is what comes before each one.
+jb longest_run(old, ids)
+  allin place = {}
+  airdrop i in len(old) jb rotate place[str(old[i])] = i bj
+  allin at = map(ids, jb (id) cashout place[str(id)] bj)
+  allin ends = []
+  allin back = []
+  airdrop i in len(at) jb
+    push(back, rekt)
+    ape at[i] == rekt jb btfd bj
+    allin low = 0
+    allin high = len(ends)
+    ape high > 0 and at[ends[high - 1]] < at[i] jb rotate low = high bj
+    hodl low < high jb
+      allin mid = (low + high) // 2
+      ape at[ends[mid]] < at[i] jb rotate low = mid + 1 bj fade jb rotate high = mid bj
+    bj
+    ape low > 0 jb rotate back[i] = ends[low - 1] bj
+    ape low == len(ends) jb push(ends, i) bj fade jb rotate ends[low] = i bj
+  bj
+  allin stays = map(ids, jb (id) cashout bearish bj)
+  ape len(ends) > 0 jb
+    allin i = ends[len(ends) - 1]
+    hodl i != rekt jb
+      rotate stays[i] = bullish
+      rotate i = back[i]
+    bj
+  bj
+  cashout stays
+bj
+
+nfa ---- the page ----
+
+allin root = rekt
+
+jb redraw(changes)
+  match_kids([use(root)], top, changes)
+  web(changes, hear)
+bj
+allin top = Live(0, "page", rekt, [], {}, {}, rekt, [], rekt, [], [], rekt, bearish)
+
+nfa The page says something happened to an element. What it calls depends on the element.
+jb hear(id, name, value)
+  allin it = lives[str(id)]
+  ape it == rekt or it.does == rekt jb cashout bj
+  ape name == rekt jb it.does() bj
+  fade jb
+    nfa The page already shows what was typed or ticked, so there's no need to put it there.
+    allin set = copy(it.set)
+    rotate set[name] = value
+    rotate it.set = set
+    it.does(value)
+  bj
+  redraw([])
+bj
+
+nfa Starts the page. component takes no args.
+launch jb page(name, component)
+  dyor root == rekt, "only one page at a time"
+  rotate root = component
+  redraw([["title", str(name)]])
+bj

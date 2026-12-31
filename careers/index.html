@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A5MSERjIGEaWs7c2W9UpQGROYPbxJlaomEoul38Wztc='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AeJOqdV+bVhio0Xg/fUbHio16guN5wmyccqgctE9VF0='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Careers at JBBJabber</title>
 <meta name="description" content="Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.">
@@ -3402,14 +3402,14 @@ return null; });
 };
  };
 {
-  const show = (r) => {
-    const p = document.createElement('p');
-    p.setAttribute('role', 'alert');
-    p.textContent = r.error + (r.trail.length ? '\n' + jbbj.showTrail(r.trail) : '');
-    document.body.append(p);
-  };
+const show = (r) => {
+  const p = document.createElement('p');
+  p.setAttribute('role', 'alert');
+  p.textContent = r.error + (r.trail.length ? '\n' + jbbj.showTrail(r.trail) : '');
+  document.body.append(p);
+};
   const program = JSON.parse(document.getElementById('program').textContent);
-  // Written ahead of time by html.js, so the page doesn't have to compile anything.
+  // Written ahead of time by make.js, so the page doesn't have to compile anything.
   const compiler = {
     ready: true, build: () => compiled,
     toJS(linked) { const made = linked.files.flatMap((f) => f.ast.filter((st) => st.s === 'mint').map((st) => st.def.type)); linked.types = program.types.map((i) => made[i]); },

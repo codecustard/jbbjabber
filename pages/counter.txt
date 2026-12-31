@@ -1,0 +1,12 @@
+fork "rejabber" trust web
+fork "pieces"
+
+jb counter()
+  allin count = state(0)
+  cashout column([
+    title(count.now),
+    button("Press me", jb () rotate count.now += 1 bj),
+  ], {"pad": 40, "across": "center"})
+bj
+
+page("Counter", counter)
