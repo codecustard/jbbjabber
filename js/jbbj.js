@@ -1858,7 +1858,7 @@
       ({ prelude } = linked);
       const arity = new Map([...natives].map(([k, slot]) => [k, slot.v.arity]));
       linked.shaders = shaders.check(linked, { rug, suggest });
-      infer(linked, arity, hostNames, Boolean(host.compiler));
+      infer(linked, arity, hostNames, Boolean(host.compiler && !host.compiler.ready));
       if (host.compiler) {
         const js = host.compiler.toJS(linked, arity, hostNames, host.fast !== false);
         R.types = linked.types;

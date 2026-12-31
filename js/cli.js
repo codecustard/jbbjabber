@@ -22,9 +22,16 @@ for (const f of fs.readdirSync(folder)) {
   if (f.endsWith('.jbbj')) modules[f.slice(0, -5)] = fs.readFileSync(path.join(folder, f), 'utf8');
 }
 if (cmd === 'page') {
-  const { html } = require('../page/html.js');
+  const { html } = require('../framework/html.js');
   delete modules[path.basename(file, '.jbbj')];
-  fs.writeFileSync(input, html(code, modules, { title: path.basename(file, '.jbbj') }));
+  let page;
+  try { page = html(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
+    if (!e.trail) throw e;
+    console.error(e.message);
+    if (e.trail.length) console.error(showTrail(e.trail));
+    process.exit(1);
+  }
+  fs.writeFileSync(input, page);
   console.log(`${input} is ready. Open it in a browser.`);
   process.exit(0);
 }

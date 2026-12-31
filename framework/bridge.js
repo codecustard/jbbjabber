@@ -1,4 +1,4 @@
-// The browser's side of page.jbbj: the only code that touches a real page.
+// The browser's side of site.jbbj: the only code that touches a real page.
 // It takes a list of small changes and allows only what's named here, so nothing a
 // program or a visitor supplies can turn into markup, script or a stylesheet.
 (function (root) {
@@ -59,18 +59,22 @@
     limit: (v, c) => (Number.isInteger(v) && v > 0 && v <= LIMITS.text ? (el) => el.setAttribute('maxlength', String(v)) : c.bad('limit needs a whole number above 0')),
     alert: (v, c) => c.flag(v, (el, on) => (on ? el.setAttribute('role', 'alert') : el.removeAttribute('role'))),
     off: (v, c) => c.flag(v, (el, on) => { el.disabled = on; }),
+    ticked: (v, c) => c.flag(v, (el, on) => { el.checked = on; }),
+    kind: (v, c) => (v === 'check' ? (el) => el.setAttribute('type', 'checkbox') : c.bad('the only other kind of box is "check"')),
     sends: (v, c) => c.flag(v, (el, on) => el.setAttribute('type', on ? 'submit' : 'button')),
   };
 
-  const ATTRIBUTE = { name: 'id', to: 'href', keys: 'inputmode', limit: 'maxlength', alert: 'role', sends: 'type', off: 'disabled' };
-  const unset = (what) => (el) => { if (what === 'text') el.textContent = ''; else if (what === 'value') el.value = ''; else el.removeAttribute(ATTRIBUTE[what]); };
+  const ATTRIBUTE = { name: 'id', to: 'href', keys: 'inputmode', limit: 'maxlength', alert: 'role', sends: 'type', kind: 'type', off: 'disabled' };
+  const unset = (what) => (el) => { if (what === 'text') el.textContent = ''; else if (what === 'value') el.value = ''; else if (what === 'ticked') el.checked = false; else el.removeAttribute(ATTRIBUTE[what]); };
 
   const BASE = `*{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;overflow-wrap:break-word}
+#page{font:18px/1.5 ${FONTS.sans};color:#16150f}
 #page *{margin:0;padding:0;border:0 solid #000;font:inherit;color:inherit;text-align:inherit}
 #page ul{list-style:none}
 #page button,#page input{background:none;border-radius:0;appearance:none;letter-spacing:inherit}
+#page input[type=checkbox]{appearance:auto;width:24px;height:24px;flex:none;accent-color:#16150f}
 #page button{cursor:pointer;touch-action:manipulation}
 #page button:disabled{opacity:.5;cursor:default}
 #page h1,#page h2{text-wrap:balance}
@@ -82,7 +86,7 @@ body{margin:0;overflow-wrap:break-word}
   // Runs a program that makes a page. at: the element it goes in. sheet: a stylesheet
   // that's already on the page, to add to.
   // Gives { error, trail }, and calls failed with the same if it breaks later on.
-  function run({ jbbj, code, modules, at, sheet, doc = root.document, liquidity = 3e6, failed = () => {}, now = () => new Date(), timed, compiler }) {
+  function run({ jbbj, code, modules, at, sheet, doc = root.document, liquidity = 1e8, failed = () => {}, now = () => new Date(), timed, compiler }) {
     const nodes = new Map(), classes = new Map();
     let hear = null, stopped = false, program = null;
     nodes.set(0, at);
@@ -118,11 +122,11 @@ body{margin:0;overflow-wrap:break-word}
       return classes.get(key);
     }
 
-    function tell(id, what, value) {
+    function tell(id, name = null, value = null) {
       if (!hear || stopped) return;
       const t = timed && performance.now();
-      const r = program.callAgain(hear, [id, what, value]);
-      if (timed) timed(what, performance.now() - t);
+      const r = program.callAgain(hear, [id, name, value]);
+      if (timed) timed(name, performance.now() - t);
       if (r.error) { stopped = true; failed(r); }
     }
     function make(id, tag) {
@@ -130,10 +134,10 @@ body{margin:0;overflow-wrap:break-word}
       if (tag === 'input') {
         el.setAttribute('type', 'text');
         el.setAttribute('autocomplete', 'off');
-        el.addEventListener('input', () => tell(id, 'type', el.value));
+        el.addEventListener('input', () => (el.getAttribute('type') === 'checkbox' ? tell(id, 'ticked', el.checked) : tell(id, 'value', el.value)));
       }
-      if (tag === 'button') { el.setAttribute('type', 'button'); el.addEventListener('click', () => { if (el.getAttribute('type') === 'button') tell(id, 'press', ''); }); }
-      if (tag === 'form') { el.setAttribute('novalidate', ''); el.addEventListener('submit', (e) => { e.preventDefault(); tell(id, 'send', ''); }); }
+      if (tag === 'button') { el.setAttribute('type', 'button'); el.addEventListener('click', () => { if (el.getAttribute('type') === 'button') tell(id); }); }
+      if (tag === 'form') { el.setAttribute('novalidate', ''); el.addEventListener('submit', (e) => { e.preventDefault(); tell(id); }); }
       nodes.set(id, el);
       return el;
     }
@@ -162,32 +166,35 @@ body{margin:0;overflow-wrap:break-word}
             return () => f(nodes.get(id));
           }
           case 'look': { known(id); const rules = lookOf(a, c); return () => { nodes.get(id).className = classOf(rules); }; }
-          case 'kids': { known(id); const ids = k.list(a, 'web', l).map(known); return () => place(nodes.get(id), ids.map((n) => nodes.get(n))); }
-          case 'drop': if (id === 0) k.rug("can't drop the page", l); known(id); return () => { nodes.get(id).remove(); nodes.delete(id); };
+          case 'put': { // these, in this order, in front of that one, or last
+            known(id);
+            const ids = k.list(a, 'web', l).map(known);
+            if (b !== 0) known(b);
+            return () => { const to = nodes.get(id), next = b === 0 ? null : nodes.get(b); for (const n of ids) to.insertBefore(nodes.get(n), next); };
+          }
+          case 'drop': { const ids = k.list(id, 'web', l).map((n) => (n === 0 ? k.rug("can't drop the page", l) : known(n))); return () => ids.forEach((n) => { nodes.get(n).remove(); nodes.delete(n); }); }
           case 'title': { const s = c.text(id); return () => { doc.title = s; }; }
           default: return k.rug('web got a change it doesn\'t know', l);
         }
       });
     }
-    // Puts kids in order and moves only the ones that are out of place.
-    function place(parent, kids) {
-      let next = parent.firstChild;
-      for (const kid of kids) if (kid === next) next = next.nextSibling; else parent.insertBefore(kid, next);
-    }
 
     const natives = {
       // web(changes, hear): changes the page, and says who to tell when something happens on it.
+      // hear gets the element's number, then what's in it now if it was typed in or ticked.
       web: [2, ([changes, f], l, k) => {
         k.jb(f, 'web', l);
-        const steps = check(changes, l, k), had = doc.activeElement, spot = had && had.selectionStart;
+        const steps = check(changes, l, k), had = doc.activeElement, spot = had && had.selectionStart, around = [];
+        for (let el = had; el && el !== at; el = el.parentNode) around.push(el);
         steps.forEach((step) => step());
         hear = f;
         if (had && had !== doc.activeElement && had !== doc.body) {
           if (at.contains(had)) { had.focus(); if (typeof spot === 'number') had.setSelectionRange(spot, spot); } else {
-            // What you were on is gone, so start at the top of what replaced it.
-            const top = at.querySelector('h1, h2');
-            if (top) { top.setAttribute('tabindex', '-1'); top.focus({ preventScroll: true }); }
-            if (root.scrollTo) root.scrollTo({ top: 0, behavior: 'instant' });
+            // What you were on is gone, so go to what it was in. If all of it is gone, this is
+            // a different page, so start at the top.
+            const left = around.find((el) => at.contains(el)), to = left || at.querySelector('h1, h2');
+            if (to) { if (!to.hasAttribute('tabindex')) to.setAttribute('tabindex', '-1'); to.focus({ preventScroll: true }); }
+            if (!left && root.scrollTo) root.scrollTo({ top: 0, behavior: 'instant' });
           }
         }
         return null;

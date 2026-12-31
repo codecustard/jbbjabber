@@ -1,0 +1,262 @@
+// The web framework, on a stand-in for a browser's page that keeps track of what was asked of it.
+const fs = require('fs'), path = require('path');
+const read = (f) => fs.readFileSync(path.join(__dirname, '../framework', f), 'utf8');
+const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { run } = require('../framework/bridge.js'), { html } = require('../framework/html.js');
+
+const LIBRARY = Object.fromEntries(['site', 'pieces', 'dates'].map((n) => [n, read(`${n}.jbbj`)]));
+
+class El {
+  constructor(tag, doc) { Object.assign(this, { tag, doc, kids: [], parent: null, attrs: {}, on: {}, own: '', cls: '', val: '' }); }
+  get firstChild() { return this.kids[0] || null; }
+  get nextSibling() { return this.parent.kids[this.parent.kids.indexOf(this) + 1] || null; }
+  get textContent() { return this.own + this.kids.map((k) => k.textContent).join(''); }
+  set textContent(s) { this.doc.changes++; this.kids.forEach((k) => { k.parent = null; }); this.kids = []; this.own = s; }
+  get className() { return this.cls; }
+  set className(s) { this.doc.changes++; this.cls = s; }
+  get value() { return this.val; }
+  set value(s) { this.doc.changes++; this.val = s; }
+  setAttribute(k, v) { this.doc.changes++; this.attrs[k] = v; }
+  hasAttribute(k) { return k in this.attrs; }
+  get parentNode() { return this.parent; }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  addEventListener(k, f) { this.on[k] = f; }
+  remove() { if (this.parent) this.parent.kids.splice(this.parent.kids.indexOf(this), 1); this.parent = null; if (this.has(this.doc.activeElement)) this.doc.activeElement = this.doc.body; }
+  insertBefore(k, at) { this.doc.changes++; this.doc.moved.push(k); k.remove(); this.kids.splice(at ? this.kids.indexOf(at) : this.kids.length, 0, k); k.parent = this; }
+  has(k) { return k === this || this.kids.some((x) => x.has(k)); }
+  contains(k) { return this.has(k); }
+  focus() { this.doc.activeElement = this; }
+  setSelectionRange() {}
+  all(tag) { return [...(this.tag === tag ? [this] : []), ...this.kids.flatMap((k) => k.all(tag))]; }
+  querySelector(s) { return s.split(', ').flatMap((t) => this.all(t))[0] || null; }
+}
+function open(code, more = {}) {
+  const doc = { changes: 0, moved: [], title: '', body: null, made: [] };
+  doc.createElement = (t) => { doc.made.push(t); return new El(t, doc); };
+  doc.activeElement = doc.body = new El('body', doc);
+  const rules = [], sheet = { cssRules: rules, insertRule(text, i) { const style = { setProperty: (k, v) => rule.set.push([k, v]) }, rule = { text, set: [], style }; rule.cssRules = [rule]; rules.splice(i, 0, rule); return i; } };
+  doc.look = (name) => JSON.stringify(rules.filter((x) => name && x.text.split(/[^\w-]+/).includes(name)).map((x) => [x.text.replace(name, ''), x.set]));
+  const at = new El('main', doc), said = [];
+  doc.body.kids.push(at); at.parent = doc.body;
+  const r = run({ jbbj, code, modules: { ...LIBRARY, ...more.modules }, at, sheet, doc, failed: (x) => said.push(x.error), now: () => more.date || new Date(2026, 11, 30), compiler: more.compiler });
+  const type = (el, s) => { el.val = s; el.on.input(); }, send = () => at.all('form')[0].on.submit({ preventDefault() {} });
+  return { doc, at, rules, said, r, type, send, press: (el) => (el.attrs.type === 'submit' ? send() : el.on.click()) };
+}
+const P = 'fork "site" trust web\nfork "pieces"\nfork "dates" trust clock\n';
+// The page as text, looks included, for comparing.
+const tree = (el) => `${el.tag}${Object.entries(el.attrs).sort().map(([k, v]) => ` ${k}=${v}`).join('')}${el.val ? ` value=${el.val}` : ''}${el.disabled ? ' off' : ''}${el.checked ? ' ticked' : ''} ${el.doc.look(el.className)}[${el.own}${el.kids.map(tree).join('')}]`;
+
+const HOSTILE = ['<script>alert(1)</script>', '"><img src=x onerror=alert(1)>', "' onmouseover='alert(1)", 'javascript:alert(1)', '</style><script>alert(1)</script>', '${alert(1)}', '&lt;b&gt;', '}{;color:red'];
+const LINKS = ['javascript:alert(1)', ' javascript:alert(1)', 'java\nscript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:x', '//evil.example', '/local', 'http://plain.example', 'https://a b', 'https://\\evil', 'https://a\u0000b', '#', '#a b', '#"><script>', '', 'file:///etc/passwd', 'blob:https://a/b'];
+
+function check() {
+  let passed = 0;
+  const failed = [];
+  const test = (name, got, want) => { if (JSON.stringify(got) === JSON.stringify(want)) passed++; else failed.push(`page, ${name}\n  want ${JSON.stringify(want)}\n  got  ${JSON.stringify(got)}`); };
+
+  // ---- text stays text, in every piece ----
+  const pieces = { title: 'title(X)', heading: 'heading(X)', text: 'text(X)', words: 'text(["a", X, link(X, "#a")])', button: 'button(X, jb () bj)', link: 'link(X, "https://a.example/")', list: 'list([X, X])', card: 'card(X)', row: 'row([X])', column: 'column(X)', field: 'field(X, X, jb (v) bj)', form: 'form([X], jb () bj)', bare: 'X' };
+  for (const [name, p] of Object.entries(pieces)) for (const bad of HOSTILE) {
+    const { doc, at, rules, said } = open(`${P}page(${JSON.stringify(bad)}, jb () cashout ${p.replaceAll('X', JSON.stringify(bad))} bj)`);
+    const strange = (el) => el.kids.some(strange) || Object.entries(el.attrs).some(([k, v]) => /^on/i.test(k) || String(v).includes(bad)) || !['main', 'body', 'div', 'section', 'h1', 'h2', 'p', 'span', 'ul', 'li', 'form', 'label', 'input', 'button', 'a'].includes(el.tag);
+    test(`${name} shows ${bad}`, [said, at.textContent.includes(bad), strange(at), rules.some((x) => JSON.stringify([x.text, x.set]).includes('alert')), doc.title === bad], [[], true, false, false, true]);
+  }
+  for (const to of LINKS) test(`no link to ${JSON.stringify(to)}`, open(`${P}page("a", jb () cashout link("x", ${JSON.stringify(to).replaceAll('\\u0000', '\u0000')}) bj)`).said.length, 1);
+  for (const to of ['https://a.example/b?c=d#e', 'mailto:a@b.example', 'HTTPS://A.example']) test(`a link to ${to}`, open(`${P}page("a", jb () cashout link("x", "${to}") bj)`).at.all('a')[0].attrs.href, to);
+  test('a link on the page', open(`${P}page("a", jb () cashout [link("x", "#here"), card("y", {"name": "here"})] bj)`).at.all('a')[0].attrs.href, '#at-here');
+
+  // ---- looks and settings come from a list ----
+  const refused = (more) => open(`${P}page("a", jb () cashout text("x", ${more}) bj)`).said[0] || 'fine';
+  test('a color', refused('{"color": "red;background:url(x)"}'), 'rugged: color needs a color, like "#ffd60a" (line 174 of site, from your line 4)'.replace('174', /line (\d+)/.exec(refused('{"color": "red;background:url(x)"}'))[1]));
+  for (const bad of ['{"back": "url(https://a.example)"}', '{"size": "18px"}', '{"size": 100000}', '{"font": "Comic Sans"}', '{"position": "fixed"}', '{"constructor": 1}', '{"__proto__": 1}', '{"pad": [1, 2, 3]}', '{"wrap": 1}', '{"hover": {"hover": {}}}', '{"hover": 3}', '{"name": "a b"}', '{"name": "<b>"}', '{"keys": "evil"}', '{"limit": -1}', '{"alert": "yes"}', '{"onclick": "alert(1)"}', '{"style": "x"}', '{"tall": "calc(1px)"}']) test(`refuses ${bad}`, refused(bad) !== 'fine', true);
+  test('a look', refused('{"color": "red", "size": 20, "pad": [1, 2], "phone": {"size": 12.5}, "hover": {"back": "#fff"}}'), 'fine');
+
+  // ---- web itself, for a program that skips the library ----
+  const raw = (x) => open(`web(${x}, jb (a, b, c) bj)`);
+  for (const x of ['[["make", 1, "script"]]', '[["make", 1, "iframe"]]', '[["make", 1, "img"]]', '[["make", 0, "div"]]', '[["make", "1", "div"]]', '[["make", 1, "a"], ["set", 1, "onclick", "x"]]', '[["make", 1, "a"], ["set", 1, "innerHTML", "x"]]', '[["make", 1, "a"], ["set", 1, "href", "x"]]', '[["set", 9, "text", "x"]]', '[["put", 0, [4], 0]]', '[["put", 0, [], 4]]', '[["drop", [0]]]', '[["drop", [7]]]', '[["eval", "x"]]', '[[]]', '3', '[["make", 1, "a"], ["set", 1, "constructor", "x"]]', '[["make", 1, "div"], ["look", 1, 4]]']) {
+    const p = raw(x);
+    test(`web refuses ${x}`, [p.said.length, p.doc.made], [1, []]);
+  }
+  const lent = (trust) => open(`fork "sly"${trust}\nact()`, { modules: { sly: 'launch jb act() web([["make", 1, "div"]], jb (a, b, c) bj) bj' } }).said;
+  test('a module that is not trusted', lent(''), ["rugged: sly isn't trusted with web (line 1 of sly, from your line 2)"]);
+  test('a module that is', lent(' trust web'), []);
+
+  // ---- only what's different changes ----
+  const form = open(`${P}allin a = ""\nallin n = 0\npage("a", jb ()\n  cashout [when(a != "", text("typing: " + a)), when(len(a) > 2, card("long")), field("Name", a, jb (v) rotate a = v bj), text("same"), button("more", jb () rotate n += 1 bj), text(n)]\nbj)`);
+  const box = form.at.all('input')[0];
+  box.focus();
+  form.doc.moved.length = form.doc.changes = 0; form.doc.made.length = 0;
+  form.type(box, 'a');
+  test('the box is the same one, and never moved', [form.at.all('input')[0] === box, form.doc.moved.includes(box), form.doc.moved.length, form.doc.activeElement === box, form.at.textContent], [true, false, 1, true, 'typing: aNamesamemore0']);
+  test('one new piece', form.doc.made, ['p']);
+  form.doc.changes = 0;
+  form.type(box, 'ab');
+  test('one letter, one change', [form.doc.changes, form.at.textContent], [1, 'typing: abNamesamemore0']);
+  form.type(box, 'abc'); form.type(box, '');
+  test('and back', [form.at.textContent, form.doc.activeElement === box], ['Namesamemore0', true]);
+  form.doc.changes = 0;
+  form.press(form.at.all('button')[0]);
+  test('one press, one change', [form.doc.changes, form.at.textContent], [1, 'Namesamemore1']);
+  const strict = open(`${P}allin a = ""\npage("a", jb () cashout field("A", a, jb (v) rotate a = slice(v, 0, 2) bj) bj)`), tight = strict.at.all('input')[0];
+  strict.type(tight, 'abc');
+  test('the program has the last word on what a box says', tight.val, 'ab');
+  strict.type(tight, 'abd');
+  test('every time', tight.val, 'ab');
+
+  // ---- lists with keys keep each piece ----
+  const keyed = open(`${P}allin xs = ["a", "b", "c"]\npage("a", jb () cashout [column(map(xs, jb (x) cashout field(x, x, jb (v) bj, {}) bj)), column(map(xs, jb (x) cashout card(x, {"key": x}) bj)), button("turn", jb () rotate xs = ["c", "a", "b"] bj), button("cut", jb () rotate xs = ["b"] bj)] bj)`);
+  const cards = () => keyed.at.all('section'), [a, b, c] = cards();
+  keyed.press(keyed.at.all('button')[0]);
+  test('moved, not made again', [cards()[0] === c, cards()[1] === a, cards()[2] === b], [true, true, true]);
+  keyed.press(keyed.at.all('button')[1]);
+  test('the right one stays', [cards().length, cards()[0] === b], [1, true]);
+  test('two of one key', open(`${P}page("a", jb () cashout [card("a", {"key": 1}), card("b", {"key": 1})] bj)`).said.length, 1);
+
+  // ---- settings go away again ----
+  const off = open(`${P}allin on = bullish\npage("a", jb () ape on jb cashout [text("x", {"alert": bullish, "name": "n"}), button("b", jb () rotate on = bearish bj, {"off": bearish})] bj; cashout [text([link("x", "#n")]), button("b", rekt, {"off": bullish})] bj)`);
+  off.press(off.at.all('button')[0]);
+  test('settings go away', [off.at.all('p')[0].attrs, off.at.textContent, off.at.all('button')[0].disabled], [{}, 'xb', true]);
+
+  // ---- a program that breaks later ----
+  const broken = open(`${P}page("a", jb () cashout button("b", jb () shill 1 // 0 bj) bj)`);
+  broken.press(broken.at.all('button')[0]); broken.press(broken.at.all('button')[0]);
+  test('says so once, then stops', broken.said, ['rugged: divided by zero (line 4)']);
+
+  // ---- dates ----
+  const since = (y, m, d) => { const p = open(`${P}shill days_since(2026, 12, 27)\nshill today()`, { date: new Date(y, m - 1, d) }); return p.r.output; };
+  test('days', [since(2026, 12, 27), since(2026, 12, 30), since(2027, 1, 1), since(2028, 3, 1), since(2036, 12, 27)], ['0\nDecember 27, 2026', '3\nDecember 30, 2026', '5\nJanuary 1, 2027', '430\nMarch 1, 2028', '3653\nDecember 27, 2036']);
+
+  // ---- the careers page ----
+  const letter = (years, date, comp) => {
+    const p = open(read('careers.jbbj'), { date, compiler: comp });
+    p.type(p.at.all('input')[0], years); p.send();
+    const h = p.at.all('h1')[0].textContent;
+    return p.said[0] || `${h} ${p.at.all('section').length === 2 ? p.at.all('p')[3].textContent : p.at.all('p').find((x) => x.attrs.role)?.textContent || ''}`;
+  };
+  const L = {
+    0: 'You have 0 years. JBBJabber is 3 days old, and this', '0.005': 'You have 0.005 years. JBBJabber is 3 days old, and this', 1: 'You said 1 year. JBBJabber is 3 days old. We checked', 9.9: 'You said 9.9 years. JBBJabber is 3 days old. We checked', 10: 'You said 10 years. That’s the experience we asked for', 999999999999: 'You said 999999999999 years. That’s',
+    ten: 'You wrote “ten”. The question', '-4': 'You wrote “-4”. The question', '<script>': 'You wrote “<script>”. The question', '': 'Ten years of JBBJabber required. Write a number', '  ': 'Ten years of JBBJabber required. Write a number', ' 3 ': 'You said 3 years.',
+  };
+  for (const [years, want] of Object.entries(L)) for (const comp of [undefined, compiler]) { const got = letter(years, undefined, comp); test(`careers, ${years}`, got.slice(0, want.length), want); }
+  test('a day old', letter('0', new Date(2026, 11, 28)).slice(0, 38), 'You have 0 years. JBBJabber is 1 day o');
+  test('in 2030, 3 years is possible', letter('3', new Date(2030, 0, 1)).slice(0, 17), 'You have 3 years.');
+  const again = open(read('careers.jbbj')), before = tree(again.at);
+  again.type(again.at.all('input')[0], '2'); again.send(); again.press(again.at.all('button')[0]);
+  test('apply again gives the same page back', tree(again.at), before);
+  test('both ways of running agree', tree(open(read('careers.jbbj'), { compiler }).at), before);
+
+  // ---- the file ----
+  const file = html('shill "</script><script>alert(1)</script>"', {}, { title: '<b>"x"</b>' });
+  test('one script ends where it should', [file.match(/<\/script>/g).length, file.includes('<b>"x"'), /https?:\/\/(?!www\.w3\.org)/.test(file.split('<script type')[0])], [2, false, false]);
+  // ---- the guide's examples ----
+  const examples = [...read('README.md').matchAll(/```\n(fork "site"[\s\S]*?)```/g)].map((m) => m[1]);
+  const buttons = (p, name) => p.at.all('button').filter((b) => b.textContent === name);
+  test('the counter in the guide is counter.jbbj', examples[0], read('counter.jbbj'));
+  const count = open(examples[0]);
+  for (let i = 0; i < 3; i++) count.press(count.at.all('button')[0]);
+  test('the counter', [count.said, count.at.textContent], [[], '3Press me']);
+  const game = open(examples[1]);
+  game.press(buttons(game, 'Score')[1]); game.press(buttons(game, 'Score')[1]); game.press(buttons(game, 'Swap')[0]);
+  test('the game', [game.said, game.at.textContent], [[], 'Bo2 pointsScoreAnn0 pointsScoreSwap']);
+
+  // ---- the to-do list ----
+  for (const comp of [undefined, compiler]) {
+    const p = open(read('todo.jbbj'), { compiler: comp }), rows = () => p.at.all('section').map((s) => `${s.all('input')[0].checked === undefined ? '' : s.all('input')[0].checked ? 'x ' : 'o '}${s.all('label')[0].textContent}${s.all('form').length ? '*' : ''}`);
+    const act = (i, name) => p.press(p.at.all('section')[i].all('button').find((b) => b.textContent === name)), tick = (i, on) => { const b = p.at.all('section')[i].all('input')[0]; b.checked = on; b.on.input(); };
+    for (const w of ['Milk', 'Eggs', '<b>Tea</b>']) { p.type(p.at.all('input')[0], w); p.send(); }
+    test('add', [p.said, rows(), p.at.all('p')[0].textContent], [[], ['o Milk', 'o Eggs', 'o <b>Tea</b>'], '3 left']);
+    tick(1, true); act(1, 'Edit');
+    test('tick and edit', [rows().length, p.at.all('p')[0].textContent, p.at.all('section')[1].all('form').length], [3, '2 left', 1]);
+    act(1, 'Down');
+    test('its state moves with it', p.at.all('section').map((s) => s.all('form').length), [0, 0, 1]);
+    p.type(p.at.all('section')[2].all('input')[0], 'Eggs, 12'); act(2, 'Save'); act(2, 'Up'); act(1, 'Up');
+    test('edit, then up twice', [rows(), p.at.all('section').map((s) => s.all('button').map((b) => b.disabled || false))], [['x Eggs, 12', 'o Milk', 'o <b>Tea</b>'], [[false, true, false, false], [false, false, false, false], [false, false, true, false]]]);
+    const list = p.at.all('ul')[0], gone = p.at.all('section')[1].all('button')[3];
+    gone.focus(); act(1, 'Delete');
+    test('after a delete you are still in the list', p.doc.activeElement === list, true);
+    list.removeAttribute('tabindex');
+    test('delete', [rows(), p.said], [['x Eggs, 12', 'o <b>Tea</b>'], []]);
+  }
+
+  // ---- state ----
+  const said = (code) => open(P + code).said[0];
+  test('state outside', said('state(1)'), "dyor failed: state only works in a component, while it's being drawn (line 41 of site, from your line 4)".replace('41', /line (\d+) of site/.exec(said('state(1)'))[1]));
+  test('state that comes and goes', /same state every time/.test((() => { const p = open(`${P}allin on = bullish\njb c() ape on jb allin a = state(1) bj; cashout button("b", jb () rotate on = not on bj) bj\npage("a", c)`); p.press(p.at.all('button')[0]); return p.said[0]; })()), true);
+  test('and that comes later', /same state every time/.test((() => { const p = open(`${P}allin on = bearish\njb c() ape on jb allin a = state(1) bj; cashout button("b", jb () rotate on = not on bj) bj\npage("a", c)`); p.press(p.at.all('button')[0]); return p.said[0]; })()), true);
+  const kinds = open(`${P}jb a() allin s = state(0); cashout button($"a{s.now}", jb () rotate s.now += 1 bj) bj\njb b() allin s = state(5); cashout button($"b{s.now}", jb () rotate s.now += 1 bj) bj\nallin on = bullish\njb c() ape on jb cashout [use(a), button("x", jb () rotate on = bearish bj)] bj; cashout [use(b), button("x", jb () bj)] bj\npage("a", c)`);
+  kinds.press(kinds.at.all('button')[0]); kinds.press(kinds.at.all('button')[1]);
+  test('a different component starts over', kinds.at.textContent, 'b5x');
+  const shapes = open(`${P}allin n = 0\njb c() ape n == 0 jb cashout rekt bj; ape n == 1 jb cashout "one" bj; ape n == 2 jb cashout [text("a"), rekt, text("b")] bj; cashout use(c2) bj\njb c2() cashout heading("deep") bj\npage("a", jb () cashout [text("start"), use(c), text("end"), button("b", jb () rotate n = (n + 1) % 4 bj)] bj)`), seen = [];
+  for (let i = 0; i < 9; i++) { seen.push(shapes.at.textContent); shapes.press(shapes.at.all('button')[0]); }
+  test('nothing, words, a list and another component', [shapes.said, seen.slice(0, 5), seen[8]], [[], ['startendb', 'startoneendb', 'startabendb', 'startdeependb', 'startendb'], 'startendb']);
+
+  // ---- still ----
+  const rows = (n) => `${P}allin drawn = 0
+allin xs = []
+airdrop i in ${n} jb push(xs, {"id": i, "words": $"thing {i}"}) bj
+jb row_of(id, words) allin hits = state(0); rotate drawn += 1; cashout row([text(words), button($"{hits.now}", jb () rotate hits.now += 1 bj)]) bj
+jb all() cashout [list(map(xs, jb (x) cashout HOW(row_of, [x.id, x.words], x.id) bj)), button("change", jb () rotate xs[${n >> 1}].words = "changed" bj), button("first to last", jb () push(xs, xs[0]); rotate xs = slice(xs, 1, len(xs)) bj), button("cut", jb () rotate xs = filter(xs, jb (x) cashout x.id != 3 bj) bj), button("count", jb () shill drawn bj)] bj
+page("a", all)`;
+  for (const how of ['use', 'still']) {
+    const n = 1000, p = open(rows(n).replace('HOW', how), { compiler }), after = (what) => { p.doc.changes = p.doc.made.length = p.doc.moved.length = 0; p.press(typeof what === 'number' ? p.at.all('li')[what].all('button')[0] : buttons(p, what)[0]); return [p.doc.changes, p.doc.made.length, p.doc.moved.length]; };
+    test(`${how}: one of 1,000 changes`, [after('change'), p.at.all('li')[500].textContent], [[1, 0, 0], 'changed0']);
+    test(`${how}: one counts`, [after(7), p.at.all('li')[7].textContent], [[1, 0, 0], 'thing 71']);
+    test(`${how}: the first goes last`, [after('first to last'), p.at.all('li')[6].textContent, p.at.all('li')[999].textContent], [[1, 0, 1], 'thing 71', 'thing 00']);
+    test(`${how}: one goes`, [after('cut'), p.at.all('li').length, p.said], [[0, 0, 0], 999, []]);
+  }
+
+  // ---- a component inside one that's left alone ----
+  const deep = open(`${P}allin shared = {"value": "x"}
+jb inner() allin n = state(0); ape n.now % 2 == 1 jb cashout heading(n.now, {"size": 30}) bj; cashout button($"in {n.now}", jb () rotate n.now += 1 bj) bj
+jb outer(x) allin n = state(0); cashout card([text(x), use(jb_inner), text("after"), button($"out {n.now}", jb () rotate n.now += 1 bj)]) bj
+allin jb_inner = inner
+page("a", jb () cashout [still(outer, ["same"]), still(outer, ["same"]), element("input", [], {}, shared, jb (v) bj), element("input", [], {}, shared, jb (v) bj)] bj)`);
+  deep.press(buttons(deep, 'in 0')[1]);
+  test('it changes, in its place', [deep.said, deep.at.textContent, deep.at.all('section')[1].kids.map((k) => k.tag)], [[], 'samein 0afterout 0same1afterout 0', ['p', 'h2', 'p', 'button']]);
+  deep.press(buttons(deep, 'out 0')[1]);
+  test('and stays when what holds it is redrawn', deep.at.textContent, 'samein 0afterout 0same1afterout 1');
+  const [one, two] = deep.at.all('input');
+  deep.type(one, 'y');
+  test('two boxes made from the same bag', [one.val, two.val], ['x', 'x']);
+  const looks = open(`${P}allin on = bearish\npage("a", jb () allin l = {"size": 20}; ape on jb rotate l = {"size": 30} bj; cashout [text("x", l), button("b", jb () rotate on = not on bj)] bj)`), sizes = [];
+  for (let i = 0; i < 4; i++) { sizes.push(/font-size","([\d.]+)/.exec(looks.doc.look(looks.at.all('p')[0].className))[1]); looks.press(looks.at.all('button')[0]); }
+  test('a look goes there and back', sizes, ['1.25', '1.875', '1.25', '1.875']);
+
+  // ---- random changes: the page is always what drawing it from nothing would give ----
+  let seed = 11;
+  const roll = (k) => { seed = (seed * 48271) % 2147483647; return seed % k; };
+  const things = (deep) => Array.from({ length: roll(deep ? 6 : 4) }, () => {
+    const key = roll(3) ? '' : `, "key": ${roll(6)}`, w = `w${roll(5)}`, k = roll(deep ? 9 : 5);
+    return ['rekt', `"${w}"`, `text("${w}", {"size": ${10 + roll(3)}${key}})`, `button("${w}", ${roll(2) ? 'rekt' : 'jb () bj'}, {"off": ${roll(2) ? 'bullish' : 'bearish'}${key}})`, `field("${w}", "${w}", jb (v) bj${roll(2) ? ', {"limit": 9}' : ''})`,
+      `card([${deep && things(deep - 1)}], {"gap": 1${key}})`, `use(echo, [[${deep && things(deep - 1)}]]${key ? `, ${roll(6)}` : ''})`, `list([${deep && things(deep - 1)}])`, `[${deep && things(deep - 1)}]`][k];
+  }).join(', ');
+  let runs = 0, wrong = null;
+  for (let round = 0; round < 60 && !wrong; round++) {
+    const looks = Array.from({ length: 6 }, () => `[${things(3)}]`), code = (at) => `${P}jb echo(x) cashout x bj\nallin at = ${at}\nallin looks = [${looks.map((l) => `jb () cashout ${l} bj`)}]\npage("a", jb () cashout [form("", jb () rotate at = (at + 1) % 6 bj), looks[at]()] bj)`;
+    const fresh = looks.map((_, i) => open(code(i))), p = open(code(0), { compiler: round % 2 ? compiler : undefined });
+    // Two of one key side by side is an error, whichever way you get there.
+    for (let i = 0; i < 12; i++) {
+      const want = fresh[i % 6];
+      if (want.said.length || p.said.length) break;
+      if (tree(p.at) !== tree(want.at)) { wrong = [code(i % 6), tree(want.at), tree(p.at)]; break; }
+      runs++;
+      p.send();
+      if (p.said.length && !fresh[(i + 1) % 6].said.length) { wrong = [code(i % 6), p.said]; break; }
+    }
+  }
+  test('random pages match', [wrong, runs > 150], [null, true]);
+  // Items with state of their own, against a plain model of what should be there.
+  const p = open(`${P}allin xs = []\nallin made = 0\nallin pick = 0\njb item(id) allin n = state(0); cashout button($"{id}:{n.now}", jb () rotate n.now += 1 bj) bj
+jb all() cashout [field("pick", pick, jb (v) rotate pick = num(v) bj), ADD, column(map(xs, jb (x) cashout still(item, [x], x) bj))] bj\npage("a", all)`.replace('ADD', 'button("add", jb () allin out = slice(xs, 0, pick); push(out, made); airdrop x in slice(xs, pick, len(xs)) jb push(out, x) bj; rotate xs = out; rotate made += 1 bj), button("cut", jb () allin gone = xs[pick]; rotate xs = filter(xs, jb (x) cashout x != gone bj) bj), button("turn", jb () rotate xs = reverse(xs) bj), button("cycle", jb () push(xs, xs[0]); rotate xs = slice(xs, 1, len(xs)) bj)'));
+  let model = [], id = 0, lost = null;
+  for (let i = 0; i < 600 && !lost; i++) {
+    const at = roll(model.length + 1), what = roll(6);
+    if (what < 2 || !model.length) { p.type(p.at.all('input')[0], String(at)); p.press(buttons(p, 'add')[0]); model.splice(at, 0, [id++, 0]); } else if (what === 2) { p.type(p.at.all('input')[0], String(at % model.length)); p.press(buttons(p, 'cut')[0]); model.splice(at % model.length, 1); } else if (what === 3) { p.press(buttons(p, 'turn')[0]); model.reverse(); } else if (what === 4) { p.press(buttons(p, 'cycle')[0]); model.push(model.shift()); } else { const k = at % model.length; p.press(p.at.all('button')[4 + k]); model[k][1]++; }
+    const want = model.map((m) => m.join(':')).join(), got = p.at.all('button').slice(4).map((b) => b.textContent).join();
+    if (want !== got || p.said.length) lost = [i, what, want, got, p.said];
+  }
+  test('items keep their own state through 600 random changes', lost, null);
+  return { passed, failed };
+}
+module.exports = { check };
+if (require.main === module) { const r = check(); console.log(`${r.passed} passed, ${r.failed.length} failed`); if (r.failed.length) { console.log(r.failed.join('\n')); process.exit(1); } }

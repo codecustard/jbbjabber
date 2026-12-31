@@ -51,7 +51,7 @@ npm run build
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
 | `clay/` | [JBBJclay](clay/README.md): build 3D models and save them for Godot |
-| `page/` | [Web pages](page/README.md) made with a JBBJabber program, and a careers page |
+| `framework/` | [Web pages](framework/README.md): your own components, with state, and only what changed is updated |
 | `bench/` | [The scoreboard](bench/README.md): how fast it is next to JavaScript, Python and C |
 | `site/` | The front page |
 | `learn/` | A beginner course. 9 of 10 lessons so far |

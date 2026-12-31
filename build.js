@@ -23,7 +23,7 @@ const kit = require('./bench/kit.js'), { NAMES } = require('./bench/time.js');
 fs.writeFileSync(at('dist/bench/programs.js'), `self.benchKit = ${JSON.stringify({ version: require('./package.json').version, modules: kit.modules, jbbj: Object.fromEntries(NAMES.map((n) => [n, kit.program(n, 'jbbj')])), js: Object.fromEntries(NAMES.map((n) => [n, kit.program(n, 'js')])) })};\n`);
 // The careers page, one file.
 fs.mkdirSync(at('dist/careers'));
-fs.writeFileSync(at('dist/careers/index.html'), require('./page/html.js').html(fs.readFileSync(at('page/careers.jbbj'), 'utf8'), {}, {
+fs.writeFileSync(at('dist/careers/index.html'), require('./framework/html.js').html(fs.readFileSync(at('framework/careers.jbbj'), 'utf8'), {}, {
   title: 'Careers at JBBJabber', url: 'https://codecustard.github.io/jbbjabber/careers/',
   description: 'Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.',
 }));

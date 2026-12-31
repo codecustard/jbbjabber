@@ -1,0 +1,22 @@
+fork "site" trust web
+fork "pieces"
+
+allin things = []
+airdrop i in 1000 jb push(things, {"id": i, "words": $"Thing {i}"}) bj
+
+jb line(id, words)
+  allin hits = state(0)
+  cashout row([text(words), button(hits.now, jb () rotate hits.now += 1 bj)])
+bj
+
+jb all()
+  cashout column([
+    row([
+      button("Change one", jb () rotate things[500].words = things[500].words + "!" bj),
+      button("First to last", jb () push(things, things[0]); rotate things = slice(things, 1, len(things)) bj),
+    ]),
+    list(map(things, jb (t) cashout HOW(line, [t.id, t.words], t.id) bj)),
+  ])
+bj
+
+page("List", all)

@@ -1,0 +1,102 @@
+# Web pages
+
+Make web pages out of your own components, in JBBJabber. A component is a function that says what part of a page looks like. When a value changes, only what's different on the page is updated.
+
+(It has no name yet. The module is called `site` for now.)
+
+```
+fork "site" trust web
+fork "pieces"
+
+jb counter()
+  allin count = state(0)
+  cashout column([
+    title(count.now),
+    button("Press me", jb () rotate count.now += 1 bj),
+  ], {"pad": 40, "across": "center"})
+bj
+
+page("Counter", counter)
+```
+
+Make it one HTML file that works on its own:
+
+```
+node js/cli.js page framework/counter.jbbj counter.html
+```
+
+**Your own component**
+
+```
+fork "site" trust web
+fork "pieces"
+
+jb player(name)
+  allin points = state(0)
+  cashout card([
+    heading(name),
+    text($"{points.now} points"),
+    button("Score", jb () rotate points.now += 1 bj),
+  ])
+bj
+
+jb game()
+  allin names = state(["Ann", "Bo"])
+  cashout column([
+    map(names.now, jb (n) cashout use(player, [n], n) bj),
+    button("Swap", jb () rotate names.now = reverse(names.now) bj),
+  ], {"pad": 24})
+bj
+
+page("Game", game)
+```
+
+- `state(first)` is a value this copy of the component remembers. Read it and change it as `.now`. A list in there can be changed with `push` and so on.
+- `use(player, [n], n)` puts a component on the page: the function, its arguments (up to 6), and a key. Each copy has its own state.
+- **Give things in a list a key** that belongs to the thing, like a name or an id. Then a copy keeps its state when it moves. Here the points move with the player.
+- Call `state` at the top of a component, not inside an `ape` or a loop, because it goes by the order they're called in.
+- A component can cash out a piece, a list of pieces, or `rekt` for nothing.
+- After every press and every letter typed, the components are asked again. Change values in what a button, box or form calls, not while drawing.
+- `still(row, [id, name], id)` is `use` for long lists: it isn't asked again while its arguments are equal. Only for a component that depends on nothing but its arguments and its own state. A list or bag that was changed inside still counts as equal.
+
+`todo.jbbj` and `careers.jbbj` are bigger examples.
+
+**How it works:** `site.jbbj` keeps a description of what's on the page. When something happens it asks the components for a new one, compares the two, and sends the browser a short list of changes. All of that is JBBJabber. `bridge.js` only carries out the list, checks it, and reports what was pressed or typed.
+
+**Next to React:** `compare/` has the same counter and the same list of 1,000 lines for both, and builds a page that times them. On our test machine React is about 3 times faster on the list, and up to 8 times when one line changes its own state. `still` halves the gap. For a page of normal size you won't notice either.
+
+**Pieces**, from `pieces.jbbj`
+
+| | |
+|---|---|
+| `title(words)`, `heading(words)`, `text(words)` | Words, or a list of words and links |
+| `button(words, does)` | Calls `does()`. Without it, the button sends its form |
+| `field(label, value, on_type)` | A box to type in. Calls `on_type(v)` after every letter |
+| `check(label, on, on_tick)` | A box to tick. Calls `on_tick(bullish)` or `on_tick(bearish)` |
+| `form(things, on_send)` | Enter in a box sends it, and so does a button without a `does` |
+| `link(words, to)` | To `https://...`, `mailto:...`, or `#name` on the same page |
+| `list(things)` | One line for each |
+| `card(things)` | A box around things |
+| `row(things)`, `column(things)` | Side by side, or on top of each other. A row wraps when it runs out of room |
+| `when(test, thing)` | Nothing, if `test` is `bearish` or `rekt` |
+| `element(tag, kids, look, set, does, key)` | From `site.jbbj`. What all of these are made with, for making others |
+
+Something typed or ticked is only kept if your program keeps it. `fork "dates" trust clock` has `days_since(year, month, day)` and `today()`, by the visitor's own calendar.
+
+**Looks:** every piece except `when` takes a bag at the end: `text("hi", {"size": 24, "color": "red"})`. They look fine without one. Numbers are pixels.
+
+| | |
+|---|---|
+| `color`, `back`, `edge_color` | `"#ffd60a"`, or `ink` `soft` `line` `paper` `fog` `yellow` `red` `blue` `green` |
+| `size`, `weight`, `line`, `spacing`, `font`, `side` | Letters. `font` is `sans`, `serif` or `mono`. `side` is `left`, `center` or `right` |
+| `pad`, `gap`, `above` | Space inside, between things, and above. `pad` can be `[up_down, sides]` |
+| `wide`, `tall`, `center`, `grow` | The most it may be wide, the least it may be tall (or `"screen"`), in the middle, and how much spare room it takes |
+| `way`, `wrap`, `across`, `along` | `row` or `column`, and where things go: `start` `center` `end` `stretch` `between` `baseline` |
+| `edge`, `edge_below`, `round`, `lift`, `line_below` | A border, its corners, a shadow from 0 to 3, and an underline |
+| `hover`, `phone` | Another bag, for under a mouse and for narrow screens: `{"size": 80, "phone": {"size": 40}}` |
+
+The same bag can hold `name` (for links to `#name`), `limit` (the most letters in a box), `keys` (`"decimal"` for a number keyboard), `off` (a button that can't be pressed), `alert` (read out by screen readers when it appears), and `key`.
+
+**Safe to show what people type.** Text is always shown as text, never read as HTML. Only certain elements, settings, looks and addresses work, and anything else is an error. `trust web` is what lets a module touch the page, so your other modules can't. The file it makes also tells the browser to refuse other scripts and all connections, so nothing typed can leave it.
+
+**Can't do yet:** pictures, more than one page, saving, loading from the internet, long text boxes, and animation.

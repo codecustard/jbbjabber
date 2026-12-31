@@ -1,0 +1,52 @@
+fork "site" trust web
+fork "pieces"
+
+allin SMALL = {"size": 15, "pad": [12, 12], "back": "fog", "color": "ink", "hover": {"back": "line"}}
+
+jb task(t, i, tasks)
+  allin editing = state(bearish)
+  jb move(by)
+    rotate tasks.now[i] = tasks.now[i + by]
+    rotate tasks.now[i + by] = t
+  bj
+  jb remove() rotate tasks.now = filter(tasks.now, jb (x) cashout x.id != t.id bj) bj
+  jb edit() rotate editing.now = not editing.now bj
+  allin what = check(t.words, t.done, jb (on) rotate t.done = on bj)
+  ape editing.now jb rotate what = form(field("Change it", t.words, jb (v) rotate t.words = v bj), edit) bj
+  allin name = "Edit"
+  ape editing.now jb rotate name = "Save" bj
+  cashout card([
+    what,
+    row([
+      button(name, edit, SMALL),
+      button("Up", jb () move(-1) bj, small(i == 0)),
+      button("Down", jb () move(1) bj, small(i == len(tasks.now) - 1)),
+      button("Delete", remove, SMALL),
+    ], {"gap": 8}),
+  ], {"pad": 16, "gap": 12})
+bj
+
+jb small(off) allin out = copy(SMALL); rotate out.off = off; cashout out bj
+
+jb todo()
+  allin tasks = state([])
+  allin words = state("")
+  allin made = state(0)
+  jb add()
+    ape words.now == "" jb cashout bj
+    rotate made.now += 1
+    push(tasks.now, {"id": made.now, "words": words.now, "done": bearish})
+    rotate words.now = ""
+  bj
+  allin left = len(filter(tasks.now, jb (t) cashout not t.done bj))
+  allin rows = []
+  airdrop i in len(tasks.now) jb push(rows, use(task, [tasks.now[i], i, tasks], tasks.now[i].id)) bj
+  cashout column([
+    title("To do"),
+    text($"{left} left", {"color": "soft"}),
+    form([field("What’s next?", words.now, jb (v) rotate words.now = v bj), row(button("Add"))], add),
+    list(rows),
+  ], {"wide": 560, "center": bullish, "pad": [40, 20], "gap": 20})
+bj
+
+page("To do", todo)

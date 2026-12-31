@@ -1,0 +1,112 @@
+nfa Buttons, boxes and so on for site.jbbj, with looks that are fine as they are. Nothing
+nfa here is special: they're made with element, and your own can be too.
+fork "site"
+
+launch allin colors = {
+  "ink": "#16150f", "soft": "#5c594e", "line": "#d9d5c7", "paper": "#ffffff", "fog": "#f3f2ec",
+  "yellow": "#ffd60a", "red": "#c40d06", "blue": "#1f4fd8", "green": "#12703a",
+}
+nfa What may be in the bag at the end besides a look.
+allin NOT_LOOKS = ["name", "keys", "limit", "alert", "off"]
+
+jb merge(a, b)
+  allin out = {}
+  airdrop k in a jb rotate out[k] = a[k] bj
+  airdrop k in b jb rotate out[k] = b[k] bj
+  cashout out
+bj
+
+nfa A program's look on top of a piece's own. A size you give also wins over the
+nfa piece's own size for phones, unless you give one for phones too.
+jb dressed(base, more)
+  allin out = merge(base, more)
+  airdrop when in ["hover", "phone"] jb
+    ape has(base, when) jb
+      allin own = copy(base[when])
+      airdrop k in more jb ape has(own, k) jb dump(own, k) bj bj
+      ape has(more, when) jb rotate own = merge(own, more[when]) bj
+      rotate out[when] = own
+    bj
+  bj
+  cashout out
+bj
+
+nfa Color names become colors, and so do the ones for hover and phone.
+jb inked(look)
+  allin out = {}
+  airdrop k in look jb
+    allin v = look[k]
+    ape type(v) == "bag" jb rotate v = inked(v) bj
+    fade ape type(v) == "str" and has(colors, v) jb rotate v = colors[v] bj
+    rotate out[k] = v
+  bj
+  cashout out
+bj
+
+nfa An element with a look: its own, base, and what the program asked for on top, more.
+jb piece(tag, kids, base, more, set = {}, does = rekt)
+  ape more == {} jb cashout element(tag, kids, base, set, does) bj
+  allin look = dressed(base, inked(more))
+  allin key = more["key"]
+  dump(look, "key")
+  airdrop k in NOT_LOOKS jb ape has(look, k) jb rotate set[k] = look[k]; dump(look, k) bj bj
+  cashout element(tag, kids, look, set, does, key)
+bj
+
+nfa The looks these come with.
+allin TITLE = inked({"size": 56, "weight": 800, "line": 1.02, "spacing": -0.03, "phone": {"size": 40}})
+allin HEADING = inked({"size": 28, "weight": 750, "line": 1.15, "spacing": -0.015, "phone": {"size": 24}})
+allin TEXT = inked({"size": 18, "line": 1.5})
+allin COLUMN = inked({"way": "column", "gap": 16})
+allin ROW = inked({"way": "row", "gap": 16, "wrap": bullish, "across": "center"})
+allin CARD = inked({"way": "column", "gap": 16, "pad": 24, "back": "paper", "edge": 1, "edge_color": "line", "round": 4})
+allin LINK = inked({"weight": 600, "line_below": bullish})
+allin BUTTON = inked({"size": 18, "weight": 700, "line": 1.2, "pad": [15, 24], "round": 4, "back": "ink", "color": "paper", "side": "center", "hover": {"back": "#3a3830"}})
+allin BOX = inked({"size": 20, "line": 1.3, "weight": 400, "pad": [12, 14], "edge": 2, "edge_color": "ink", "round": 4, "back": "paper", "color": "ink", "wide": 4000})
+allin LABEL = inked({"way": "column", "gap": 8, "size": 18, "weight": 650, "line": 1.3})
+allin FORM = inked({"way": "column", "gap": 16})
+allin LIST = inked({"way": "column", "gap": 12, "size": 18, "line": 1.5})
+allin TICK = inked({"way": "row", "gap": 12, "across": "center", "size": 18, "line": 1.4})
+
+nfa Words, or a list of words and links.
+jb words(tag, value, base, more)
+  ape type(value) == "list" jb cashout piece(tag, value, base, more) bj
+  cashout piece(tag, [], base, more, {"text": str(value)})
+bj
+
+launch jb title(value, more = {}) cashout words("h1", value, TITLE, more) bj
+launch jb heading(value, more = {}) cashout words("h2", value, HEADING, more) bj
+launch jb text(value, more = {}) cashout words("p", value, TEXT, more) bj
+
+launch jb column(things, more = {}) cashout piece("div", things, COLUMN, more) bj
+launch jb row(things, more = {}) cashout piece("div", things, ROW, more) bj
+launch jb card(things, more = {}) cashout piece("section", things, CARD, more) bj
+nfa One line for each. A line has the key of what's in it, so they move together.
+jb key_of(x) allin t = type(x); ape t == "Piece" or t == "Part" jb cashout x.key bj; cashout rekt bj
+launch jb list(things, more = {})
+  cashout piece("ul", map(things, jb (x) ape x == rekt jb cashout rekt bj; cashout element("li", x, {}, {}, rekt, key_of(x)) bj), LIST, more)
+bj
+
+launch jb link(words, to, more = {}) cashout piece("a", [], LINK, more, {"text": str(words), "to": to}) bj
+
+nfa With no does, it sends the form it's in.
+launch jb button(words, does = rekt, more = {})
+  cashout piece("button", [], BUTTON, more, {"text": str(words), "sends": does == rekt}, does)
+bj
+
+nfa A box to type in. on_type gets what's in it after every letter.
+launch jb field(label, value, on_type, more = {})
+  allin box = piece("input", [], BOX, more, {"value": str(value)}, on_type)
+  cashout piece("label", [label, box], LABEL, {})
+bj
+
+nfa A box to tick. on_tick gets bullish or bearish.
+launch jb check(label, on, on_tick, more = {})
+  cashout piece("label", [piece("input", [], {}, {}, {"kind": "check", "ticked": on}, on_tick), label], TICK, more)
+bj
+
+nfa Enter sends it too.
+launch jb form(things, on_send, more = {}) cashout piece("form", things, FORM, more, {}, on_send) bj
+
+nfa thing, unless test is bearish or rekt.
+launch jb when(test, thing) ape test != rekt and test != bearish jb cashout thing bj; cashout rekt bj
