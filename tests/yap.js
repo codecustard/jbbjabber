@@ -38,6 +38,22 @@ async function check(program) {
   fs.writeFileSync(at('guide.jbbj'), read('rejabber/guide.jbbj'));
   test('page --still', [yap(['page', '--still', 'guide.jbbj', 'g.html']), fs.readFileSync(at('g.html'), 'utf8') === still(read('rejabber/guide.jbbj'), {}, { title: 'guide' })], [[0, 'g.html is ready. Open it in a browser.', ''], true]);
 
+  // ---- hodl, which comes in the same download ----
+  if (program || require('zlib').zstdCompressSync) {
+    const windows = process.platform === 'win32', door = path.join(path.dirname(command), windows ? 'hodl.cmd' : 'hodl');
+    const hodl = (...args) => { const r = !program ? spawnSync(command, [here('hodl/cli.js'), ...args], { cwd: at('todo'), encoding: 'utf8' }) : spawnSync(windows ? `"${door}"` : door, windows ? args.map((a) => `"${a}"`) : args, { cwd: at('todo'), encoding: 'utf8', shell: windows }); return [r.status, r.stdout.replace(/\r\n/g, '\n').trim(), r.stderr.trim()]; };
+    const was = mine();
+    test('hodl start', hodl('start')[0], 0);
+    test('hodl save', hodl('save', 'The first one'), [0, 'Save 1: 3 files changed.', '']);
+    fs.appendFileSync(at('todo/main.jbbj'), 'nfa more\n');
+    test('hodl changes', hodl('changes')[1], `main.jbbj  changed  +1\n  line ${was.split('\n').length}\n${was.trimEnd().split('\n').slice(-2).map((l) => `    ${l}`.trimEnd()).join('\n')}\n  + nfa more`);
+    test('hodl back, with work not saved', [hodl('back', '1')[0], mine() !== was], [1, true]);
+    test('hodl save, again', hodl('save', 'More')[1], 'Save 2: 1 file changed.');
+    test('hodl back', [hodl('back', '1')[0], mine() === was], [0, true]);
+    test('hodl check', hodl('check')[0], 0);
+    if (program) test('yap hodl', yap(['hodl', 'history', '1'], at('todo'))[1].split(' ')[0], '2');
+  }
+
   // ---- dev ----
   const p = spawn(command, [...first, 'dev', '--no-open'], { cwd: at('todo') });
   let out = '', live = null;

@@ -1,0 +1,176 @@
+nfa What's different between two lists of lines. Cashes out the changes, first to last, each as
+nfa [skip, gone, lines]: leave skip lines as they are, take gone lines away, put lines there.
+
+nfa Lines become numbers, the same number for the same line, because numbers compare fast.
+nfa A bag key can be 1,000 letters, so longer lines are looked up in a list for their first 900.
+jb number_all(lines, seen): wholes
+  allin out = wholes(len(lines))
+  airdrop i in len(lines) jb
+    allin l = lines[i]
+    allin n = rekt
+    ape len(l) <= 900 jb
+      rotate n = seen.short[l]
+      ape n == rekt jb rotate n = seen.count; rotate seen.count += 1; rotate seen.short[l] = n bj
+    bj fade jb
+      allin start = slice(l, 0, 900)
+      ape seen.long[start] == rekt jb rotate seen.long[start] = [] bj
+      airdrop pair in seen.long[start] jb ape pair[0] == l jb rotate n = pair[1]; paperhands bj bj
+      ape n == rekt jb rotate n = seen.count; rotate seen.count += 1; push(seen.long[start], [l, n]) bj
+    bj
+    rotate out[i] = n
+  bj
+  cashout out
+bj
+
+nfa The most changes looked for one by one. More than that and it looks for landmarks first.
+allin MOST = 500
+
+nfa The fewest changes from a[a0 to a1] to b[b0 to b1], or -1 if it's more than most. This is
+nfa Myers' method: far holds how far along a each path has got, and trail every row of far.
+jb shortest(a: wholes, b: wholes, a0: whole, a1: whole, b0: whole, b1: whole, far: wholes, trail: wholes, most: whole): whole
+  allin n = a1 - a0
+  allin m = b1 - b0
+  allin mid = most + 1
+  rotate far[mid + 1] = 0
+  airdrop d in most + 1 jb
+    allin row = d * (d + 1) // 2
+    airdrop i in d + 1 jb
+      allin k = i * 2 - d
+      allin x = 0
+      ape k == -d or (k != d and far[mid + k - 1] < far[mid + k + 1]) jb rotate x = far[mid + k + 1] bj fade jb rotate x = far[mid + k - 1] + 1 bj
+      allin y = x - k
+      hodl x < n and y < m jb
+        ape a[a0 + x] != b[b0 + y] jb paperhands bj
+        rotate x += 1
+        rotate y += 1
+      bj
+      rotate far[mid + k] = x
+      rotate trail[row + i] = x
+      ape x >= n and y >= m jb cashout d bj
+    bj
+  bj
+  cashout -1
+bj
+nfa Walks the trail back, marking what goes and what's new.
+jb mark(a0: whole, b0: whole, n: whole, m: whole, d: whole, trail: wholes, gone: wholes, new: wholes): whole
+  allin x = n
+  allin y = m
+  hodl d > 0 jb
+    allin k = x - y
+    allin row = (d - 1) * d // 2
+    allin i = (k + d) // 2
+    allin down = i == 0
+    ape i > 0 and i < d jb ape trail[row + i - 1] < trail[row + i] jb rotate down = bullish bj bj
+    ape down jb
+      rotate x = trail[row + i]
+      rotate y = x - k - 1
+      rotate new[b0 + y] = 1
+    bj fade jb
+      rotate x = trail[row + i - 1]
+      rotate y = x - k + 1
+      rotate gone[a0 + x] = 1
+    bj
+    rotate d -= 1
+  bj
+  cashout 0
+bj
+
+nfa Lines that are once in both, in the longest order they share: pairs of places.
+jb landmarks(a, b, a0, a1, b0, b1, count)
+  allin times_a = wholes(count)
+  allin times_b = wholes(count)
+  allin where_b = wholes(count)
+  airdrop i in a1 - a0 jb rotate times_a[a[a0 + i]] += 1 bj
+  airdrop i in b1 - b0 jb rotate times_b[b[b0 + i]] += 1; rotate where_b[b[b0 + i]] = b0 + i bj
+  allin found = []
+  airdrop i in a1 - a0 jb
+    allin l = a[a0 + i]
+    ape times_a[l] == 1 and times_b[l] == 1 jb push(found, [a0 + i, where_b[l]]) bj
+  bj
+  allin ends = []
+  allin before = []
+  airdrop i in len(found) jb
+    allin low = 0
+    allin high = len(ends)
+    hodl low < high jb
+      allin mid = (low + high) // 2
+      ape found[ends[mid]][1] < found[i][1] jb rotate low = mid + 1 bj fade jb rotate high = mid bj
+    bj
+    ape low > 0 jb push(before, ends[low - 1]) bj fade jb push(before, rekt) bj
+    ape low == len(ends) jb push(ends, i) bj fade jb rotate ends[low] = i bj
+  bj
+  allin out = []
+  ape len(ends) > 0 jb
+    allin i = ends[len(ends) - 1]
+    hodl i != rekt jb push(out, found[i]); rotate i = before[i] bj
+  bj
+  cashout reverse(out)
+bj
+
+launch jb compare(old, now)
+  allin seen = {"short": {}, "long": {}, "count": 0}
+  allin a = number_all(old, seen)
+  allin b = number_all(now, seen)
+  allin gone = wholes(len(a))
+  allin new = wholes(len(b))
+  allin far = wholes(2 * MOST + 4)
+  allin trail = rekt
+  nfa Stretches still to do, as [from and to in old, from and to in now].
+  allin todo = [[0, len(a), 0, len(b)]]
+  hodl len(todo) > 0 jb
+    allin t = pop(todo)
+    allin a0 = t[0]
+    allin a1 = t[1]
+    allin b0 = t[2]
+    allin b1 = t[3]
+    hodl a0 < a1 and b0 < b1 and a[a0] == b[b0] jb rotate a0 += 1; rotate b0 += 1 bj
+    hodl a0 < a1 and b0 < b1 and a[a1 - 1] == b[b1 - 1] jb rotate a1 -= 1; rotate b1 -= 1 bj
+    allin d = -1
+    ape a0 < a1 and b0 < b1 jb
+      allin most = min(MOST, a1 - a0 + b1 - b0)
+      ape trail == rekt or len(trail) < (most + 1) * (most + 2) // 2 jb rotate trail = wholes((most + 1) * (most + 2) // 2) bj
+      rotate d = shortest(a, b, a0, a1, b0, b1, far, trail, most)
+      ape d >= 0 jb mark(a0, b0, a1 - a0, b1 - b0, d, trail, gone, new); btfd bj
+      allin marks = landmarks(a, b, a0, a1, b0, b1, seen.count)
+      ape len(marks) > 0 jb
+        push(marks, [a1, b1])
+        airdrop p in marks jb
+          push(todo, [a0, p[0], b0, p[1]])
+          rotate a0 = p[0] + 1
+          rotate b0 = p[1] + 1
+        bj
+        btfd
+      bj
+    bj
+    airdrop i in max(0, a1 - a0) jb rotate gone[a0 + i] = 1 bj
+    airdrop i in max(0, b1 - b0) jb rotate new[b0 + i] = 1 bj
+  bj
+  allin out = []
+  allin i = 0
+  allin j = 0
+  allin skip = 0
+  hodl i < len(a) or j < len(b) jb
+    allin from_i = i
+    allin from_j = j
+    hodl i < len(a) and gone[i] == 1 jb rotate i += 1 bj
+    hodl j < len(b) and new[j] == 1 jb rotate j += 1 bj
+    ape i == from_i and j == from_j jb rotate i += 1; rotate j += 1; rotate skip += 1; btfd bj
+    push(out, [skip, i - from_i, slice(now, from_j, j)])
+    rotate skip = 0
+  bj
+  cashout out
+bj
+
+nfa old with those changes made.
+launch jb patched(old, changes)
+  allin parts = []
+  allin at = 0
+  airdrop c in changes jb
+    dyor at + c[0] + c[1] <= len(old), "a change past the end of a file"
+    airdrop l in slice(old, at, at + c[0]) jb push(parts, l) bj
+    airdrop l in c[2] jb push(parts, l) bj
+    rotate at += c[0] + c[1]
+  bj
+  airdrop l in slice(old, at, len(old)) jb push(parts, l) bj
+  cashout parts
+bj

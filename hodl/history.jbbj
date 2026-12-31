@@ -1,0 +1,295 @@
+nfa What a save is: how it's written down, read back, and put on top of the ones before it.
+nfa FORMAT.md is the same in words. Nothing here touches a file.
+fork "compare"
+
+nfa kind: "text", "data" or "link". run: can it be run as a program? has: its lines, the hash
+nfa of its data, or where the link goes.
+launch mint File(kind, run, has)
+
+jb coded(s) cashout join(split(join(split(s, "\\"), "\\\\"), "\n"), "\\n") bj
+jb plain(s)
+  cashout join(map(split(s, "\\\\"), jb (p) cashout join(split(p, "\\n"), "\n") bj), "\\")
+bj
+
+nfa ---- writing ----
+
+jb whole_file(out, path, f)
+  allin run = "-"
+  ape f.run jb rotate run = "run" bj
+  push(out, $"new {f.kind} {run} {coded(path)}")
+  ape f.kind == "text" jb
+    push(out, str(len(f.has)))
+    airdrop l in f.has jb push(out, l) bj
+  bj fade jb push(out, coded(f.has)) bj
+bj
+
+nfa A save as lines of text. old and now: only the files that are different, by path. A file
+nfa that's in one and not the other is new or gone.
+launch jb written(info, old, now, folder)
+  allin out = ["save"]
+  airdrop p in info.parents jb push(out, $"from {p}") bj
+  push(out, "who " + coded(info.who))
+  push(out, $"when {info.when} {info.zone}")
+  allin why = split(info.why, "\n")
+  push(out, $"why {len(why)}")
+  airdrop l in why jb push(out, l) bj
+  push(out, "folder " + folder)
+  nfa Something that's gone here and new there with the same inside has moved.
+  allin moved = {}
+  allin from = {}
+  airdrop p in old jb
+    ape has(now, p) jb btfd bj
+    airdrop q in now jb
+      ape not has(old, q) and not has(moved, q) and old[p] == now[q] jb rotate moved[q] = p; rotate from[p] = q; paperhands bj
+    bj
+  bj
+  airdrop q in moved jb push(out, "move " + coded(moved[q])); push(out, "to " + coded(q)) bj
+  airdrop p in old jb ape not has(now, p) and not has(from, p) jb push(out, "gone " + coded(p)) bj bj
+  airdrop p in now jb
+    ape has(moved, p) jb btfd bj
+    allin f = now[p]
+    allin was = old[p]
+    ape was == rekt or was.kind != "text" or f.kind != "text" jb
+      ape was != rekt and was.kind == f.kind and was.has == f.has jb push(out, turned(p, f)) bj
+      fade jb whole_file(out, p, f) bj
+      btfd
+    bj
+    ape was.run != f.run jb push(out, turned(p, f)) bj
+    allin changes = compare(was.has, f.has)
+    ape len(changes) == 0 jb btfd bj
+    push(out, $"edit {len(changes)} {coded(p)}")
+    airdrop c in changes jb
+      push(out, $"{c[0]} {c[1]} {len(c[2])}")
+      airdrop l in c[2] jb push(out, l) bj
+    bj
+  bj
+  push(out, "end")
+  cashout out
+bj
+jb turned(p, f) ape f.run jb cashout "run " + coded(p) bj; cashout "norun " + coded(p) bj
+
+nfa ---- reading ----
+nfa
+nfa It could be anyone's file, so everything is checked and nothing is taken for granted.
+
+allin lines = []
+allin at = 0
+jb damaged(what) dyor bearish, $"this history is damaged: {what}, on line {at} of a save" bj
+jb next()
+  ape at >= len(lines) jb damaged("it stops too early") bj
+  rotate at += 1
+  cashout lines[at - 1]
+bj
+nfa A line that starts with word and a space: what comes after it.
+jb after(word)
+  allin l = next()
+  ape slice(l, 0, len(word) + 1) != word + " " jb damaged($"expected '{word}'") bj
+  cashout slice(l, len(word) + 1, len(l))
+bj
+jb count(s)
+  allin n = num(s)
+  ape n == rekt or str(n) != s or find(s, ".") != rekt jb damaged("expected a number") bj
+  ape n < 0 or n > 9007199254740991 jb damaged("a number is too big") bj
+  cashout n
+bj
+jb several(n)
+  ape n > len(lines) - at jb damaged("it stops too early") bj
+  rotate at += n
+  cashout slice(lines, at - n, at)
+bj
+jb first_word(s) allin i = find(s, " "); ape i == rekt jb cashout [s, ""] bj; cashout [slice(s, 0, i), slice(s, i + 1, len(s))] bj
+jb a_hash(s)
+  ape len(s) != 64 jb damaged("expected a hash") bj
+  airdrop c in s jb ape find("0123456789abcdef", c) == rekt jb damaged("expected a hash") bj bj
+  cashout s
+bj
+
+nfa Who, when and why, which is all the history needs. Leaves at on the first file.
+jb top()
+  allin out = {"parents": []}
+  ape next() != "save" jb damaged("expected 'save'") bj
+  hodl at < len(lines) and slice(lines[at], 0, 5) == "from " jb push(out.parents, count(after("from"))) bj
+  rotate out.who = plain(after("who"))
+  allin when = first_word(after("when"))
+  rotate out.when = count(when[0])
+  allin zone = num(when[1])
+  ape zone == rekt or str(zone) != when[1] or type(zone) != "num" or abs(zone) > 1440 or floor(zone) != zone jb damaged("expected a time zone") bj
+  rotate out.zone = zone
+  rotate out.why = join(several(count(after("why"))), "\n")
+  rotate out.folder = a_hash(after("folder"))
+  cashout out
+bj
+launch jb about(all)
+  rotate lines = all
+  rotate at = 0
+  allin out = top()
+  rotate lines = []
+  cashout out
+bj
+
+nfa Puts a save on top of files, a bag of File by path. Cashes out the paths it changed.
+launch jb replay(files, all)
+  rotate lines = all
+  rotate at = 0
+  top()
+  allin touched = {}
+  hodl bullish jb
+    allin l = next()
+    ape l == "end" jb paperhands bj
+    allin w = first_word(l)
+    allin p = plain(w[1])
+    ape w[0] == "move" jb
+      allin to = plain(after("to"))
+      ape not has(files, p) or has(files, to) jb damaged("a move that can't be") bj
+      rotate files[to] = files[p]
+      dump(files, p)
+      rotate touched[p] = bullish
+      rotate touched[to] = bullish
+      btfd
+    bj
+    ape w[0] == "new" jb
+      allin kind = first_word(w[1])
+      allin run = first_word(kind[1])
+      rotate p = plain(run[1])
+      ape find(["text", "data", "link"], kind[0]) == rekt or find(["run", "-"], run[0]) == rekt or p == "" jb damaged("a new file of an unknown kind") bj
+      allin f = File(kind[0], run[0] == "run", rekt)
+      ape kind[0] == "text" jb
+        allin n = count(next())
+        ape n == 0 jb damaged("a text with no lines") bj
+        rotate f.has = several(n)
+      bj
+      fade ape kind[0] == "data" jb rotate f.has = a_hash(next()) bj
+      fade jb rotate f.has = plain(next()) bj
+      rotate files[p] = f
+      rotate touched[p] = bullish
+      btfd
+    bj
+    ape w[0] == "edit" jb
+      rotate w = first_word(w[1])
+      rotate p = plain(w[1])
+      allin n = count(w[0])
+      ape not has(files, p) or files[p].kind != "text" or n == 0 jb damaged("a change to a text that isn't there") bj
+      allin changes = []
+      allin used = 0
+      airdrop i in n jb
+        allin a = first_word(next())
+        allin b = first_word(a[1])
+        push(changes, [count(a[0]), count(b[0]), several(count(b[1]))])
+        rotate used += changes[i][0] + changes[i][1]
+      bj
+      ape used > len(files[p].has) jb damaged("a change past the end of a file") bj
+      allin now = patched(files[p].has, changes)
+      ape len(now) == 0 jb damaged("a text with no lines") bj
+      rotate files[p] = File("text", files[p].run, now)
+      rotate touched[p] = bullish
+      btfd
+    bj
+    ape not has(files, p) jb damaged("a change to a file that isn't there") bj
+    ape w[0] == "gone" jb dump(files, p) bj
+    fade ape w[0] == "run" jb rotate files[p] = File(files[p].kind, bullish, files[p].has) bj
+    fade ape w[0] == "norun" jb rotate files[p] = File(files[p].kind, bearish, files[p].has) bj
+    fade jb damaged("something this version doesn't know") bj
+    rotate touched[p] = bullish
+  bj
+  ape at != len(lines) jb damaged("something after its end") bj
+  rotate lines = []
+  cashout keys(touched)
+bj
+
+nfa ---- showing ----
+
+allin MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+nfa when: seconds since 1970. zone: minutes from London's time, where it was saved.
+launch jb time_text(when, zone)
+  allin t = when + zone * 60
+  allin day = t // 86400
+  allin rest = t % 86400
+  ape rest < 0 jb rotate rest += 86400; rotate day -= 1 bj
+  nfa Counts years from March 1, so a leap day comes last.
+  allin z = day + 719468
+  allin era = z // 146097
+  allin d = z % 146097
+  allin y = (d - d // 1460 + d // 36524 - d // 146096) // 365
+  allin of_year = d - (365 * y + y // 4 - y // 100)
+  allin m = (5 * of_year + 2) // 153
+  allin year = y + era * 400
+  ape m > 9 jb rotate year += 1 bj
+  allin hour = rest // 3600
+  allin half = "am"
+  ape hour > 11 jb rotate half = "pm" bj
+  allin minute = str(rest % 3600 // 60)
+  ape len(minute) == 1 jb rotate minute = "0" + minute bj
+  cashout $"{MONTHS[(m + 2) % 12]} {of_year - (153 * m + 2) // 5 + 1}, {year}, {(hour + 11) % 12 + 1}:{minute} {half}"
+bj
+
+nfa What to show for a save in the history. n: its number.
+launch jb history_lines(n, s)
+  allin why = split(s.why, "\n")
+  allin out = [["name", $"{n}"], ["quiet", $"  {time_text(s.when, s.zone)}, {s.who}"], ["end", ""]]
+  airdrop l in why jb push(out, ["", "    " + l]); push(out, ["end", ""]) bj
+  cashout out
+bj
+
+jb shown(ls, last) ape last and len(ls) > 0 and ls[len(ls) - 1] == "" jb cashout slice(ls, 0, len(ls) - 1) bj; cashout ls bj
+nfa What to show for changes: [style, text] pieces. few: how many lines around each change.
+launch jb change_lines(old, now, few)
+  allin out = []
+  allin paths = copy(old)
+  airdrop p in now jb rotate paths[p] = bullish bj
+  airdrop p in paths jb
+    allin was = old[p]
+    allin f = now[p]
+    allin what = "changed"
+    ape was == rekt jb rotate what = "new" bj
+    ape f == rekt jb rotate what = "gone" bj
+    allin a = []
+    allin b = []
+    ape was != rekt and was.kind == "text" jb rotate a = was.has bj
+    ape f != rekt and f.kind == "text" jb rotate b = f.has bj
+    allin changes = []
+    ape len(a) > 0 or len(b) > 0 jb rotate changes = compare(a, b) bj
+    allin plus = 0
+    allin minus = 0
+    nfa A text that ends its last line has an empty one after it, which nobody thinks of as a line.
+    allin i = 0
+    airdrop c in changes jb
+      rotate i += c[0] + c[1]
+      rotate minus += len(shown(slice(a, i - c[1], i), i == len(a)))
+      rotate plus += len(shown(c[2], i == len(a)))
+    bj
+    push(out, ["name", p])
+    push(out, ["quiet", $"  {what}"])
+    ape plus > 0 jb push(out, ["new", $"  +{plus}"]) bj
+    ape minus > 0 jb push(out, ["gone", $"  -{minus}"]) bj
+    ape was != rekt and f != rekt jb
+      ape was.kind != f.kind jb push(out, ["quiet", $", from {was.kind} to {f.kind}"]) bj
+      ape was.run != f.run jb
+        ape f.run jb push(out, ["quiet", ", can be run now"]) bj fade jb push(out, ["quiet", ", can't be run now"]) bj
+      bj
+    bj
+    push(out, ["end", ""])
+    ape few == rekt or what != "changed" or len(a) == 0 or len(b) == 0 jb btfd bj
+    rotate i = 0
+    airdrop c in changes jb
+      allin from = i + c[0]
+      allin last = from + c[1] == len(a)
+      ape c[0] > few * 2 or i == 0 jb
+        ape i > 0 jb airdrop l in slice(a, i, i + few) jb push(out, ["", "    " + l]); push(out, ["end", ""]) bj bj
+        push(out, ["quiet", $"  line {from + 1}"])
+        push(out, ["end", ""])
+        rotate i = max(i, from - few)
+      bj
+      airdrop l in slice(a, i, from) jb push(out, ["", "    " + l]); push(out, ["end", ""]) bj
+      airdrop l in shown(slice(a, from, from + c[1]), last) jb push(out, ["gone", "  - " + l]); push(out, ["end", ""]) bj
+      airdrop l in shown(c[2], last) jb push(out, ["new", "  + " + l]); push(out, ["end", ""]) bj
+      rotate i = from + c[1]
+    bj
+    airdrop l in shown(slice(a, i, i + few), i + few >= len(a)) jb push(out, ["", "    " + l]); push(out, ["end", ""]) bj
+    allin ended = a[len(a) - 1] == ""
+    ape ended != (b[len(b) - 1] == "") jb
+      ape ended jb push(out, ["quiet", "  The last line doesn't end with a new line now"]) bj fade jb push(out, ["quiet", "  The last line ends with a new line now"]) bj
+      push(out, ["end", ""])
+    bj
+  bj
+  cashout out
+bj

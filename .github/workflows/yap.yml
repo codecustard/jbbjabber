@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: 26
       - run: node yap/pack.js out
+      - run: node tests/hodl.js
       - run: node tests/yap.js out/yap${{ runner.os == 'Windows' && '.exe' || '' }}
       - run: tar -czf ${{ matrix.name }}.tar.gz -C out .
       - uses: actions/upload-artifact@v4

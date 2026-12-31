@@ -1,0 +1,124 @@
+[
+ {
+  "parents": [],
+  "who": "Ann <ann@example.com>",
+  "when": 1798765432,
+  "zone": -480,
+  "why": "odd names",
+  "folder": "b8e39d53d97c646c01838ce53c15d5b3c920ae5328996c34162ed54e54d207eb",
+  "right": true,
+  "files": {
+   " first": [
+    "text",
+    false,
+    "10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58"
+   ],
+   "B": [
+    "text",
+    false,
+    "aa67a169b0bba217aa0aa88a65346920c84c42447c36ba5f7ea65f422c1fe5d8"
+   ],
+   "a": [
+    "text",
+    false,
+    "2e6d31a5983a91251bfae5aefa1c0a19d8ba3cf601d0e8a706b4cfa9661a6b8a"
+   ],
+   "back\\nslash": [
+    "text",
+    false,
+    "06e9d52c1720fca412803e3b07c4b228ff113e303f4c7ab94665319d832bbfb7"
+   ],
+   "back\\slash": [
+    "text",
+    false,
+    "7de1555df0c2700329e815b93b32c571c3ea54dc967b89e81ab73b9972b72d1d"
+   ],
+   "new\nline": [
+    "text",
+    false,
+    "f0b5c2c2211c8d67ed15e75e656c7862d086e9245420892a7de62cd9ec582a06"
+   ],
+   "with space": [
+    "text",
+    false,
+    "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+   ],
+   "é": [
+    "text",
+    false,
+    "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+   ],
+   "🚀/x": [
+    "text",
+    false,
+    "1121cfccd5913f0a63fec40a6ffd44ea64f9dc135c66634ba001d10bcf4302a2"
+   ],
+   "￮": [
+    "text",
+    false,
+    "917df3320d778ddbaa5c5c7742bc4046bf803c36ed2b050f30844ed206783469"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798769032,
+  "zone": -480,
+  "why": "programs and links",
+  "folder": "e68a8427cc57b98f3f4832108a48c7fc75ca08b8d199464a56b7bbcc735994f0",
+  "right": true,
+  "files": {
+   "B": [
+    "data",
+    true,
+    "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+   ],
+   "a": [
+    "text",
+    true,
+    "2e6d31a5983a91251bfae5aefa1c0a19d8ba3cf601d0e8a706b4cfa9661a6b8a"
+   ],
+   "go": [
+    "link",
+    false,
+    "8da05fa0b5fc29625496a637251ba4ad426aa8ec38c55b8a29611aab36d564af"
+   ],
+   "é": [
+    "data",
+    false,
+    "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798772632,
+  "zone": -480,
+  "why": "and not",
+  "folder": "9a0df0e65cfbc57a6c9a81142570adf594925b66e7ea16668bd7d9201292ff38",
+  "right": true,
+  "files": {
+   "B": [
+    "data",
+    false,
+    "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+   ],
+   "a": [
+    "text",
+    false,
+    "2e6d31a5983a91251bfae5aefa1c0a19d8ba3cf601d0e8a706b4cfa9661a6b8a"
+   ],
+   "go": [
+    "text",
+    false,
+    "8da05fa0b5fc29625496a637251ba4ad426aa8ec38c55b8a29611aab36d564af"
+   ]
+  }
+ }
+]

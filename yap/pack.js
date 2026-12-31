@@ -1,7 +1,7 @@
 // Makes the download: Node with our files inside, as one program that needs nothing else.
 // node yap/pack.js out   (Node 26 or later, and it packs the Node you run it with)
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
-const FILES = ['package.json', 'yap/yap.js', 'yap/dev.js', 'yap/dev.html', 'yap/starter.jbbj', 'js/jbbj.js', 'js/shader.js', 'js/compile.js', 'js/wasm.js', 'rejabber/html.js', 'rejabber/make.js', 'rejabber/still.js', 'rejabber/allow.js', 'rejabber/bridge.js', 'rejabber/rejabber.jbbj', 'rejabber/pieces.jbbj', 'rejabber/dates.jbbj'];
+const FILES = ['package.json', 'yap/yap.js', 'yap/dev.js', 'yap/dev.html', 'yap/starter.jbbj', 'js/jbbj.js', 'js/shader.js', 'js/compile.js', 'js/wasm.js', 'rejabber/html.js', 'rejabber/make.js', 'rejabber/still.js', 'rejabber/allow.js', 'rejabber/bridge.js', 'rejabber/rejabber.jbbj', 'rejabber/pieces.jbbj', 'rejabber/dates.jbbj', 'hodl/hodl.js', 'hodl/store.js', 'hodl/folder.js', 'hodl/think.js', 'hodl/compare.jbbj', 'hodl/history.jbbj', 'hodl/skip.jbbj'];
 
 // Loads our files from inside the program. Only our own names work, so a folder you run it in
 // can't slip in code of its own.
@@ -15,7 +15,10 @@ function load(name) {
   vm.compileFunction(read(name), ['module', 'exports', 'require'], { filename: 'yap:' + name })(module, module.exports, wanted);
   return module.exports;
 }
-load('yap/yap.js').main(process.argv.slice(2), 'yap').then((r) => { if (typeof r === 'number') process.exitCode = r; });
+// hodl is this same program under another name. On Windows a small file next to it says so.
+const args = process.argv.slice(2), name = require('node:path').basename(process.argv0).replace(/\\.exe$/i, '').toLowerCase();
+if (name === 'hodl' || args[0] === 'hodl') process.exitCode = load('hodl/hodl.js').main(name === 'hodl' ? args : args.slice(1));
+else load('yap/yap.js').main(args, 'yap').then((r) => { if (typeof r === 'number') process.exitCode = r; });
 `;
 
 function pack(out) {
@@ -29,6 +32,9 @@ function pack(out) {
   // A Mac won't start a program that's been changed since it was signed. This signs it as
   // nobody in particular, which costs nothing. The warning about unknown makers stays.
   if (process.platform === 'darwin') execFileSync('codesign', ['--sign', '-', '--force', file], { stdio: 'inherit' });
+  const door = path.resolve(out, process.platform === 'win32' ? 'hodl.cmd' : 'hodl');
+  fs.rmSync(door, { force: true });
+  if (process.platform === 'win32') fs.writeFileSync(door, '@"%~dp0yap.exe" hodl %*\r\n'); else fs.symlinkSync('yap', door);
   // Node's license has to go wherever Node goes.
   const theirs = ['..', '.'].map((up) => path.join(path.dirname(process.execPath), up, 'LICENSE')).find((f) => fs.existsSync(f));
   if (!theirs) throw new Error("can't find Node's LICENSE");

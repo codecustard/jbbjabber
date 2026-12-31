@@ -1,0 +1,106 @@
+[
+ {
+  "parents": [],
+  "who": "Ann <ann@example.com>",
+  "when": 1798765432,
+  "zone": -480,
+  "why": "odd bytes",
+  "folder": "86e41feb64a87525611a0a44f218edab78a8482168357b8779e03764b85aef66",
+  "right": true,
+  "files": {
+   "empty": [
+    "text",
+    false,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   "just a line": [
+    "text",
+    false,
+    "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+   ],
+   "looks like a save": [
+    "text",
+    false,
+    "64922410b4255db9113a051283036e687f5aeae712235e3f64cf8ac5b17678dd"
+   ],
+   "mark": [
+    "text",
+    false,
+    "6f6dd753736cf20980444f88ca28e2539375957c93f3bb357fc897e12b20e39f"
+   ],
+   "no end": [
+    "text",
+    false,
+    "7e18f737311b2dc3b2f269dd78396b0351f14fb66efa879f768cb23181883c78"
+   ],
+   "not utf-8": [
+    "data",
+    false,
+    "6ff31c28bd3e1fb78657aaf43bf59f5a1a61169ff26a0b42022ae3c08269877c"
+   ],
+   "windows": [
+    "text",
+    false,
+    "58055bdcc73787eb88c78d36f0b4939e9c5dc1c3ad17e25cc85a6833cf1a0cab"
+   ],
+   "zero": [
+    "data",
+    false,
+    "ae4b3280e56e2faf83f414a6e3dabe9d5fbe18976544c05fed121accb85b53fc"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798769032,
+  "zone": -480,
+  "why": "change them",
+  "folder": "0c1b32c777b4ed28891f41e6de29d09bc2d04150c6e246faba57d500e05ccb1b",
+  "right": true,
+  "files": {
+   "empty": [
+    "text",
+    false,
+    "9564398481b0d5bb9329f482c65ed05df1ca048ab763684169c64e4a74ce68ad"
+   ],
+   "just a line": [
+    "text",
+    false,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   "looks like a save": [
+    "text",
+    false,
+    "7e1ce28cbea7f7cfcf8ce7676856c0383c3adb6bea4f0fec47723a3f612b554d"
+   ],
+   "mark": [
+    "text",
+    false,
+    "98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4"
+   ],
+   "no end": [
+    "text",
+    false,
+    "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2"
+   ],
+   "not utf-8": [
+    "data",
+    false,
+    "e4688624e5f1ad0629505e6768e3bb36244f2f3e33e751215afa820334a76ed3"
+   ],
+   "windows": [
+    "text",
+    false,
+    "09908e5976ef56a1d49699e026f6925c1435ea0a07e73002d0f1e5abe78e8634"
+   ],
+   "zero": [
+    "text",
+    false,
+    "4672e793aa91bc47d8de823fb8c8d65b395f26917956bdf88eb6f8ebcc5e382a"
+   ]
+  }
+ }
+]

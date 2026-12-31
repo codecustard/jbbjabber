@@ -1,0 +1,140 @@
+nfa Which files to leave out. The rules are .gitignore's, so one of those works as it is.
+
+mint Rule(parts, under, keep, folders, loose)
+
+nfa Does one name fit one pattern? * is any letters, ? is one, [a-z] is one of those.
+jb fits(p, name)
+  allin i = 0
+  allin j = 0
+  allin star = -1
+  allin back = 0
+  hodl j < len(name) jb
+    allin c = p[min(i, max(0, len(p) - 1))]
+    ape i < len(p) and c == "*" jb
+      rotate star = i
+      rotate back = j
+      rotate i += 1
+      btfd
+    bj
+    ape i < len(p) and (c == "?" or (type(c) == "list" and one_of(c, name[j])) or (type(c) == "bag" and c.is == name[j])) jb
+      rotate i += 1
+      rotate j += 1
+      btfd
+    bj
+    nfa It doesn't. Let the last * take one more letter.
+    ape star < 0 jb cashout bearish bj
+    rotate back += 1
+    rotate j = back
+    rotate i = star + 1
+  bj
+  hodl i < len(p) and p[i] == "*" jb rotate i += 1 bj
+  cashout i == len(p)
+bj
+jb one_of(set, c)
+  airdrop r in set[1] jb ape c >= r[0] and c <= r[1] jb cashout set[0] bj bj
+  cashout not set[0]
+bj
+
+nfa A name with *, ? and so on, as a list: "*", "?", {"is": a letter} or [bullish, ranges].
+jb pattern(cs)
+  allin out = []
+  allin i = 0
+  hodl i < len(cs) jb
+    allin c = cs[i]
+    rotate i += 1
+    ape c == "\\" and i < len(cs) jb push(out, {"is": cs[i]}); rotate i += 1; btfd bj
+    ape c == "?" jb push(out, c); btfd bj
+    ape c == "*" jb ape len(out) == 0 or out[len(out) - 1] != "*" jb push(out, c) bj; btfd bj
+    ape c == "[" jb
+      allin end = i
+      ape end < len(cs) and (cs[end] == "!" or cs[end] == "^") jb rotate end += 1 bj
+      allin inside = end
+      allin ranges = []
+      hodl end < len(cs) and (cs[end] != "]" or end == inside) jb
+        ape cs[end] == "\\" and end + 1 < len(cs) jb rotate end += 1 bj
+        allin from = cs[end]
+        ape end + 2 < len(cs) and cs[end + 1] == "-" and cs[end + 2] != "]" jb
+          rotate end += 2
+          ape cs[end] == "\\" and end + 1 < len(cs) jb rotate end += 1 bj
+        bj
+        push(ranges, [from, cs[end]])
+        rotate end += 1
+      bj
+      nfa With no ] it never fits anything, like in Git.
+      ape end >= len(cs) jb push(out, [bullish, []]); cashout out bj
+      push(out, [inside == i, ranges])
+      rotate i = end + 1
+      btfd
+    bj
+    push(out, {"is": c})
+  bj
+  cashout out
+bj
+
+nfa The rules in one file. under: the folder it's in, as a list of names.
+launch jb rules(text, under)
+  allin out = []
+  airdrop l in split(text, "\n") jb
+    allin cs = chars(l)
+    ape len(cs) > 0 and cs[len(cs) - 1] == chr(13) jb pop(cs) bj
+    hodl len(cs) > 0 and cs[len(cs) - 1] == " " and (len(cs) < 2 or cs[len(cs) - 2] != "\\") jb pop(cs) bj
+    ape len(cs) == 0 or cs[0] == "#" jb btfd bj
+    allin keep = cs[0] == "!"
+    ape keep jb rotate cs = slice(cs, 1, len(cs)) bj
+    allin folders = len(cs) > 0 and cs[len(cs) - 1] == "/"
+    ape folders jb pop(cs) bj
+    allin loose = find(cs, "/") == rekt
+    ape len(cs) > 0 and cs[0] == "/" jb rotate cs = slice(cs, 1, len(cs)) bj
+    ape len(cs) == 0 jb btfd bj
+    allin parts = []
+    allin part = []
+    airdrop c in cs jb ape c == "/" jb push(parts, part); rotate part = [] bj fade jb push(part, c) bj bj
+    push(parts, part)
+    push(out, Rule(map(parts, jb (p) ape len(p) > 1 and len(filter(p, jb (c) cashout c != "*" bj)) == 0 jb cashout "**" bj; cashout pattern(p) bj), under, keep, folders, loose))
+  bj
+  cashout out
+bj
+
+nfa The same as fits, a folder at a time. ** is any number of folders.
+jb fits_path(parts, names)
+  allin i = 0
+  allin j = 0
+  allin star = -1
+  allin back = 0
+  hodl j < len(names) jb
+    ape i < len(parts) and parts[i] == "**" jb
+      rotate star = i
+      rotate back = j
+      rotate i += 1
+      btfd
+    bj
+    ape i < len(parts) and fits(parts[i], names[j]) jb rotate i += 1; rotate j += 1; btfd bj
+    ape star < 0 jb cashout bearish bj
+    rotate back += 1
+    rotate j = back
+    rotate i = star + 1
+  bj
+  cashout i == len(parts)
+bj
+
+nfa For each [name, is it a folder] in the folder at path: should it be left out? The last rule
+nfa that fits decides.
+launch jb skipped(all, path, entries)
+  cashout map(entries, jb (e)
+    allin i = len(all) - 1
+    allin cs = chars(e[0])
+    allin names = map(path, chars)
+    push(names, cs)
+    hodl i >= 0 jb
+      allin r = all[i]
+      ape e[1] or not r.folders jb
+        allin yes = bearish
+        ape r.loose and r.parts[0] != "**" jb rotate yes = fits(r.parts[0], cs) bj
+        fade jb rotate yes = fits_path(r.parts, slice(names, len(r.under), len(names))) bj
+        ape yes jb cashout not r.keep bj
+      bj
+      rotate i -= 1
+    bj
+    cashout bearish
+  bj)
+bj

@@ -1,0 +1,54 @@
+[
+ {
+  "parents": [],
+  "who": "Ann <ann@example.com>",
+  "when": 1798765432,
+  "zone": -480,
+  "why": "a long file",
+  "folder": "c0ee97db1f23ecb3a706b5ed167bbf721eb4748d333acf69e23b8f8feb11d00c",
+  "right": true,
+  "files": {
+   "long": [
+    "text",
+    false,
+    "5fd15d455c9965174b76b9e1baff5c8cac9f04473daf3a054847fb92b3933a9c"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798769032,
+  "zone": -480,
+  "why": "this one starts fresh",
+  "folder": "71bb718d0450d581eda67ffdb6ac2d6e732ca01a86b7bd0ff2a09c2e48d743ef",
+  "right": true,
+  "files": {
+   "long": [
+    "text",
+    false,
+    "32ea4ec95a39526f3e9595554388dd91660c2f4bef892cebf53c6a952b8ddeae"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798772632,
+  "zone": -480,
+  "why": "and this is against that",
+  "folder": "977d3f75a82575428fd608751be0ccb53ea7e16d8c5fb32684e1636fac2acdf3",
+  "right": true,
+  "files": {
+   "long": [
+    "text",
+    false,
+    "c2a0296bef13bbe040fd8967e792aa1d15d93a6d2bb6456fb19c64325fc63a45"
+   ]
+  }
+ }
+]

@@ -5,7 +5,8 @@
   "description": "JBBJabber: finally, jibber-jabber that compiles.",
   "license": "MIT",
   "bin": {
-    "jbbj": "js/cli.js"
+    "jbbj": "js/cli.js",
+    "hodl": "hodl/cli.js"
   },
   "scripts": {
     "test": "node tests/run.js",
