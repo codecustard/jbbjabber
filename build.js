@@ -21,4 +21,10 @@ fs.writeFileSync(at('dist/jodot/expected.js'), `var jodotExpected = ${JSON.strin
 // The scoreboard's programs, for the page that times them on your device.
 const kit = require('./bench/kit.js'), { NAMES } = require('./bench/time.js');
 fs.writeFileSync(at('dist/bench/programs.js'), `self.benchKit = ${JSON.stringify({ version: require('./package.json').version, modules: kit.modules, jbbj: Object.fromEntries(NAMES.map((n) => [n, kit.program(n, 'jbbj')])), js: Object.fromEntries(NAMES.map((n) => [n, kit.program(n, 'js')])) })};\n`);
-console.log('dist is ready: the front page, dist/bench, dist/jodot and dist/learn');
+// The careers page, one file.
+fs.mkdirSync(at('dist/careers'));
+fs.writeFileSync(at('dist/careers/index.html'), require('./page/html.js').html(fs.readFileSync(at('page/careers.jbbj'), 'utf8'), {}, {
+  title: 'Careers at JBBJabber', url: 'https://codecustard.github.io/jbbjabber/careers/',
+  description: 'Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.',
+}));
+console.log('dist is ready: the front page, dist/bench, dist/jodot, dist/learn and dist/careers');

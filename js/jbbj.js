@@ -193,11 +193,12 @@
         } else return a;
       }
     };
-    const list = (close, item) => {
+    const list = (close, item) => { // a comma after the last one is fine
       const xs = [];
-      if (accept('sym', close)) return xs;
-      do xs.push(item()); while (accept('sym', ','));
-      expect('sym', close);
+      while (!accept('sym', close)) {
+        xs.push(item());
+        if (!accept('sym', ',')) { expect('sym', close); break; }
+      }
       return xs;
     };
     const exprs = (close) => list(close, expr);

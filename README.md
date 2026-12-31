@@ -51,6 +51,7 @@ npm run build
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
 | `clay/` | [JBBJclay](clay/README.md): build 3D models and save them for Godot |
+| `page/` | [Web pages](page/README.md) made with a JBBJabber program, and a careers page |
 | `bench/` | [The scoreboard](bench/README.md): how fast it is next to JavaScript, Python and C |
 | `site/` | The front page |
 | `learn/` | A beginner course. 9 of 10 lessons so far |
@@ -69,7 +70,7 @@ This needs [mops](https://mops.one/docs/install), [icp-cli](https://cli.internet
 
 ## Status
 
-Version 0.10. Things will still change before version 1. After that, programs that work keep working.
+Version 0.11. Things will still change before version 1. After that, programs that work keep working.
 
 **Changed in 0.10:** `7 / 2` is now `3.5`, and `6 / 2` is `3.0`. It used to drop what was left over, which `//` does now: `7 // 2` is `3`. If you have an older program, change `/` to `//` wherever it needs a whole number, such as a place in a list or a count.
 

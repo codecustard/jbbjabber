@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // jbbj run program.jbbj [input]
+// jbbj page program.jbbj out.html
 const fs = require('fs');
 const path = require('path');
 const { start, showTrail } = require('./jbbj.js');
 const compiler = require('./compile.js');
 
 const [cmd, file, input = ''] = process.argv.slice(2);
-if (cmd !== 'run' || !file) {
-  console.error('Usage: jbbj run program.jbbj [input]');
+if (!['run', 'page'].includes(cmd) || !file || (cmd === 'page' && !input)) {
+  console.error('Usage: jbbj run program.jbbj [input]\n       jbbj page program.jbbj out.html');
   process.exit(2);
 }
 let code;
@@ -19,6 +20,13 @@ try { code = fs.readFileSync(file, 'utf8'); } catch {
 const modules = {}, folder = path.dirname(file);
 for (const f of fs.readdirSync(folder)) {
   if (f.endsWith('.jbbj')) modules[f.slice(0, -5)] = fs.readFileSync(path.join(folder, f), 'utf8');
+}
+if (cmd === 'page') {
+  const { html } = require('../page/html.js');
+  delete modules[path.basename(file, '.jbbj')];
+  fs.writeFileSync(input, html(code, modules, { title: path.basename(file, '.jbbj') }));
+  console.log(`${input} is ready. Open it in a browser.`);
+  process.exit(0);
 }
 const r = start(code, { input, compiler, modules, liquidity: 1e9 });
 if (r.output) console.log(r.output);

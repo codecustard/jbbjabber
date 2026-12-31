@@ -1,4 +1,4 @@
-# JBBJabber, version 0.10 (draft)
+# JBBJabber, version 0.11 (draft)
 
 Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json` is the proof: if the two disagree, the tests win.
 
@@ -137,6 +137,7 @@ phys.move(ball)
 
 Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), then `+ -`, then `* / // %`, then unary `-`, then calls, `a[i]` and `a.b`.
 
+- Lists, bags and arguments can end with a comma: `[1, 2,]`.
 - `a.b` is `a["b"]`, for bags, minted values and forks.
 - `+` with a string on either side joins them as text.
 - `==` compares what's inside, so `[1, [2]] == [1, [2]]` is bullish. Different types are never equal. Comparing two functions is an error; use `same`.
@@ -182,7 +183,7 @@ JBBJodot runs games in ticks of 1/60 of a second, so a recording is just the cod
 
 ## Differences between versions
 
-- The Motoko version is at 0.1: no `$` text, sorting, copying, comparing lists, decimals, packed lists, hints, shaders, `a.b`, `mint`, default arguments, modules or maths builtins. Without decimals it can't do `/`, only `//`. It skips the tests marked `"needs"`.
+- The Motoko version is at 0.1: no `$` text, sorting, copying, comparing lists, decimals, packed lists, hints, shaders, `a.b`, `mint`, a comma at the end of a list, default arguments, modules or maths builtins. Without decimals it can't do `/`, only `//`. It skips the tests marked `"needs"`.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler charges some loops for all their steps before they start: counting loops with nothing in them that prints, leaves early or calls your functions. If that's more than the limit, the loop doesn't start.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.

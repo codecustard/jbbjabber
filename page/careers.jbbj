@@ -1,0 +1,87 @@
+fork "page" trust web, clock
+
+allin old = days_since(2026, 12, 27)
+allin age = $"{old} days"
+ape old == 1 jb rotate age = "1 day" bj
+allin LATER = "Please reapply on December 27, 2036."
+
+allin years = ""
+allin letter = rekt
+allin problem = rekt
+
+jb apply()
+  allin said = join(split(years, " "), "")
+  allin n = num(said)
+  allin unit = "years"
+  ape said == "1" jb rotate unit = "year" bj
+  rotate problem = rekt
+  ape said == "" jb rotate problem = "Write a number of years. Most people start at 0."; cashout bj
+
+  ape n == rekt or n < 0 jb
+    rotate letter = [$"You wrote “{years}”.", "The question was how many years. Attention to detail was going to be in the next posting.", LATER + " Bring a number."]
+  bj fade ape n >= 10 jb
+    rotate letter = [$"You said {said} {unit}.", $"That’s the experience we asked for. It’s also longer than JBBJabber has existed, which is {age}.", "You meet every requirement except having done it. " + LATER]
+  bj fade ape n * 365 > old jb
+    rotate letter = [$"You said {said} {unit}.", $"JBBJabber is {age} old. We checked your references, and by references we mean a calendar.", LATER + " It may be true by then."]
+  bj fade jb
+    rotate letter = [$"You have {said} {unit}.", $"JBBJabber is {age} old, and this entry level job needs ten years. We’ve decided to move forward with nobody.", LATER]
+  bj
+bj
+
+jb rejection()
+  cashout card([
+    card([
+      row([text("JBBJabber", {"weight": 800, "font": "sans", "size": 20}), text(today(), {"size": 16})], {"along": "between", "wrap": bearish}),
+      text("Dear applicant,", {"above": 12}),
+      title(letter[0], {"font": "serif", "weight": 500, "spacing": -0.02, "phone": {"size": 37}}),
+      text(letter[1]),
+      text(letter[2]),
+      column([text("Regards,"), text("The most experienced JBBJabber developer in the world")], {"gap": 0}),
+      text("There’s no job here. This company is a programming language, and nothing you typed was sent or kept.", {"size": 15, "color": "soft"}),
+    ], {"font": "serif", "wide": 620, "pad": 48, "gap": 18, "edge": 0, "round": 0, "lift": 3, "phone": {"pad": [24, 22], "gap": 14}}),
+    button("Apply again", jb () rotate letter = rekt; rotate years = "" bj),
+  ], {"back": "yellow", "tall": "screen", "across": "center", "along": "center", "gap": 24, "edge": 0, "round": 0, "pad": [40, 24], "phone": {"pad": [16, 14], "gap": 16}})
+bj
+
+jb band(things, back = "paper", name = rekt)
+  cashout card(column(things, {"wide": 880, "center": bullish, "gap": 20}), {"back": back, "name": name, "edge": 0, "round": 0, "pad": [72, 24], "phone": {"pad": [44, 20]}})
+bj
+
+jb need(what, note)
+  cashout row([text(what, {"weight": 700, "wide": 340}), text(note, {"color": "soft"})], {"wrap": bearish, "size": 20, "phone": {"way": "column", "across": "start", "gap": 0}})
+bj
+
+jb careers()
+  ape letter != rekt jb cashout rejection() bj
+  cashout [
+    band([
+      text("JBBJabber careers", {"weight": 700}),
+      title("Ten years of JBBJabber required.", {"size": 88, "phone": {"size": 50}}),
+      text($"The language is {age} old. We’re looking for someone experienced.", {"size": 22, "line": 1.35}),
+      row(link("Go to the application", "#apply", {"back": "ink", "color": "paper", "pad": [14, 22], "round": 4, "line_below": bearish}), {"above": 8}),
+    ], "yellow"),
+    band([
+      heading("Junior JBBJabber Developer"),
+      text("Entry level. Full time. You’d report to the only other person who knows the language."),
+      list([
+        need("10+ years of JBBJabber", "Not flexible."),
+        need("Game engine experience", "We made one. You’ll be asked about it."),
+        need("Machine learning", "Ours can read a 7."),
+        need("3D is a plus", "We have a market stall."),
+        need("Team player", "There’s no team yet."),
+      ], {"gap": 18, "above": 12, "phone": {"gap": 20}}),
+    ]),
+    band([
+      heading("Apply"),
+      form([
+        field("How many years of JBBJabber do you have?", years, jb (v) rotate years = v bj, {"limit": 12, "wide": 280}),
+        when(problem, text(problem, {"color": "red", "weight": 600, "alert": bullish})),
+        row(button("Apply")),
+      ], apply),
+      text("That’s the only question. Your answer stays on this page.", {"color": "soft"}),
+    ], "fog", "apply"),
+    band(link("No experience? Start your ten years today", "https://codecustard.github.io/jbbjabber/learn/")),
+  ]
+bj
+
+page("Careers at JBBJabber", careers)

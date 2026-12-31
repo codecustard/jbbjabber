@@ -318,5 +318,9 @@
   {"group":"division","needs":"v0.10","code":"mint P(n: whole, x: decimal); allin p = P(9, 9); rotate p.n //= 2; rotate p.x /= 2; shill p; degen jb rotate p.x //= 2 bj cooked e jb shill e bj; rotate p.n /= 2","error":"rugged: P.n needs to be a whole number, got 2.0 (line 1)","output":"P{n: 4, x: 4.5}\nrugged: // only divides whole numbers, got 4.5. Use / for decimals (line 1)"},
   {"group":"division","needs":"v0.10","code":"shill [1, 2][2 / 2]","error":"rugged: index needs a whole number, got 1.0 (line 1)"},
   {"group":"division","needs":"v0.10","code":"shader f(n: whole) jb cashout n // 2 + n / 2 bj; shill f(5)","output":"4.5"},
-  {"group":"division","needs":"v0.10","code":"shader f(x) jb cashout x // 2 bj; shill f(5)","error":"rugged: // only divides whole numbers. Use / for decimals (line 1)"}
+  {"group":"division","needs":"v0.10","code":"shader f(x) jb cashout x // 2 bj; shill f(5)","error":"rugged: // only divides whole numbers. Use / for decimals (line 1)"},
+  {"group":"trailing commas","needs":"v0.11","code":"allin a = [1, 2,]; shill a; shill len([\n  1,\n  2,\n]); shill {\"a\": 1,}; jb f(x, y = 2,) cashout x + y bj; shill f(1,); shill []; shill {}","output":"[1, 2]\n2\n{a: 1}\n3\n[]\n{}"},
+  {"group":"trailing commas","needs":"v0.11","code":"shill [,]","error":"bad tokenomics: expected a value, got ',' (line 1)"},
+  {"group":"trailing commas","needs":"v0.11","code":"shill [1,,2]","error":"bad tokenomics: expected a value, got ',' (line 1)"},
+  {"group":"trailing commas","needs":"v0.11","code":"shill [1 2]","error":"bad tokenomics: expected ']', got 2 (line 1)"}
 ]
