@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Learn JBBJabber</title>
 <meta name="claude:search" content="An interactive beginner programming course for JBBJabber (jbbj), a joke language with crypto slang for keywords. Read a short lesson, edit and run code in the page, fix broken programs and pass checked builds. Loud yellow, red and black infomercial look. Similar to A Tour of Go, Rustlings or a code playground.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.4' fill='%23ffd60a'/%3E%3Cpath d='M4 2H12Q14 2 14 4V10Q14 12 12 12H7L4 15V12Q2 12 2 10V4Q2 2 4 2Z' fill='%230b0b0f'/%3E%3Cpath d='M4 4H6V7H4ZM10 4H12V7H10ZM5 9H11V10H5Z' fill='%23fffdf5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 /* Show <= as the two keys you type, not as one symbol. */
@@ -31,7 +32,7 @@ code{font:.92em var(--mono);overflow-wrap:anywhere}
 .hero{background:var(--yellow);color:#0b0b0f;overflow:clip}
 .hero .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 40px;align-items:center}
 .hero h1{font-size:clamp(40px,8vw,84px)}.hero p{margin-top:12px;font-size:18px}
-.seal{width:clamp(120px,23vw,250px);margin-block:-14px;transform:rotate(-9deg)}
+.logo{width:clamp(104px,20vw,210px)}
 nav{position:sticky;top:0;z-index:5;background:#0b0b0f;overflow-x:auto}
 nav .in{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:none}
 nav a{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:6px;color:#fffdf5;font-weight:600;font-size:16px;text-decoration:none}
@@ -40,11 +41,7 @@ nav a[aria-current=page]{background:var(--yellow);color:#0b0b0f}nav small{font:6
 </style>
 <header class="hero band"><div class="in">
   <div><h1>Learn to code in the wrong language.</h1><p>JBBJabber, jbbj for short, is a joke. The programming is real. <span id="count"></span></p></div>
-  <svg class="seal" viewBox="0 0 200 200" role="img" aria-label="Seal reading: learn jbbj, not financial advice, or career advice">
-    <path id="burst" fill="#0b0b0f"/><circle cx="100" cy="100" r="78" fill="none" stroke="#ffd60a" stroke-width="1.6"/><circle cx="100" cy="100" r="52" fill="#e10600" stroke="#fffdf5" stroke-width="1.6"/>
-    <path id="arcT" d="M37 100a63 63 0 0 1 126 0" fill="none"/><path id="arcB" d="M27.500 100a72.500 72.500 0 0 0 145 0" fill="none"/>
-    <g font-family="Anton,Impact,sans-serif" fill="#fffdf5" text-anchor="middle"><text font-size="14.500" letter-spacing="1.200"><textPath href="#arcT" startOffset="50%">NOT FINANCIAL ADVICE</textPath></text><text font-size="14.500" letter-spacing="1.200"><textPath href="#arcB" startOffset="50%">OR CAREER ADVICE</textPath></text><text x="100" y="116" font-size="44">jbbj</text></g>
-  </svg>
+  <svg class="logo" viewBox="0 0 600 520" role="img" aria-label="The JBBJabber logo: a speech bubble with a serious face"><g transform="translate(-100 -140)"><path d="M210 150H590Q670 150 670 230V430Q670 510 590 510H330L215 610L235 508Q130 500 130 420V230Q130 150 210 150Z" fill="#0b0b0f"/><rect x="262" y="262" width="54" height="86" rx="27" fill="#fffdf5"/><rect x="484" y="262" width="54" height="86" rx="27" fill="#fffdf5"/><rect x="318" y="404" width="164" height="26" rx="13" fill="#fffdf5"/></g></svg>
 </div></header>
 <nav aria-label="Lessons"><div class="in" id="tabs"></div></nav>
 
@@ -106,13 +103,6 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const KEY = 'learn-jbbj';
 const NATIVE = new Set('input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys copy sort sort_by map filter reverse fixed same floor round abs min max coinflip random'.split(' '));
 let state = { code: {}, input: {}, done: {} };
-
-const burst = [];
-for (let i = 0; i < 72; i++) {
-  const r = i % 2 ? 90 : 98, a = (i * Math.PI) / 36;
-  burst.push((100 + r * Math.cos(a)).toFixed(1) + ' ' + (100 + r * Math.sin(a)).toFixed(1));
-}
-$('#burst').setAttribute('d', 'M' + burst.join('L') + 'Z');
 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
 function load(from) {
