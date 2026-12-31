@@ -1,0 +1,143 @@
+nfa ReJabber's guide, as a page with no program in it:
+nfa node js/cli.js page --still rejabber/guide.jbbj guide.html
+fork "rejabber" trust web
+fork "pieces"
+
+allin REPO = "https://github.com/codecustard/jbbjabber"
+allin EDITOR = "https://codecustard.github.io/jbbjabber/pages/"
+
+nfa Words with `code` in them.
+jb said(words)
+  allin out = []
+  allin parts = split(words, "`")
+  airdrop i in len(parts) jb
+    allin part = parts[i]
+    ape i % 2 == 0 jb push(out, part) bj
+    fade jb push(out, element("span", [], {"font": "mono", "size": 16, "back": "#e6e3d6", "pad": [1, 5], "round": 3}, {"text": part})) bj
+  bj
+  cashout out
+bj
+jb say(words, more = {}) cashout text(said(words), more) bj
+
+jb code(lines)
+  cashout text(join(lines, "\n"), {"font": "mono", "size": 16, "spaces": bullish, "back": "ink", "color": "#fffdf5", "pad": 20, "round": 6, "phone": {"size": 13, "pad": 14}})
+bj
+
+jb band(name, things, back = "paper")
+  cashout card(column(things, {"wide": 760, "center": bullish, "gap": 18}), {"name": name, "back": back, "edge": 0, "round": 0, "pad": [48, 24], "phone": {"pad": [32, 16]}})
+bj
+
+nfa What something's called, and what it does.
+jb entry(names, does)
+  cashout row([text(names, {"font": "mono", "size": 16, "wide": 270, "weight": 600}), say(does, {"grow": 1})],
+    {"wrap": bearish, "across": "start", "gap": 20, "pad": [10, 0], "edge_below": 1, "edge_color": "line", "phone": {"way": "column", "across": "stretch", "gap": 2}})
+bj
+jb entries(all) cashout list(map(all, jb (e) cashout entry(e[0], e[1]) bj), {"gap": 0}) bj
+
+allin COUNTER = [
+  "fork \"rejabber\" trust web",
+  "fork \"pieces\"",
+  "",
+  "jb counter()",
+  "  allin count = state(0)",
+  "  cashout column([",
+  "    title(count.now),",
+  "    button(\"Press me\", jb () rotate count.now += 1 bj),",
+  "  ], {\"pad\": 40, \"across\": \"center\"})",
+  "bj",
+  "",
+  "page(\"Counter\", counter)",
+]
+allin GAME = [
+  "fork \"rejabber\" trust web",
+  "fork \"pieces\"",
+  "",
+  "jb player(name)",
+  "  allin points = state(0)",
+  "  cashout card([",
+  "    heading(name),",
+  "    text($\"{points.now} points\"),",
+  "    button(\"Score\", jb () rotate points.now += 1 bj),",
+  "  ])",
+  "bj",
+  "",
+  "jb game()",
+  "  allin names = state([\"Ann\", \"Bo\"])",
+  "  cashout column([",
+  "    map(names.now, jb (n) cashout use(player, [n], n) bj),",
+  "    button(\"Swap\", jb () rotate names.now = reverse(names.now) bj),",
+  "  ], {\"pad\": 24})",
+  "bj",
+  "",
+  "page(\"Game\", game)",
+]
+
+jb jump(words, name) cashout link(words, "#" + name, {"weight": 600}) bj
+
+jb guide()
+  cashout [
+    band("top", [
+      title("ReJabber"),
+      text("Make web pages out of your own components, in JBBJabber.", {"size": 22, "line": 1.35}),
+      row([jump("Start", "start"), jump("Components", "components"), jump("Pieces", "pieces"), jump("Looks", "looks"), jump("Still pages", "still")], {"gap": 20, "above": 8}),
+    ], "yellow"),
+    band("start", [
+      heading("Start"),
+      say("A component is a function that says what part of a page looks like. When a value changes, only what’s different on the page is updated."),
+      code(COUNTER),
+      text(["Try it in the ", link("page editor", EDITOR + "#counter"), ". The page changes as you type, and there’s nothing to install."]),
+      say("Or make it one HTML file from the command line:"),
+      code(["node js/cli.js page rejabber/counter.jbbj counter.html"]),
+    ]),
+    band("components", [
+      heading("Your own component"),
+      code(GAME),
+      entries([
+        ["state(first)", "A value this copy of the component remembers. Read it and change it as `.now`. Call it at the top of a component, not inside an `ape` or a loop."],
+        ["use(component, args, key)", "Puts a component on the page, with up to 6 arguments. Each copy has its own state."],
+        ["still(component, args, key)", "The same for long lists: it isn’t asked again while its arguments are equal."],
+      ]),
+      say("Give things in a list a key that belongs to the thing, like a name. Then a copy keeps its state when it moves. Here the points move with the player."),
+    ], "fog"),
+    band("pieces", [
+      heading("Pieces"),
+      entries([
+        ["title, heading, text", "Words, or a list of words and links"],
+        ["button(words, does)", "Calls `does()`. Without it, the button sends its form"],
+        ["field(label, value, on_type)", "A box to type in. Calls `on_type(v)` after every letter"],
+        ["check(label, on, on_tick)", "A box to tick. Calls `on_tick` with `bullish` or `bearish`"],
+        ["form(things, on_send)", "Enter in a box sends it, and so does a button without a `does`"],
+        ["link(words, to)", "To `https://...`, `mailto:...`, or `#name` on the same page"],
+        ["list(things)", "One line for each"],
+        ["card(things)", "A box around things"],
+        ["row(things), column(things)", "Side by side, or on top of each other"],
+        ["when(test, thing)", "Nothing, if `test` is `bearish` or `rekt`"],
+      ]),
+    ]),
+    band("looks", [
+      heading("Looks"),
+      say("Every piece except `when` takes a bag at the end. Numbers are pixels."),
+      code(["text(\"hi\", {\"size\": 24, \"color\": \"red\", \"phone\": {\"size\": 18}})"]),
+      entries([
+        ["color, back, edge_color", "`\"#ffd60a\"`, or `ink` `soft` `line` `paper` `fog` `yellow` `red` `blue` `green`"],
+        ["size, weight, line, spacing, font, side", "Letters. `font` is `sans`, `serif` or `mono`"],
+        ["spaces", "`bullish` keeps spaces and line breaks as they are, for code"],
+        ["pad, gap, above", "Space inside, between things, and above"],
+        ["wide, tall, center, grow", "The most it may be wide, the least it may be tall, in the middle, and how much spare room it takes"],
+        ["way, wrap, across, along", "`row` or `column`, and where things go"],
+        ["edge, edge_below, round, lift, line_below", "A border, its corners, a shadow from 0 to 3, and an underline"],
+        ["hover, phone", "Another bag, for under a mouse and for narrow screens"],
+        ["name", "What a link to `#name` goes to"],
+      ]),
+    ], "fog"),
+    band("still", [
+      heading("Still pages"),
+      say("A page that nobody presses anything on doesn’t need a program. This makes one that’s only HTML and CSS, from the same code:"),
+      code(["node js/cli.js page --still rejabber/guide.jbbj guide.html"]),
+      say("Anything that needs a program, like a button, is an error with its line. You’re reading one of these. It’s written in JBBJabber, and there’s no script in it."),
+      row([link("This page’s code", REPO + "/blob/main/rejabber/guide.jbbj"), link("The full guide", REPO + "/tree/main/rejabber")], {"gap": 24}),
+    ]),
+  ]
+bj
+
+page("ReJabber: web pages in JBBJabber", guide)

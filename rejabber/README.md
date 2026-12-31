@@ -25,6 +25,14 @@ Or make it one HTML file from the command line:
 node js/cli.js page rejabber/counter.jbbj counter.html
 ```
 
+**A page nobody presses anything on** doesn't need a program in it. This makes one that's only HTML and CSS, from the same code:
+
+```
+node js/cli.js page --still rejabber/guide.jbbj guide.html
+```
+
+The program runs once, on your computer, and what it drew is written down. It looks the same as the live one. [This guide, shorter, is one of those](https://codecustard.github.io/jbbjabber/rejabber/): 4 KB zipped, where the live version is 62. Buttons, boxes and forms are errors, with their line, and so is asking for today's date. `random` gives the same numbers every time.
+
 **Your own component**
 
 ```
@@ -61,7 +69,7 @@ page("Game", game)
 
 `todo.jbbj` and `careers.jbbj` are bigger examples.
 
-**How it works:** `rejabber.jbbj` keeps a description of what's on the page. When something happens it asks the components for a new one, compares the two, and sends the browser a short list of changes. All of that is JBBJabber. `bridge.js` only carries out the list, checks it, and reports what was pressed or typed.
+**How it works:** `rejabber.jbbj` keeps a description of what's on the page. When something happens it asks the components for a new one, compares the two, and sends the browser a short list of changes. All of that is JBBJabber. `allow.js` checks the list, and `bridge.js` carries it out and reports what was pressed or typed.
 
 **Next to React:** `compare/` has the same counter and the same list of 1,000 lines for both, and builds a page that times them. On a phone, a desktop and our test machine, React is about 3 to 4 times faster on the list, and 6 to 9 times when one line changes its own state. `still` cuts our time for a change to about half. For a page of normal size you won't notice either.
 
@@ -89,6 +97,7 @@ Something typed or ticked is only kept if your program keeps it. `fork "dates" t
 |---|---|
 | `color`, `back`, `edge_color` | `"#ffd60a"`, or `ink` `soft` `line` `paper` `fog` `yellow` `red` `blue` `green` |
 | `size`, `weight`, `line`, `spacing`, `font`, `side` | Letters. `font` is `sans`, `serif` or `mono`. `side` is `left`, `center` or `right` |
+| `spaces` | `bullish` keeps spaces and line breaks as they are, for code |
 | `pad`, `gap`, `above` | Space inside, between things, and above. `pad` can be `[up_down, sides]` |
 | `wide`, `tall`, `center`, `grow` | The most it may be wide, the least it may be tall (or `"screen"`), in the middle, and how much spare room it takes |
 | `way`, `wrap`, `across`, `along` | `row` or `column`, and where things go: `start` `center` `end` `stretch` `between` `baseline` |
@@ -98,5 +107,16 @@ Something typed or ticked is only kept if your program keeps it. `fork "dates" t
 The same bag can hold `name` (for links to `#name`), `limit` (the most letters in a box), `keys` (`"decimal"` for a number keyboard), `off` (a button that can't be pressed), `alert` (read out by screen readers when it appears), and `key`.
 
 **Safe to show what people type.** Text is always shown as text, never read as HTML. Only certain elements, settings, looks and addresses work, and anything else is an error. `trust web` is what lets a module touch the page, so your other modules can't. The file it makes also tells the browser to refuse other scripts and all connections, so nothing typed can leave it.
+
+**Somewhere else than a browser**
+
+`rejabber.jbbj` doesn't know what it's drawing on. `bridge.js` is one place, `still.js` is another, and a third would need to:
+
+1. Give the program `web(changes, hear)`, and pass the changes to `check` in `allow.js`. That refuses anything that isn't allowed and gives back plain steps. Do them only after all of them have been checked.
+2. Keep the elements by number. 0 is the page itself, and is there from the start. Tell `check` which numbers it has, and what it can't show, if anything.
+3. Do six things: `make` an element, `set` its words or settings, give it a `look`, `put` elements inside another in order, `drop` some, and change the page's `title`.
+4. When something is pressed, call `hear(number, rekt, rekt)`. When something is typed or ticked, `hear(number, "value", words)` or `hear(number, "ticked", bullish)`. Never while `web` is still running. A place where nothing can be pressed never calls it.
+5. Start from the same plain looks as `BASE`, like no space around text.
+6. Give it `clock()`, the date as `[year, month, day]`, or refuse.
 
 **Can't do yet:** pictures, more than one page, saving, loading from the internet, long text boxes, and animation.

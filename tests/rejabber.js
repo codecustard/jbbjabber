@@ -1,7 +1,7 @@
 // ReJabber, on a stand-in for a browser's page that keeps track of what was asked of it.
 const fs = require('fs'), path = require('path');
 const read = (f) => fs.readFileSync(path.join(__dirname, '../rejabber', f), 'utf8');
-const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { run } = require('../rejabber/bridge.js'), { html } = require('../rejabber/html.js');
+const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { run } = require('../rejabber/bridge.js'), { html, still } = require('../rejabber/html.js');
 
 const LIBRARY = Object.fromEntries(['rejabber', 'pieces', 'dates'].map((n) => [n, read(`${n}.jbbj`)]));
 
@@ -153,7 +153,7 @@ function check() {
   const vm = require('vm'), tab = vm.createContext({ console }), at = (...x) => fs.readFileSync(path.join(__dirname, '..', ...x), 'utf8');
   tab.self = tab;
   for (const f of ['js/shader.js', 'js/jbbj.js', 'js/compile.js', 'rejabber/make.js']) vm.runInContext(at(f), tab);
-  const sources = { shader: at('js/shader.js'), jbbj: at('js/jbbj.js'), bridge: at('rejabber/bridge.js'), library: LIBRARY }, sum = (x) => require('crypto').createHash('sha256').update(x).digest('base64');
+  const sources = { shader: at('js/shader.js'), jbbj: at('js/jbbj.js'), allow: at('rejabber/allow.js'), bridge: at('rejabber/bridge.js'), library: LIBRARY }, sum = (x) => require('crypto').createHash('sha256').update(x).digest('base64');
   for (const [name, code] of [['counter', read('counter.jbbj')], ['todo', at('pages/todo.jbbj')], ['careers', read('careers.jbbj')]]) {
     const made = tab.jbbjPage.prepare(code, {}, { title: name }, sources), whole = made.page(sum(made.script), sum(made.css));
     test(`the editor's ${name}`, whole === html(code, {}, { title: name }), true);
@@ -274,6 +274,75 @@ jb all() cashout [field("pick", pick, jb (v) rotate pick = num(v) bj), ADD, colu
     if (want !== got || p.said.length) lost = [i, what, want, got, p.said];
   }
   test('items keep their own state through 600 random changes', lost, null);
+
+  // ---- still pages: the same program as HTML text ----
+  const isError = (f) => { try { f(); return null; } catch (e) { if (!e.trail) throw e; return [e.message, e.line]; } };
+  // Reads the file back the way a browser would, as far as these pages go.
+  const back = (s) => s.replace(/&(lt|gt|quot|amp|#13);/g, (_, n) => ({ lt: '<', gt: '>', quot: '"', amp: '&', '#13': '\r' })[n]);
+  const parse = (file) => {
+    const body = file.slice(file.indexOf('<body>\n') + 7, file.lastIndexOf('\n</body>')), stack = [{ kids: [] }];
+    let at = 0;
+    for (const m of body.matchAll(/<(\/?)([a-z][a-z0-9]*)((?: [a-z]+="[^"<>]*")*)>|([^<>]+)|([^])/g)) {
+      const up = stack[stack.length - 1];
+      if (m[5] || m.index !== at) return `stray ${m[5]} at ${m.index}`;
+      at += m[0].length;
+      if (m[4]) up.own += back(m[4].replace(/\r\n?/g, '\n'));
+      else if (m[2] && !m[1] && stack.some((x) => x.tag === 'p') && !['span', 'a', 'label'].includes(m[2])) return `${m[2]} would end a p`;
+      else if (m[1]) { if (stack.pop().tag !== m[2]) return `</${m[2]}> closes something else`; } else {
+        const el = { tag: m[2], own: '', kids: [], attrs: Object.fromEntries([...m[3].matchAll(/ ([a-z]+)="([^"]*)"/g)].map((x) => [x[1], back(x[2])])) };
+        up.kids.push(el); stack.push(el);
+      }
+    }
+    return stack.length === 1 ? stack[0].kids[0] : 'something is left open';
+  };
+  const css = (file) => /<style id="looks">([^]*?)<\/style>/.exec(file)[1];
+  // A <p> with more than words in it becomes a <div>, so those count as one here.
+  const shape = (el) => (typeof el === 'string' ? el : [el.tag === 'p' ? 'div' : el.tag, el.own, Object.entries({ ...el.attrs, ...(el.cls ? { class: el.cls } : {}) }).filter(([k]) => el.tag !== 'main').sort(), el.kids.map(shape)]);
+  const rulesOf = (p) => p.rules.filter((x) => / \.s\d|\.s\d/.test(x.text) && x.set.length).map((x) => x.text.replace('{}', () => `{${x.set.map((s) => s.join(':')).join(';')}}`));
+  const both = (name, code) => {
+    const live = open(code), file = still(code, {}, { title: 'x' }), seen = parse(file);
+    test(`still, ${name}`, [live.said, shape(seen), css(file).split('\n').filter((r) => /\.s\d/.test(r)), /script|\son\w+=/i.test(file.replace(/<title>[^]*?<\/title>/, '').replace(/script-src 'none'/, '').replace(/>[^<>]*</g, '><'))], [[], shape(live.at), rulesOf(live), false]);
+    return file;
+  };
+  for (const [name, p] of Object.entries(pieces)) for (const bad of [...HOSTILE, '--><!--', '<!--', '</main></body>', '&#60;b>', '&amp;lt;', 'a\rb', '\n a  b\n', ']]>', '\u2028"\'`']) {
+    const code = `${P}page(${JSON.stringify(bad).replaceAll('\\r', '\r')}, jb () cashout ${p.replaceAll('X', JSON.stringify(bad).replaceAll('\\r', '\r'))} bj)`;
+    if (['button', 'field', 'form'].includes(name)) test(`still, no ${name}`, /can't have a (button|box|form)/.test(isError(() => still(code, {}, { title: 'x' }))[0]), true);
+    else {
+      const file = both(`${name} shows ${JSON.stringify(bad)}`, code);
+      test('and the title', back(/<title>([^]*?)<\/title>/.exec(file)[1]), bad);
+    }
+  }
+  for (const to of LINKS) test(`still, no link to ${JSON.stringify(to)}`, isError(() => still(`${P}page("a", jb () cashout link("x", ${JSON.stringify(to).replaceAll('\\u0000', '\u0000')}) bj)`, {}, { title: 'x' })) !== null, true);
+  both('links', `${P}page("a", jb () cashout [link("x", "https://a.example/?a=1&b=2&lt=3'(z)"), link("y", "mailto:a@b.example"), link("z", "#here"), card("w", {"name": "here"})] bj)`);
+  both('looks', `${P}page("a", jb () cashout text("x", {"font": "serif", "size": 21.7, "pad": [1.5, 0], "spaces": bullish, "lift": 2, "tall": "screen", "spacing": -0.0000001, "wide": 1 / 3, "back": "#FFF", "hover": {"color": "red"}, "phone": {"size": 12, "way": "row"}}) bj)`);
+  both('the order rules come in', `${P}page("a", jb () cashout [text("x"), text("y", {"size": 9}), text("z"), heading("h"), text("y", {"size": 9})] bj)`);
+  both('a quote in an address', `${P}page("a", jb () cashout link("x", ${JSON.stringify('https://a.example/?"onclick="x')}) bj)`);
+  both('only a hover', `${P}page("a", jb () cashout element("p", ["x"], {"hover": {"color": "#fff"}}) bj)`);
+  both('a card in text', `${P}page("a", jb () cashout text(["a", link(["b"], "#c"), element("span", [card("d")]), "e"]) bj)`);
+  both('changes made twice', `jb f(a, b, c) bj\nweb([["make", 1, "p"], ["make", 2, "p"], ["make", 3, "p"], ["make", 4, "p"], ["set", 1, "text", "1"], ["set", 2, "text", "2"], ["set", 2, "name", "two"], ["set", 3, "text", "3"], ["put", 0, [1, 2, 3], 0]], f)\nweb([["put", 0, [3, 4], 2], ["drop", [1]], ["set", 2, "name", rekt], ["title", "t"]], f)`);
+  test('a zero byte', still(`${P}page("a", jb () cashout text("a\0b") bj)`, {}, { title: 'x' }).includes('a\ufffdb'), true);
+  const lines = (what) => isError(() => still(`${P}jb me()\n  cashout [\n    text("a"),\n    ${what},\n  ]\nbj\npage("a", me)`, {}, { title: 'x' }));
+  for (const [what, why] of [['button("b", jb () bj)', 'a button'], ['field("a", "", jb (v) bj)', 'a box to type in or tick'], ['check("a", bullish, jb (v) bj)', 'a box to type in or tick'], ['form("a", jb () bj)', 'a form'], ['text("a", {"off": bullish})', "'off'"], ['text("a", {"limit": 3})', "'limit'"]]) test(`still, ${what}`, lines(what), [`rugged: a still page can't have ${why}, because that needs a program and there's none in it (line 7)`, 7]);
+  test('still, a bad look has its line', lines('card([text("b", {"color": "nope"})])'), ['rugged: color needs a color, like "#ffd60a" (line 7)', 7]);
+  test('still, a link in a link', lines('element("a", [text(["b", link("c", "#d")])])'), ["rugged: a still page can't have a link inside a link (line 7)", 7]);
+  test('still, a heading in a heading', lines('title([heading("b")])'), ["rugged: a still page can't have a heading inside a heading (line 7)", 7]);
+  test('still, a loose li', lines('element("li", ["b"])'), ["rugged: a still page can't have an 'li' outside a 'ul' (line 7)", 7]);
+  test('still, the date', lines('text(today())'), ["rugged: a still page can't know the date. It would always say the day you made it (line 17 of dates, from your line 7)".replace('17', /line (\d+) of/.exec(lines('text(today())')[0])[1]), 7]);
+  test("still, in a module of yours", isError(() => still('fork "rejabber" trust web\nfork "mine"\npage("a", part)', { mine: 'fork "pieces"\nlaunch jb part()\n  cashout button("a")\nbj' }, { title: 'x' })), ["rugged: a still page can't have a button, because that needs a program and there's none in it (line 3 of mine, from your line 3)", 3]);
+  test('still, no page', isError(() => still('shill 1', {}, { title: 'x' })), ["rugged: this program doesn't make a page", null]);
+  const chance = `${P}page("a", jb () cashout text(random(0, 1)) bj)`;
+  test('still, the same file every time', still(chance, {}, { title: 'x' }) === still(chance, {}, { title: 'x' }), true);
+  const guide = both('the guide', read('guide.jbbj'));
+  test('the guide refuses scripts', [/content="default-src 'none'; script-src 'none'; style-src 'sha256-[\w+/=]{44}'/.test(guide), guide.includes('<script'), guide.includes(`sha256-${sum(css(guide))}'`)], [true, false, true]);
+  const shown = (el) => [...(el.own.startsWith('fork ') ? [el.own] : []), ...el.kids.flatMap(shown)];
+  test("the guide's examples are the README's", shown(parse(guide)).map((x) => `${x}\n`), examples);
+  let stills = 0;
+  for (let round = 0; round < 150; round++) {
+    const code = `${P}jb echo(x) cashout x bj\npage("a", jb () cashout [${things(3)}] bj)`;
+    if (open(code).said.length || isError(() => still(code, {}, { title: 'x' }))) continue;
+    both(`random page ${round}`, code); stills++;
+  }
+  test('enough of them were fine', stills > 20, true);
   return { passed, failed };
 }
 module.exports = { check };

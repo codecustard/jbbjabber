@@ -5,7 +5,7 @@ const at = (...p) => path.join(__dirname, ...p);
 const pages = {
   learn: ['learn/index.html', 'learn/lessons.js', 'js/shader.js', 'js/jbbj.js'],
   bench: ['bench/index.html', 'bench/worker.js', 'bench/time.js', 'js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js'],
-  pages: ['pages/index.html', 'js/shader.js', 'js/jbbj.js', 'js/compile.js', 'rejabber/bridge.js', 'rejabber/make.js', 'rejabber/rejabber.jbbj', 'rejabber/pieces.jbbj', 'rejabber/dates.jbbj', 'rejabber/counter.jbbj', 'rejabber/careers.jbbj', 'pages/todo.jbbj'],
+  pages: ['pages/index.html', 'js/shader.js', 'js/jbbj.js', 'js/compile.js', 'rejabber/allow.js', 'rejabber/bridge.js', 'rejabber/make.js', 'rejabber/rejabber.jbbj', 'rejabber/pieces.jbbj', 'rejabber/dates.jbbj', 'rejabber/counter.jbbj', 'rejabber/careers.jbbj', 'pages/todo.jbbj'],
   jodot: ['jodot/index.html', 'js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/play.js', 'jodot/check.js', ...['jbbjodot', 'render', 'bags', 'moon', 'pong', 'night', 'spin', 'digits', 'pixels', 'sounds', 'tiny', 'blank'].map((f) => `jodot/${f}.jbbj`), 'torch/jbbjtorch.jbbj', 'clay/jbbj3d.jbbj', 'clay/jbbjclay.jbbj', 'clay/stall.jbbj'],
 };
 fs.rmSync(at('dist'), { recursive: true, force: true });
@@ -28,4 +28,10 @@ fs.writeFileSync(at('dist/careers/index.html'), require('./rejabber/html.js').ht
   title: 'Careers at JBBJabber', url: 'https://codecustard.github.io/jbbjabber/careers/',
   description: 'Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.',
 }));
-console.log('dist is ready: the front page, dist/bench, dist/jodot, dist/learn, dist/pages and dist/careers');
+// ReJabber's guide, with no program in it.
+fs.mkdirSync(at('dist/rejabber'));
+fs.writeFileSync(at('dist/rejabber/index.html'), require('./rejabber/html.js').still(fs.readFileSync(at('rejabber/guide.jbbj'), 'utf8'), {}, {
+  title: 'ReJabber', url: 'https://codecustard.github.io/jbbjabber/rejabber/',
+  description: 'Make web pages out of your own components, in JBBJabber.',
+}));
+console.log('dist is ready: the front page, dist/bench, dist/jodot, dist/learn, dist/pages, dist/careers and dist/rejabber');

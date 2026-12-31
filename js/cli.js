@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // jbbj run program.jbbj [input]
-// jbbj page program.jbbj out.html
+// jbbj page [--still] program.jbbj out.html
 const fs = require('fs');
 const path = require('path');
 const { start, showTrail } = require('./jbbj.js');
 const compiler = require('./compile.js');
 
-const [cmd, file, input = ''] = process.argv.slice(2);
+const args = process.argv.slice(2), isStill = args[0] === 'page' && args.includes('--still');
+const [cmd, file, input = ''] = isStill ? args.filter((a) => a !== '--still') : args;
 if (!['run', 'page'].includes(cmd) || !file || (cmd === 'page' && !input)) {
-  console.error('Usage: jbbj run program.jbbj [input]\n       jbbj page program.jbbj out.html');
+  console.error('Usage: jbbj run program.jbbj [input]\n       jbbj page program.jbbj out.html\n       jbbj page --still program.jbbj out.html    only HTML and CSS');
   process.exit(2);
 }
 let code;
@@ -22,10 +23,10 @@ for (const f of fs.readdirSync(folder)) {
   if (f.endsWith('.jbbj')) modules[f.slice(0, -5)] = fs.readFileSync(path.join(folder, f), 'utf8');
 }
 if (cmd === 'page') {
-  const { html } = require('../rejabber/html.js');
+  const { html, still } = require('../rejabber/html.js');
   delete modules[path.basename(file, '.jbbj')];
   let page;
-  try { page = html(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
+  try { page = (isStill ? still : html)(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
     if (!e.trail) throw e;
     console.error(e.message);
     if (e.trail.length) console.error(showTrail(e.trail));

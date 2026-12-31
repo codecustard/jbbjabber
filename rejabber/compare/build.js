@@ -15,7 +15,7 @@ fs.writeFileSync(out, `<!DOCTYPE html>
 .button{font-size:1.125rem;font-weight:700;line-height:1.2;padding:15px 24px;border-radius:4px;background-color:#16150f;color:#fff;text-align:center}
 header{padding:20px;font:17px/1.5 system-ui,sans-serif}header h1{font-size:24px;line-height:1.2;margin:0 0 8px}table{border-collapse:collapse;font-size:14px;line-height:1.3;margin:16px 0;width:100%;max-width:520px}td,th{padding:8px 4px;border-bottom:1px solid #ccc;text-align:right;font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}#go{font:700 17px system-ui;padding:14px 22px;border:0;border-radius:4px;background:#ffd60a}pre{white-space:pre-wrap;font-size:14px}</style></head>
 <body><header><h1>1,000 lines, ReJabber and React ${version}</h1><p>Milliseconds, the middle of 15 tries, layout included. Lower is better. Stay on this page while it runs.</p><button id="go">Start</button><div id="out"></div></header><main id="page"></main>
-<script>${safe(read('../../js/shader.js'))}\n${safe(read('../../js/jbbj.js'))}\n${safe(read('../bridge.js'))}</script>
+<script>${safe(read('../../js/shader.js'))}\n${safe(read('../../js/jbbj.js'))}\n${safe(read('../allow.js'))}\n${safe(read('../bridge.js'))}</script>
 <script>const compiled = [${programs.map((p) => `function (R) { ${safe(p.js)} }`).join(',\n')}], programs = ${JSON.stringify({ modules: LIBRARY, list: programs.map(({ code, types }) => ({ code, types })) }).replace(/</g, '\\u003c')};</script>
 <script>${safe(react)}</script>
 <script>
@@ -64,4 +64,4 @@ $('#go').onclick = async () => {
 `);
 console.log(`${out} is ready. React's part is ${react.length} letters.`);
 const gz = (s) => require('zlib').gzipSync(s).length;
-console.log(`zipped: React and the list ${gz(react)}, ours ${gz([read('../../js/shader.js'), read('../../js/jbbj.js'), read('../bridge.js'), programs[0].js, JSON.stringify(Object.values(LIBRARY).map(slim)), programs[0].code].join('\n'))}`);
+console.log(`zipped: React and the list ${gz(react)}, ours ${gz([read('../../js/shader.js'), read('../../js/jbbj.js'), read('../allow.js'), read('../bridge.js'), programs[0].js, JSON.stringify(Object.values(LIBRARY).map(slim)), programs[0].code].join('\n'))}`);

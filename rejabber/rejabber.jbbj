@@ -133,7 +133,7 @@ jb match(k, was, changes)
     rotate next_id += 1
     ape k.tag != "part" jb
       rotate lives[str(it.id)] = it
-      push(changes, ["make", it.id, k.tag])
+      push(changes, ["make", it.id, k.tag, k])
     bj
   bj
   ape k.tag == "part" jb

@@ -64,7 +64,7 @@ addEventListener('click', (e) => {
   const slim = (code) => code.replace(/^[ \t]*nfa\b.*$/gm, '');
 
   // Everything but the two hashes, which Node and a browser work out differently.
-  // sources: the text of shader.js, jbbj.js and bridge.js, and library, the modules.
+  // sources: the text of shader.js, jbbj.js, allow.js and bridge.js, and library, the modules.
   // about: { title, description, url }, for search results and shared links.
   // inside: it's for the editor's frame, with a lower step limit.
   function prepare(code, modules, about, sources, inside) {
@@ -72,12 +72,13 @@ addEventListener('click', (e) => {
     code = slim(code);
     const { js, types, used } = ahead(code, modules);
     modules = Object.fromEntries(Object.entries(modules).filter(([k]) => used.includes(k)));
-    const script = [sources.shader, sources.jbbj, sources.bridge, `const compiled = function (R) { ${js} };`, '{', inside ? TELL : SHOW, START, ...(inside ? [TOLD] : []), '}'].join('\n');
+    const script = [sources.shader, sources.jbbj, sources.allow, sources.bridge, `const compiled = function (R) { ${js} };`, '{', inside ? TELL : SHOW, START, ...(inside ? [TOLD] : []), '}'].join('\n');
     if (/<\/script|<!--|<script/i.test(script)) throw new Error('that would end the script early');
     const program = JSON.stringify({ code, types, modules, ...(inside ? { liquidity: inside } : {}) }).replace(/</g, '\\u003c');
     return { script, css: CSS, page: (scriptHash, cssHash) => page(script, program, about, `default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'sha256-${cssHash}'; img-src data:; base-uri 'none'; form-action 'none'`) };
   }
-  function page(script, program, about, policy) {
+  // Everything before the body, for these pages and for still ones.
+  function head(about, policy, css) {
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -89,8 +90,11 @@ ${about.description ? `<meta name="description" content="${esc(about.description
 <meta property="og:title" content="${esc(about.title)}">
 <meta property="og:description" content="${esc(about.description)}">
 ` : ''}${about.url ? `<meta property="og:url" content="${esc(about.url)}">\n<meta name="twitter:card" content="summary">\n` : ''}<link rel="icon" href="${ICON}">
-<style id="looks">${CSS}</style>
-</head>
+<style id="looks">${css}</style>
+</head>`;
+  }
+  function page(script, program, about, policy) {
+    return `${head(about, policy, CSS)}
 <body>
 <main id="page"></main>
 <noscript><p>${esc(about.title)}. This page is a program, and your browser has scripts turned off.</p></noscript>
@@ -101,7 +105,7 @@ ${about.description ? `<meta name="description" content="${esc(about.description
 `;
   }
 
-  const api = { prepare, ahead, slim };
+  const api = { prepare, ahead, slim, head, esc };
   if (node) module.exports = api;
   else root.jbbjPage = api;
 })(typeof self !== 'undefined' ? self : this);
