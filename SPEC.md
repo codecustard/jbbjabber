@@ -46,7 +46,7 @@ Say "jibber-jabber". Short form: jbbj. This page is the rules. `tests/cases.json
 | `paperhands`, `btfd` | break, continue |
 | `degen jb ... bj cooked e jb ... bj` | try, catch. `e` is the message |
 | `dyor c, "why"` | stop with an error unless `c` is bullish |
-| `fork "name"` | use a module. See Modules |
+| `fork "name" as n trust web` | use a module. `as` and `trust` are optional. See Modules |
 | `launch ...` | share the `allin`, `jb` or `mint` that follows with whoever forks this file |
 
 `fade` and `cooked` may start the next line.
@@ -131,7 +131,18 @@ phys.move(ball)
 - Your own names win over forked ones. Two plain forks that launch the same name are an error.
 - A module runs once, at the first `fork`, no matter how many files fork it. Forking in a circle is an error.
 - `fork` and `launch` only work at the top level of a file. Every module is found and checked before anything runs.
-- A module can't use what the host adds, such as `save` or `key`, unless it's trusted: `fork "scores" trust save, load`. It can only pass on trust it has.
+
+### Trust
+
+```
+fork "scores" trust save, load
+fork "rejabber" as r trust web
+```
+
+- Programs get extra functions from wherever they run: `save`, `load` and `key` in JBBJodot, `web` (changes the page) and `clock` (today's date) on a web page. Your main program can use all of them. A module can't use any, unless you trust it with them by name.
+- Using one without trust is an error: `rugged: scores isn't trusted with save`.
+- With a nickname, `as` comes first, then `trust`.
+- A module can pass on only the trust it has.
 
 ## Expressions
 
