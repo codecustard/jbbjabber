@@ -150,17 +150,17 @@ function check() {
   const file = html('shill "</script><script>alert(1)</script>"', {}, { title: '<b>"x"</b>' });
   test('one script ends where it should', [file.match(/<\/script>/g).length, file.includes('<b>"x"'), /https?:\/\/(?!www\.w3\.org)/.test(file.split('<script type')[0])], [2, false, false]);
   // ---- the page editor builds the same file in a browser as the command line does here ----
-  const vm = require('vm'), box = vm.createContext({ console }), at = (...x) => fs.readFileSync(path.join(__dirname, '..', ...x), 'utf8');
-  box.self = box;
-  for (const f of ['js/shader.js', 'js/jbbj.js', 'js/compile.js', 'rejabber/make.js']) vm.runInContext(at(f), box);
+  const vm = require('vm'), tab = vm.createContext({ console }), at = (...x) => fs.readFileSync(path.join(__dirname, '..', ...x), 'utf8');
+  tab.self = tab;
+  for (const f of ['js/shader.js', 'js/jbbj.js', 'js/compile.js', 'rejabber/make.js']) vm.runInContext(at(f), tab);
   const sources = { shader: at('js/shader.js'), jbbj: at('js/jbbj.js'), bridge: at('rejabber/bridge.js'), library: LIBRARY }, sum = (x) => require('crypto').createHash('sha256').update(x).digest('base64');
   for (const [name, code] of [['counter', read('counter.jbbj')], ['todo', at('pages/todo.jbbj')], ['careers', read('careers.jbbj')]]) {
-    const made = box.jbbjPage.prepare(code, {}, { title: name }, sources), whole = made.page(sum(made.script), sum(made.css));
+    const made = tab.jbbjPage.prepare(code, {}, { title: name }, sources), whole = made.page(sum(made.script), sum(made.css));
     test(`the editor's ${name}`, whole === html(code, {}, { title: name }), true);
     test(`only what ${name} forks is in it`, ['rejabber', 'pieces', 'dates'].map((m) => JSON.parse(/id="program">(.*?)<\/script>/.exec(whole)[1]).modules[m] !== undefined), [true, true, name === 'careers']);
   }
-  const wrong = (() => { try { box.jbbjPage.prepare(`${P}shill (`, {}, { title: 'x' }, sources); return null; } catch (e) { return [e.message, e.line]; } })();
-  test('mistakes come with a line', wrong, ['bad tokenomics: expected a value, got end of line (line 4)', 4]);
+  const mistake = (() => { try { tab.jbbjPage.prepare(`${P}shill (`, {}, { title: 'x' }, sources); return null; } catch (e) { return [e.message, e.line]; } })();
+  test('mistakes come with a line', mistake, ['bad tokenomics: expected a value, got end of line (line 4)', 4]);
   const video = open(at('pages/todo.jbbj'));
   for (const w of ['Milk', 'Milk', 'Eggs', '']) { video.type(video.at.all('input')[0], w); video.send(); }
   video.press(buttonsOf(video)[1]);
