@@ -1,0 +1,547 @@
+nfa JBBJabber, read by JBBJabber. Takes the text of a program apart into words, and puts those
+nfa together into the same shape that lex and parse in js/jbbj.js make: bags where "e" says which
+nfa kind of value something is, or "s" which kind of statement. tests/self.js compares the two.
+
+jb set_of(words)
+  allin out = {}
+  airdrop w in words jb rotate out[w] = bullish bj
+  cashout out
+bj
+allin KEYWORDS = set_of(split("jb bj allin rotate shill cashout airdrop in degen cooked ape fade hodl paperhands btfd dyor and or not bullish bearish rekt fork as trust launch mint shader", " "))
+allin TYPES = set_of(split("num str bool list bag jb fork wholes decimals whole decimal", " "))
+allin DIGITS = set_of(chars("0123456789"))
+allin LETTERS = set_of(chars("0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+allin PAIRS = set_of(["==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "%="])
+allin OPENING = set_of(chars("([{"))
+allin CLOSING = set_of(chars(")]}"))
+allin BLANK = set_of([" ", "\t", chr(13)])
+allin SIGNS = set_of(chars("+-*/%<>=,:."))
+allin ESCAPES = {"n": "\n", "t": "\t", "\"": "\"", "\\": "\\"}
+allin DEEPEST = 60
+allin LONGEST = 77
+
+nfa The mistake that stopped it, as {"error", "line"}. Only read catches these.
+allin mistake = rekt
+jb bad(words, at: whole)
+  rotate mistake = {"error": $"bad tokenomics: {words} (line {at})", "line": at}
+  dyor bearish, "stopped"
+bj
+
+nfa ---- words ----
+
+nfa k: num, str, id, kw, sym, nl for the end of a line, or eof. v: which one.
+mint Word(k: str, v, line: whole)
+
+allin cs = []
+allin size: whole = 0
+allin at: whole = 0
+allin line: whole = 1
+allin out = []
+nfa What we're inside: "block" for jb, "paren" for ( [ and {.
+allin nest = []
+
+jb add(k, v = rekt) push(out, Word(k, v, line)) bj
+nfa The letter n places on, or "" past the end.
+jb ahead(n: whole = 0) ape at + n < size jb cashout cs[at + n] bj; cashout "" bj
+jb in_paren() cashout len(nest) > 0 and nest[len(nest) - 1] == "paren" bj
+
+nfa The rest of a string. A template also stops at a {. Cashes out the text and what ended it.
+jb string(template)
+  allin parts = []
+  hodl bullish jb
+    allin c = ahead()
+    ape c == "" or c == "\n" jb bad("string never closed", line) bj
+    rotate at += 1
+    ape c == "\"" or (template and c == "{") jb cashout [join(parts, ""), c] bj
+    ape c != "\\" jb push(parts, c); btfd bj
+    rotate c = ahead()
+    ape c == "" jb bad("string never closed", line) bj
+    ape has(ESCAPES, c) jb push(parts, ESCAPES[c]) bj
+    fade ape template and (c == "{" or c == "}") jb push(parts, c) bj
+    fade jb bad("unknown escape \\" + c, line) bj
+    rotate at += 1
+  bj
+bj
+
+jb digits(start: whole)
+  hodl has(DIGITS, ahead()) jb
+    rotate at += 1
+    ape at - start > LONGEST jb bad("number too bullish", line) bj
+  bj
+bj
+jb number()
+  allin start = at
+  digits(start)
+  ape ahead() == "." and has(DIGITS, ahead(1)) jb
+    rotate at += 1
+    digits(start)
+  bj
+  ape has(LETTERS, ahead()) jb bad("names can't start with a digit", line) bj
+  add("num", num(join(slice(cs, start, at), "")))
+bj
+
+jb name_or_keyword()
+  allin start = at
+  hodl has(LETTERS, ahead()) jb rotate at += 1 bj
+  allin w = join(slice(cs, start, at), "")
+  ape w == "nfa" jb
+    hodl at < size and cs[at] != "\n" jb rotate at += 1 bj
+    cashout
+  bj
+  ape not has(KEYWORDS, w) jb add("id", w); cashout bj
+  ape w == "jb" jb push(nest, "block") bj
+  fade ape w == "bj" and len(nest) > 0 and not in_paren() jb pop(nest) bj
+  add("kw", w)
+bj
+
+nfa $"hp {x}" becomes ("hp " + (x) + "").
+jb template()
+  rotate at += 2
+  add("sym", "(")
+  allin s = string(bullish)
+  add("str", s[0])
+  hodl s[1] == "{" jb
+    hodl ahead() == " " jb rotate at += 1 bj
+    ape ahead() == "}" jb bad("nothing between { and }", line) bj
+    add("sym", "+")
+    add("sym", "(")
+    push(nest, "paren")
+    allin deep = len(nest)
+    words(deep)
+    ape ahead() != "}" jb bad("string never closed", line) bj
+    hodl len(nest) >= deep jb pop(nest) bj
+    rotate at += 1
+    add("sym", ")")
+    add("sym", "+")
+    rotate s = string(bullish)
+    add("str", s[0])
+  bj
+  add("sym", ")")
+bj
+
+jb sign(c)
+  allin two = c + ahead(1)
+  ape two == "//" jb
+    ape ahead(2) == "=" jb rotate two = "//=" bj
+    add("sym", two)
+    rotate at += len(two)
+    cashout
+  bj
+  ape has(PAIRS, two) jb add("sym", two); rotate at += 2; cashout bj
+  ape has(OPENING, c) jb push(nest, "paren") bj
+  fade ape has(CLOSING, c) jb ape in_paren() jb pop(nest) bj bj
+  fade ape not has(SIGNS, c) jb bad($"no idea what '{c}' is", line) bj
+  add("sym", c)
+  rotate at += 1
+bj
+
+nfa Everything up to the end, or in a template up to the } that closes it. deep is how much
+nfa we're inside there, and 0 for the program itself.
+jb words(deep: whole)
+  hodl at < size jb
+    allin c = cs[at]
+    ape deep > 0 jb
+      ape c == "}" and len(nest) <= deep jb cashout bj
+      ape c == "\n" jb bad("string never closed", line) bj
+    bj
+    ape has(BLANK, c) jb rotate at += 1 bj
+    fade ape c == "\n" jb
+      ape not in_paren() jb add("nl") bj
+      rotate line += 1
+      rotate at += 1
+    bj
+    fade ape has(DIGITS, c) jb number() bj
+    fade ape has(LETTERS, c) jb name_or_keyword() bj
+    fade ape c == ";" jb add("nl"); rotate at += 1 bj
+    fade ape c == "\"" jb rotate at += 1; add("str", string(bearish)[0]) bj
+    fade ape c == "$" and ahead(1) == "\"" jb template() bj
+    fade jb sign(c) bj
+  bj
+bj
+
+nfa ---- what they mean together ----
+
+allin place: whole = 0
+allin cur: Word = Word("eof", rekt, 1)
+allin depth: whole = 0
+nfa How many jb ... bj we're in.
+allin inside: whole = 0
+
+jb step()
+  ape place + 1 < len(out) jb rotate place += 1; rotate cur = out[place] bj
+bj
+jb is(k: str, v: str): bool cashout cur.k == k and cur.v == v bj
+jb accept(k: str, v: str): bool
+  ape cur.k == k and cur.v == v jb step(); cashout bullish bj
+  cashout bearish
+bj
+jb accept_end(): bool
+  ape cur.k == "nl" jb step(); cashout bullish bj
+  cashout bearish
+bj
+jb expected(what)
+  allin got = $"'{cur.v}'"
+  ape cur.k == "num" jb rotate got = str(cur.v) bj
+  fade ape cur.k == "str" jb rotate got = "a string" bj
+  fade ape cur.k == "nl" jb rotate got = "end of line" bj
+  fade ape cur.k == "eof" jb rotate got = "end of file" bj
+  bad($"expected {what}, got {got}", cur.line)
+bj
+jb expect(k: str, v: str) ape not accept(k, v) jb expected($"'{v}'") bj bj
+jb skip_ends() hodl accept_end() jb bj bj
+jb name()
+  ape cur.k != "id" jb expected("a name") bj
+  allin v = cur.v
+  step()
+  cashout v
+bj
+
+jb deeper()
+  ape depth >= DEEPEST jb bad("nested too deep", cur.line) bj
+  rotate depth += 1
+bj
+
+nfa ---- values, loosest first ----
+
+jb value()
+  deeper()
+  allin v = either()
+  rotate depth -= 1
+  cashout v
+bj
+jb either()
+  allin a = both()
+  hodl is("kw", "or") jb
+    allin l = cur.line
+    step()
+    rotate a = {"e": "or", "a": a, "b": both(), "line": l}
+  bj
+  cashout a
+bj
+jb both()
+  allin a = negated()
+  hodl is("kw", "and") jb
+    allin l = cur.line
+    step()
+    rotate a = {"e": "and", "a": a, "b": negated(), "line": l}
+  bj
+  cashout a
+bj
+jb negated()
+  allin l = cur.line
+  ape not accept("kw", "not") jb cashout compared() bj
+  deeper()
+  allin a = negated()
+  rotate depth -= 1
+  cashout {"e": "not", "a": a, "line": l}
+bj
+allin COMPARING = set_of(["==", "!=", "<", "<=", ">", ">="])
+allin ADDING = set_of(["+", "-"])
+allin TIMES = set_of(["*", "/", "//", "%"])
+jb compared()
+  allin a = sum()
+  ape cur.k != "sym" or not has(COMPARING, cur.v) jb cashout a bj
+  allin l = cur.line
+  allin op = cur.v
+  step()
+  cashout {"e": "bin", "op": op, "a": a, "b": sum(), "line": l}
+bj
+jb sum()
+  allin a = product()
+  hodl cur.k == "sym" and has(ADDING, cur.v) jb
+    allin l = cur.line
+    allin op = cur.v
+    step()
+    rotate a = {"e": "bin", "op": op, "a": a, "b": product(), "line": l}
+  bj
+  cashout a
+bj
+jb product()
+  allin a = signed()
+  hodl cur.k == "sym" and has(TIMES, cur.v) jb
+    allin l = cur.line
+    allin op = cur.v
+    step()
+    rotate a = {"e": "bin", "op": op, "a": a, "b": signed(), "line": l}
+  bj
+  cashout a
+bj
+jb signed()
+  allin l = cur.line
+  ape not accept("sym", "-") jb cashout reached() bj
+  deeper()
+  allin a = signed()
+  rotate depth -= 1
+  cashout {"e": "neg", "a": a, "line": l}
+bj
+
+nfa Calls, a[i] and a.b, which is a["b"].
+jb reached()
+  allin a = single()
+  hodl cur.k == "sym" jb
+    allin l = cur.line
+    ape accept("sym", "(") jb rotate a = {"e": "call", "f": a, "args": listed(")", value), "line": l} bj
+    fade ape accept("sym", "[") jb
+      allin i = value()
+      expect("sym", "]")
+      rotate a = {"e": "index", "a": a, "i": i, "line": l}
+    bj
+    fade ape accept("sym", ".") jb
+      ape cur.k != "id" and cur.k != "kw" jb expected("a name") bj
+      rotate a = {"e": "index", "a": a, "i": {"e": "lit", "v": cur.v, "line": l}, "line": l}
+      step()
+    bj
+    fade jb paperhands bj
+  bj
+  cashout a
+bj
+
+nfa Things with commas between them, up to close. A comma after the last one is fine.
+jb listed(close, item)
+  allin xs = []
+  hodl not accept("sym", close) jb
+    push(xs, item())
+    ape not accept("sym", ",") jb expect("sym", close); paperhands bj
+  bj
+  cashout xs
+bj
+jb pair()
+  allin key = value()
+  expect("sym", ":")
+  cashout [key, value()]
+bj
+
+allin KNOWN = {"bullish": bullish, "bearish": bearish, "rekt": rekt}
+jb single()
+  allin l = cur.line
+  allin k = cur.k
+  allin v = cur.v
+  ape k == "id" jb step(); cashout {"e": "name", "name": v, "line": l} bj
+  ape k == "num" or k == "str" jb step(); cashout {"e": "lit", "v": v, "line": l} bj
+  ape k == "kw" jb
+    ape has(KNOWN, v) jb step(); cashout {"e": "lit", "v": KNOWN[v], "line": l} bj
+    ape v == "jb" jb step(); cashout {"e": "jb", "def": function("anon"), "line": l} bj
+  bj
+  ape accept("sym", "(") jb
+    allin a = value()
+    expect("sym", ")")
+    cashout a
+  bj
+  ape accept("sym", "[") jb cashout {"e": "list", "xs": listed("]", value), "line": l} bj
+  ape accept("sym", "{") jb cashout {"e": "bag", "kvs": listed("}", pair), "line": l} bj
+  expected("a value")
+bj
+
+nfa ---- functions ----
+
+nfa `: whole`, `: Player` or `: phys.Ball`, or nothing.
+jb hint()
+  ape not accept("sym", ":") jb cashout rekt bj
+  ape cur.k != "id" jb expected("a type") bj
+  allin l = cur.line
+  allin n = name()
+  ape accept("sym", ".") jb cashout {"of": n, "name": name(), "line": l} bj
+  cashout {"of": rekt, "name": n, "line": l}
+bj
+nfa `(a, b: whole = 1)`. Adds the names, and a hint and a default, or rekt, for each.
+jb signature(def)
+  allin params = []
+  allin defaults = []
+  allin hints = []
+  expect("sym", "(")
+  listed(")", jb ()
+    allin l = cur.line
+    allin n = name()
+    ape find(params, n) != rekt jb bad($"'{n}' is listed twice", l) bj
+    push(hints, hint())
+    allin v = rekt
+    ape accept("sym", "=") jb rotate v = value() bj
+    fade ape len(defaults) > 0 and defaults[len(defaults) - 1] != rekt jb
+      bad($"'{n}' needs a default too, because it comes after one", l)
+    bj
+    push(params, n)
+    push(defaults, v)
+  bj)
+  rotate def.params = params
+  rotate def.defaults = defaults
+  rotate def.hints = hints
+  cashout def
+bj
+jb function(n, graphics = rekt)
+  allin def = {"name": n, "line": cur.line, "shader": graphics}
+  signature(def)
+  rotate def.returns = hint()
+  ape graphics != rekt jb expect("kw", "jb") bj
+  rotate def.body = rest_of_block()
+  cashout def
+bj
+
+nfa ---- statements ----
+
+jb at_end(): bool cashout cur.k == "nl" or cur.k == "eof" or is("kw", "bj") bj
+jb statements()
+  deeper()
+  allin xs = []
+  skip_ends()
+  hodl cur.k != "eof" and not is("kw", "bj") jb
+    push(xs, statement())
+    ape not at_end() jb expected("end of line") bj
+    skip_ends()
+  bj
+  rotate depth -= 1
+  cashout xs
+bj
+jb rest_of_block()
+  rotate inside += 1
+  allin b = statements()
+  rotate inside -= 1
+  expect("kw", "bj")
+  cashout b
+bj
+jb block() expect("kw", "jb"); cashout rest_of_block() bj
+nfa fade and cooked may start the next line.
+jb accept_later(v: str): bool
+  allin start = place
+  skip_ends()
+  ape accept("kw", v) jb cashout bullish bj
+  rotate place = start
+  rotate cur = out[start]
+  cashout bearish
+bj
+
+jb ape_rest()
+  allin st = {"s": "ape", "cond": value()}
+  rotate st.yes = block()
+  rotate st.no = []
+  ape not accept_later("fade") jb cashout st bj
+  allin l = cur.line
+  ape accept("kw", "ape") jb
+    deeper()
+    allin more = ape_rest()
+    rotate depth -= 1
+    rotate more.line = l
+    rotate st.no = [more]
+  bj fade jb rotate st.no = block() bj
+  cashout st
+bj
+
+allin CHANGING = {"+=": "+", "-=": "-", "*=": "*", "/=": "/", "//=": "//", "%=": "%"}
+nfa What comes after each keyword that starts a statement. l is the line it's on.
+allin AFTER = {
+  "allin": jb (l)
+    allin st = {"s": "allin", "name": name()}
+    rotate st.hint = hint()
+    expect("sym", "=")
+    rotate st.x = value()
+    cashout st
+  bj,
+  "rotate": jb (l)
+    allin st = {"s": "rotate", "target": reached()}
+    ape cur.k == "sym" and has(CHANGING, cur.v) jb rotate st.op = CHANGING[cur.v]; step() bj
+    fade jb expect("sym", "=") bj
+    rotate st.x = value()
+    ape st.target.e != "name" and st.target.e != "index" jb bad("can only rotate a name or an index", l) bj
+    cashout st
+  bj,
+  "shill": jb (l) cashout {"s": "shill", "x": value()} bj,
+  "cashout": jb (l) ape at_end() jb cashout {"s": "cashout"} bj; cashout {"s": "cashout", "x": value()} bj,
+  "ape": jb (l) cashout ape_rest() bj,
+  "hodl": jb (l)
+    allin st = {"s": "hodl", "cond": value()}
+    rotate st.body = block()
+    cashout st
+  bj,
+  "airdrop": jb (l)
+    allin st = {"s": "airdrop", "name": name()}
+    expect("kw", "in")
+    rotate st.xs = value()
+    rotate st.body = block()
+    cashout st
+  bj,
+  "degen": jb (l)
+    allin st = {"s": "degen", "body": block()}
+    ape not accept_later("cooked") jb expected("'cooked'") bj
+    rotate st.name = name()
+    rotate st.rescue = block()
+    cashout st
+  bj,
+  "dyor": jb (l)
+    allin st = {"s": "dyor", "cond": value()}
+    ape accept("sym", ",") jb rotate st.msg = value() bj
+    cashout st
+  bj,
+  "fork": jb (l)
+    ape inside > 0 jb bad("fork only works at the top level", l) bj
+    ape cur.k != "str" jb expected("a module name in quotes") bj
+    allin st = {"s": "fork", "name": cur.v, "trust": []}
+    step()
+    ape accept("kw", "as") jb rotate st["as"] = name() bj
+    ape accept("kw", "trust") jb
+      push(st["trust"], name())
+      hodl accept("sym", ",") jb push(st["trust"], name()) bj
+    bj
+    cashout st
+  bj,
+  "launch": jb (l)
+    ape inside > 0 jb bad("launch only works at the top level", l) bj
+    allin st = statement_at(l)
+    ape not has({"allin": 1, "def": 1, "mint": 1}, st.s) jb bad("launch needs an allin, a named jb, a mint or a shader", l) bj
+    rotate st["launch"] = bullish
+    cashout st
+  bj,
+  "mint": jb (l)
+    allin n = name()
+    ape has(TYPES, n) jb bad($"'{n}' is already a type", l) bj
+    cashout {"s": "mint", "def": signature({"name": n, "body": [], "mint": bullish})}
+  bj,
+  "shader": jb (l)
+    cashout {"s": "def", "def": function(name(), bullish)}
+  bj,
+  "paperhands": jb (l) cashout {"s": "paperhands"} bj,
+  "btfd": jb (l) cashout {"s": "btfd"} bj,
+}
+
+jb statement()
+  allin l = cur.line
+  allin st = statement_at(l)
+  rotate st.line = l
+  cashout st
+bj
+jb statement_at(l)
+  ape cur.k == "kw" jb
+    allin v = cur.v
+    ape v == "shader" and inside > 0 jb bad("shader only works at the top level", l) bj
+    ape has(AFTER, v) jb step(); cashout AFTER[v](l) bj
+    ape v == "jb" and place + 1 < len(out) and out[place + 1].k == "id" jb
+      step()
+      cashout {"s": "def", "def": function(name())}
+    bj
+  bj
+  cashout {"s": "expr", "x": value()}
+bj
+
+nfa Cashes out {"ast": the program}, or {"error": what's wrong with it, "line": where}.
+launch jb read(code: str)
+  rotate cs = chars(code)
+  rotate size = len(cs)
+  rotate at = 0
+  rotate line = 1
+  rotate out = []
+  rotate nest = []
+  rotate place = 0
+  rotate depth = 0
+  rotate inside = 0
+  rotate mistake = rekt
+  degen jb
+    words(0)
+    add("nl")
+    add("eof")
+    rotate cur = out[0]
+    allin ast = statements()
+    ape cur.k != "eof" jb expected("a statement") bj
+    cashout {"ast": ast}
+  bj cooked e jb
+    ape mistake != rekt jb cashout mistake bj
+    dyor bearish, "a bug in read: " + e
+  bj
+bj
