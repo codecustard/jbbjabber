@@ -1,3 +1,5 @@
+<img src="site/logo.svg" alt="The JBBJabber logo: a speech bubble with a serious face" width="96">
+
 # JBBJabber
 
 **Finally, jibber-jabber that compiles.**
