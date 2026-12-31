@@ -1,6 +1,17 @@
 # yap
 
-One download that runs JBBJabber on your computer. You don't need Node, because Node is inside it.
+One download that runs JBBJabber on your computer. You don't need Node, because Node is inside it. That's for now: we're working on running without it.
+
+**Get it** from the [releases page](https://github.com/codecustard/jbbjabber/releases), and unpack it. On a Mac or Linux, this does both, and leaves `yap` in the folder you're in:
+
+```
+curl -L https://github.com/codecustard/jbbjabber/releases/latest/download/yap-mac.tar.gz | tar xz
+./yap new todo
+```
+
+For Linux it's `yap-linux.tar.gz`, and for Windows `yap-windows.tar.gz`. The Mac one is for Macs with Apple's own chips (M1 and later). Your computer may warn you that it doesn't know who made it, because signing costs money every year. If you'd rather not run it, everything works from this repo too, see below.
+
+Move `yap` to a folder in your `PATH` to type it without the `./`:
 
 ```
 yap new todo

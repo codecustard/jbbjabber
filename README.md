@@ -53,6 +53,7 @@ npm run build
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
 | `clay/` | [JBBJclay](clay/README.md): build 3D models and save them for Godot |
+| `yap/` | [Yap](yap/README.md): one download that runs JBBJabber, with nothing else to install |
 | `rejabber/` | [ReJabber](rejabber/README.md): web pages from your own components, with state, and only what changed is updated. Or pages that are only HTML and CSS, like [its guide](https://codecustard.github.io/jbbjabber/rejabber/) |
 | `bench/` | [The scoreboard](bench/README.md): how fast it is next to JavaScript, Python and C |
 | `pages/` | The page editor: write a web page in the browser and watch it change |
