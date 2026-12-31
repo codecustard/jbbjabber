@@ -61,7 +61,7 @@ page("Game", game)
 
 **How it works:** `rejabber.jbbj` keeps a description of what's on the page. When something happens it asks the components for a new one, compares the two, and sends the browser a short list of changes. All of that is JBBJabber. `bridge.js` only carries out the list, checks it, and reports what was pressed or typed.
 
-**Next to React:** `compare/` has the same counter and the same list of 1,000 lines for both, and builds a page that times them. On our test machine React is about 3 times faster on the list, and up to 8 times when one line changes its own state. `still` halves the gap. For a page of normal size you won't notice either.
+**Next to React:** `compare/` has the same counter and the same list of 1,000 lines for both, and builds a page that times them. On a phone, a desktop and our test machine, React is about 3 to 4 times faster on the list, and 6 to 9 times when one line changes its own state. `still` cuts our time for a change to about half. For a page of normal size you won't notice either.
 
 **Pieces**, from `pieces.jbbj`
 
