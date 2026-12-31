@@ -1,0 +1,37 @@
+fork "rejabber" trust web
+fork "pieces"
+
+jb task(t, tasks)
+  jb remove()
+    rotate tasks.now = filter(tasks.now, jb (x) cashout not same(x, t) bj)
+  bj
+  cashout row([
+    check(t.words, t.done, jb (on) rotate t.done = on bj),
+    button("Delete", remove),
+  ], {"along": "between"})
+bj
+
+jb todo()
+  allin words = state("")
+  allin tasks = state([])
+
+  jb add()
+    ape words.now == "" jb cashout bj
+    push(tasks.now, {"words": words.now, "done": bearish})
+    rotate words.now = ""
+  bj
+
+  allin left = filter(tasks.now, jb (t) cashout not t.done bj)
+
+  cashout column([
+    title("To do"),
+    text($"{len(left)} left"),
+    form([
+      field("What’s next?", words.now, jb (v) rotate words.now = v bj),
+      row(button("Add")),
+    ], add),
+    list(map(tasks.now, jb (t) cashout task(t, tasks) bj)),
+  ], {"wide": 560, "pad": 40})
+bj
+
+page("To do", todo)

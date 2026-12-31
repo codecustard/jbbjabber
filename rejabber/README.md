@@ -17,7 +17,9 @@ bj
 page("Counter", counter)
 ```
 
-Make it one HTML file that works on its own:
+**Try it in the [page editor](https://codecustard.github.io/jbbjabber/pages/#counter).** The page changes as you type, and there's nothing to install. Its Download button gives you the finished page.
+
+Or make it one HTML file from the command line:
 
 ```
 node js/cli.js page rejabber/counter.jbbj counter.html

@@ -4,7 +4,7 @@
 
 [![To the moon, a platformer written in JBBJabber](site/card.png)](https://codecustard.github.io/jbbjabber/)
 
-**[Play it in your browser](https://codecustard.github.io/jbbjabber/jodot/#moon)** · [Learn it from zero](https://codecustard.github.io/jbbjabber/learn/) · [The rules, on one page](SPEC.md)
+**[Play it in your browser](https://codecustard.github.io/jbbjabber/jodot/#moon)** · [Make a web page](https://codecustard.github.io/jbbjabber/pages/#counter) · [Learn it from zero](https://codecustard.github.io/jbbjabber/learn/) · [The rules, on one page](SPEC.md)
 
 ```
 airdrop day in 3 jb
@@ -53,6 +53,7 @@ npm run build
 | `clay/` | [JBBJclay](clay/README.md): build 3D models and save them for Godot |
 | `rejabber/` | [ReJabber](rejabber/README.md): web pages from your own components, with state, and only what changed is updated |
 | `bench/` | [The scoreboard](bench/README.md): how fast it is next to JavaScript, Python and C |
+| `pages/` | The page editor: write a web page in the browser and watch it change |
 | `site/` | The front page |
 | `learn/` | A beginner course. 9 of 10 lessons so far |
 | `examples/` | Small programs |
