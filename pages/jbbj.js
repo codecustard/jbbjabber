@@ -1,8 +1,7 @@
-// JBBJabber (jbbj) in JavaScript. A line-by-line port of the Motoko interpreter: same
-// syntax, same errors, same step counts. Usage: jbbj.run(source, input, steps)
+// JBBJabber (jbbj) in JavaScript. motoko/ has the same interpreter for the Internet Computer.
+// Usage: jbbj.run(source, input, steps), or start(), which keeps a program alive so a host
+// can call it every frame.
 //
-// Ahead of the Motoko version: decimals, a.b, mint, default arguments, modules,
-// the maths builtins, and start(), which keeps a program alive so a host can call it every frame.
 // Given a compiler (compile.js), start() runs compiled code and not the tree walker.
 (function (root) {
   const shaders = typeof module !== 'undefined' ? require('./shader.js') : root.jbbjShader;

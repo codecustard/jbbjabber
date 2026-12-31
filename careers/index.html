@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2aAaFktaE2pg8ULEGZ/yLUeOBD41Z6anjvyfpI7GE5U='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9Xv9L1PnkDjGt+9UyxPmzz4QlY+U7fLJwqTWCm+0+f8='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Careers at JBBJabber</title>
 <meta name="description" content="Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.">
@@ -252,11 +252,10 @@ int rem(int a, int b) { return a - b * (a / b); }`;
   else root.jbbjShader = api;
 })(typeof self !== 'undefined' ? self : this);
 
-// JBBJabber (jbbj) in JavaScript. A line-by-line port of the Motoko interpreter: same
-// syntax, same errors, same step counts. Usage: jbbj.run(source, input, steps)
+// JBBJabber (jbbj) in JavaScript. motoko/ has the same interpreter for the Internet Computer.
+// Usage: jbbj.run(source, input, steps), or start(), which keeps a program alive so a host
+// can call it every frame.
 //
-// Ahead of the Motoko version: decimals, a.b, mint, default arguments, modules,
-// the maths builtins, and start(), which keeps a program alive so a host can call it every frame.
 // Given a compiler (compile.js), start() runs compiled code and not the tree walker.
 (function (root) {
   const shaders = typeof module !== 'undefined' ? require('./shader.js') : root.jbbjShader;
