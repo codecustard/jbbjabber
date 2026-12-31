@@ -1912,7 +1912,7 @@
     return lines.join('\n');
   };
 
-  const api = { run, start, showTrail, decimal, KEYWORDS };
+  const api = { run, start, showTrail, decimal, KEYWORDS, parse: (src) => parse(lex(src)) };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jbbj = api;
 })(typeof self !== 'undefined' ? self : this);

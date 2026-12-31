@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lFRynwI715P8eZxDoVk9Hb7Q6z3aeiFXd5XG7ZJXaJU='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2aAaFktaE2pg8ULEGZ/yLUeOBD41Z6anjvyfpI7GE5U='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Careers at JBBJabber</title>
 <meta name="description" content="Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.">
@@ -2166,7 +2166,7 @@ int rem(int a, int b) { return a - b * (a / b); }`;
     return lines.join('\n');
   };
 
-  const api = { run, start, showTrail, decimal, KEYWORDS };
+  const api = { run, start, showTrail, decimal, KEYWORDS, parse: (src) => parse(lex(src)) };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jbbj = api;
 })(typeof self !== 'undefined' ? self : this);
