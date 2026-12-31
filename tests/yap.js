@@ -1,0 +1,84 @@
+// The commands, as someone would type them. node tests/yap.js path/to/yap tests a download.
+const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), { spawnSync, spawn } = require('child_process');
+const here = (...p) => path.join(__dirname, '..', ...p), read = (...p) => fs.readFileSync(here(...p), 'utf8').replace(/\r\n/g, '\n');
+
+async function check(program) {
+  let passed = 0;
+  const failed = [], test = (name, got, want) => { if (JSON.stringify(got) === JSON.stringify(want)) passed++; else failed.push(`yap, ${name}\n  want ${JSON.stringify(want)}\n  got  ${JSON.stringify(got)}`); };
+  const [command, first] = program ? [path.resolve(program), []] : [process.execPath, [here('js/cli.js')]], name = program ? 'yap' : 'jbbj';
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'yap-test-')), at = (...p) => path.join(home, ...p);
+  const yap = (args, cwd = home) => { const r = spawnSync(command, [...first, ...args], { cwd, encoding: 'utf8' }); return [r.status, r.stdout.replace(/\r\n/g, '\n').trim(), r.stderr.replace(/\r\n/g, '\n').trim()]; };
+  const version = JSON.parse(read('package.json')).version;
+
+  test('version', yap(['--version']), [0, version, '']);
+  test('help', [yap(['help'])[0], yap(['help'])[1].startsWith(`${name} ${version}.`)], [0, true]);
+  test('nothing', [yap([])[0], yap([])[2].startsWith(`${name} ${version}.`)], [2, true]);
+  for (const odd of ['zap', 'constructor', '__proto__']) test(`no ${odd}`, [yap([odd])[0], yap([odd])[2].split('\n')[0]], [2, `There's no '${odd}'.`]);
+
+  fs.writeFileSync(at('hello.jbbj'), 'fork "other"\nshill hi(input())\n');
+  fs.writeFileSync(at('other.jbbj'), 'launch jb hi(x) cashout "gm " + x bj\n');
+  fs.writeFileSync(at('bad.jbbj'), 'shill 1 // 0\n');
+  test('run', yap(['run', 'hello.jbbj', 'é "Bo"']), [0, 'gm é "Bo"', '']);
+  test('run, an error', yap(['run', 'bad.jbbj']), [1, '', 'rugged: divided by zero (line 1)']);
+  test('run, no such file', yap(['run', 'nope.jbbj']), [2, '', "rugged: can't read nope.jbbj"]);
+  test('run, no name', yap(['run'])[0], 2);
+
+  test('new', yap(['new', 'todo']), [0, `todo/main.jbbj is ready. Next:\n\n  cd todo\n  ${name} dev`, '']);
+  fs.writeFileSync(at('todo/main.jbbj'), fs.readFileSync(at('todo/main.jbbj'), 'utf8') + 'nfa mine\n');
+  test('new never writes over anything', [yap(['new', 'todo'])[0], fs.readFileSync(at('todo/main.jbbj'), 'utf8').endsWith('nfa mine\n')], [2, true]);
+  for (const odd of ['../x', 'a b', '/x', '.', '-x', 'a"b']) test(`new, not ${odd}`, yap(['new', odd])[0], 2);
+  test('run, a page', yap(['run', 'main.jbbj'], at('todo')), [1, '', `main.jbbj makes a web page. To see it: ${name} dev main.jbbj`]);
+
+  test('page', yap(['page'], at('todo')), [0, 'main.html is ready. Open it in a browser.', '']);
+  const { html, still } = require('../rejabber/html.js'), mine = () => fs.readFileSync(at('todo/main.jbbj'), 'utf8');
+  test('the page is the same one', fs.readFileSync(at('todo/main.html'), 'utf8') === html(mine(), {}, { title: 'main' }), true);
+  test('page, not over the program', [yap(['page', 'main.jbbj', './main.jbbj'], at('todo'))[0], mine().startsWith('fork')], [2, true]);
+  test('page, none here', [yap(['page'])[0], yap(['page'])[2].startsWith("There's no main.jbbj in this folder")], [2, true]);
+  test('page --still, with a button', [yap(['page', '--still'], at('todo'))[0], /can't have a button.*\(line 9\)/.test(yap(['page', '--still'], at('todo'))[2])], [1, true]);
+  fs.writeFileSync(at('guide.jbbj'), read('rejabber/guide.jbbj'));
+  test('page --still', [yap(['page', '--still', 'guide.jbbj', 'g.html']), fs.readFileSync(at('g.html'), 'utf8') === still(read('rejabber/guide.jbbj'), {}, { title: 'guide' })], [[0, 'g.html is ready. Open it in a browser.', ''], true]);
+
+  // ---- dev ----
+  const p = spawn(command, [...first, 'dev', '--no-open'], { cwd: at('todo') });
+  let out = '', live = null;
+  p.stdout.on('data', (d) => { out += d; });
+  p.stderr.on('data', (d) => { out += d; });
+  const until = async (what, f) => { for (let i = 0; i < 500; i++) { const r = f(); if (r) return r; await new Promise((ok) => setTimeout(ok, 20)); } failed.push(`yap, dev never got to: ${what}\n  ${out}`); return null; };
+  try {
+    const url = await until('its address', () => (/http:\/\/localhost:\d+\//.exec(out) || [])[0]);
+    if (url) {
+      const get = (to, headers = {}, method = 'GET') => new Promise((ok, no) => { http.request(url + to, { headers, method, family: 4 }, (r) => { let s = ''; r.setEncoding('utf8'); r.on('data', (d) => { s += d; }); r.on('end', () => ok([r.statusCode, s])); }).on('error', no).end(); });
+      const said = [];
+      live = http.request(`${url}changes`, { family: 4 }, (r) => { r.setEncoding('utf8'); r.on('data', (d) => { for (const m of d.matchAll(/data: (.*)\n\n/g)) said.push(JSON.parse(m[1])); }); });
+      live.on('error', () => {}); live.end();
+      await until('a page', () => said.find((x) => x.page && !x.error));
+      const page = await get('page');
+      test('dev, the page', [page[0], page[1] === html(mine(), {}, { title: 'main' }, 1e8)], [200, true]);
+      test('dev, around it', (await get(''))[1].replace(/\r\n/g, '\n') === read('yap/dev.html'), true);
+      test('dev, under another name', [await get('page', { Host: 'evil.example' }), await get('', { Host: `evil.example:${new URL(url).port}` })], [[403, ''], [403, '']]);
+      test('dev, nothing else', [(await get('main.jbbj'))[0], (await get('../hello.jbbj'))[0], (await get('page', {}, 'POST'))[0]], [404, 404, 404]);
+      const good = mine();
+      fs.writeFileSync(at('todo/main.jbbj'), good.replace('title(', 'title(('));
+      const wrong = await until('an error', () => said.find((x) => x.error));
+      if (wrong) test('dev, an error', /\(line \d+\)/.test(wrong.error), true);
+      test('dev, the last page stays', (await get('page'))[1] === page[1], true);
+      // Another file, swapped in the way some editors save.
+      fs.writeFileSync(at('todo/extra.jbbj'), 'launch allin NEW = "from another file"\n');
+      fs.writeFileSync(at('todo/tmp~'), good.replace('fork "pieces"', 'fork "pieces"\nfork "extra"').replace('"Change', 'NEW + "'));
+      fs.renameSync(at('todo/tmp~'), at('todo/main.jbbj'));
+      await until('a page again', () => !said.at(-1).error && said.at(-1).page > 1);
+      test('dev, follows other files', (await get('page'))[1].includes('from another file'), true);
+      const second = spawn(command, [...first, 'dev', '--no-open'], { cwd: at('todo') });
+      let other = '';
+      second.stdout.on('data', (d) => { other += d; });
+      const also = await until('a second one', () => (/http:\/\/localhost:\d+\//.exec(other) || [])[0]);
+      test('dev, two at once', also !== null && also !== url, true);
+      second.kill();
+    }
+  } finally { if (live) live.destroy(); p.kill(); }
+  await new Promise((ok) => setTimeout(ok, 200)); // Windows holds on to a folder until they're gone
+  fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  return { passed, failed };
+}
+module.exports = { check };
+if (require.main === module) check(process.argv[2]).then((r) => { console.log(`${r.passed} passed, ${r.failed.length} failed`); if (r.failed.length) { console.log(r.failed.join('\n')); process.exit(1); } });

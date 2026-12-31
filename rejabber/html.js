@@ -1,9 +1,8 @@
 // make.js for Node: reads the files it needs, and does the hashing.
-const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const crypto = require('crypto'), { read } = require('../yap/files.js');
 const { prepare, ahead, slim } = require('./make.js');
-const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), 'utf8');
-const LIBRARY = Object.fromEntries(['rejabber', 'pieces', 'dates'].map((n) => [n, read(`${n}.jbbj`)]));
-const sources = { shader: read('../js/shader.js'), jbbj: read('../js/jbbj.js'), allow: read('allow.js'), bridge: read('bridge.js'), library: LIBRARY };
+const LIBRARY = Object.fromEntries(['rejabber', 'pieces', 'dates'].map((n) => [n, read(`rejabber/${n}.jbbj`)]));
+const sources = { shader: read('js/shader.js'), jbbj: read('js/jbbj.js'), allow: read('rejabber/allow.js'), bridge: read('rejabber/bridge.js'), library: LIBRARY };
 const hash = (s) => crypto.createHash('sha256').update(s).digest('base64');
 
 function html(code, modules, about, inside) {

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your page</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.4' fill='%23ffd60a'/%3E%3Cpath d='M4 2H12Q14 2 14 4V10Q14 12 12 12H7L4 15V12Q2 12 2 10V4Q2 2 4 2Z' fill='%230b0b0f'/%3E%3Cpath d='M4 4H6V7H4ZM10 4H12V7H10ZM5 9H11V10H5Z' fill='%23fffdf5'/%3E%3C/svg%3E">
+<style>
+html,body{height:100%;margin:0}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
+iframe.next{visibility:hidden}
+iframe.old{opacity:.35}
+#say{position:fixed;inset:auto 0 0;max-height:50%;box-sizing:border-box;overflow:auto;margin:0;padding:16px 20px;background:#c40d06;color:#fff;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#say.calm{background:#16150f}
+</style>
+</head>
+<body>
+<p id="say" role="alert" hidden></p>
+<script>
+const say = document.getElementById('say');
+let page = null, next = null, shown = 0;
+function said(words, calm = false) {
+  say.textContent = words || '';
+  say.hidden = !words;
+  say.className = calm ? 'calm' : '';
+  if (page) page.classList.toggle('old', Boolean(words) && !calm);
+}
+const changes = new EventSource('/changes');
+changes.onmessage = (e) => {
+  const d = JSON.parse(e.data);
+  if (d.error) { if (next) { next.remove(); next = null; } shown = 0; return said(d.error); }
+  if (!d.page || d.page === shown) return said('');
+  shown = d.page;
+  if (next) next.remove();
+  // A frame that can't reach anything of this page's. It says when it's ready, and takes over then.
+  next = document.createElement('iframe');
+  next.className = 'next';
+  next.title = 'Your page';
+  next.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox');
+  next.src = `/page?${d.page}`;
+  document.body.prepend(next);
+};
+changes.onerror = () => { shown = 0; said('yap dev has stopped. Start it again and this page carries on.', true); };
+addEventListener('message', (e) => {
+  const from = [next, page].find((f) => f && f.contentWindow === e.source), d = e.data;
+  if (!from || !d || typeof d !== 'object') return;
+  if (d.ready && from === next) {
+    if (page) page.remove();
+    page = next; next = null;
+    page.className = '';
+    said(d.blank ? 'Nothing on the page yet. Start it with page("Name", function).' : '', true);
+  } else if (typeof d.error === 'string') {
+    if (from === next) { next.remove(); next = null; }
+    said([d.error, d.trail].filter(Boolean).join('\n').slice(0, 4000));
+  }
+});
+</script>
+</body>
+</html>

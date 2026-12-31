@@ -1,0 +1,49 @@
+# Makes the yap downloads on the kind of computer each one is for, and tests each one there.
+# Pushing a tag like yap-0.12.0 also puts them on the releases page.
+name: yap
+on:
+  workflow_dispatch:
+  push:
+    tags: ['yap-*']
+permissions:
+  contents: read
+jobs:
+  pack:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-latest, name: yap-mac }
+          - { on: windows-latest, name: yap-windows }
+          - { on: ubuntu-latest, name: yap-linux }
+    runs-on: ${{ matrix.on }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node yap/pack.js out
+      - run: node tests/yap.js out/yap${{ runner.os == 'Windows' && '.exe' || '' }}
+      - run: tar -czf ${{ matrix.name }}.tar.gz -C out .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}.tar.gz
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" *.tar.gz --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "One download that runs JBBJabber. Node is inside. See yap/README.md for how to install it."
+        env:
+          GH_TOKEN: ${{ github.token }}

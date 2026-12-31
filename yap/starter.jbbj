@@ -1,0 +1,13 @@
+fork "rejabber" trust web
+fork "pieces"
+
+jb app()
+  allin presses = state(0)
+  cashout column([
+    title("NAME"),
+    text("Change main.jbbj and save it. This page follows."),
+    button($"Pressed {presses.now} times", jb () rotate presses.now += 1 bj),
+  ], {"pad": 40, "across": "start"})
+bj
+
+page("NAME", app)

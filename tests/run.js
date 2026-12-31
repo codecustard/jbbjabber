@@ -57,5 +57,9 @@ for (const more of ['./lane.js', './torch.js', './jodot.js', './bench.js', './ca
   failures.push(...r.failed);
 }
 
-console.log(`${passed} passed, ${failures.length} failed`);
-if (failures.length) { console.log(failures.join('\n')); process.exit(1); }
+require('./yap.js').check().then((r) => {
+  passed += r.passed;
+  failures.push(...r.failed);
+  console.log(`${passed} passed, ${failures.length} failed`);
+  if (failures.length) { console.log(failures.join('\n')); process.exit(1); }
+});
