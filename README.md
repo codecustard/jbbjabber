@@ -49,7 +49,7 @@ npm run build
 | `SPEC.md` | The rules, on one page |
 | `tests/cases.json` | The language tests as plain data, shared by every version |
 | `js/` | Interpreter, compiler to JavaScript and WebAssembly, and the `jbbj` command |
-| `motoko/` | The first version, for the Internet Computer. Still at version 0.1 |
+| `motoko/` | The same language for the Internet Computer |
 | `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
 | `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
 | `clay/` | [JBBJclay](clay/README.md): build 3D models and save them for Godot |
@@ -64,6 +64,8 @@ npm run build
 
 ## The Motoko version
 
+The whole language in a canister, on the Internet Computer. It passes the same tests as the JavaScript version, and gives the same answers and errors. It's an interpreter, so it's for small programs: up to a million steps a call. `runAll` also takes modules.
+
 ```
 npm run test:motoko
 cd motoko
@@ -75,7 +77,7 @@ This needs [mops](https://mops.one/docs/install), [icp-cli](https://cli.internet
 
 ## Status
 
-Version 0.11. Things will still change before version 1. After that, programs that work keep working.
+Version 0.12. Things will still change before version 1. After that, programs that work keep working.
 
 **Changed in 0.10:** `7 / 2` is now `3.5`, and `6 / 2` is `3.0`. It used to drop what was left over, which `//` does now: `7 // 2` is `3`. If you have an older program, change `/` to `//` wherever it needs a whole number, such as a place in a list or a count.
 

@@ -194,8 +194,7 @@ JBBJodot runs games in ticks of 1/60 of a second, so a recording is just the cod
 
 ## Differences between versions
 
-- The Motoko version is at 0.1: no `$` text, sorting, copying, comparing lists, decimals, packed lists, hints, shaders, `a.b`, `mint`, a comma at the end of a list, default arguments, modules or maths builtins. Without decimals it can't do `/`, only `//`. It skips the tests marked `"needs"`.
+- The Motoko version has everything here, and passes the same tests. It has no compiler, so it counts steps and depth a little differently. A shader works there as a normal function, since there's no graphics card.
 - The compiler counts steps in rough blocks, so `cycles()` differs from the interpreter.
 - The compiler charges some loops for all their steps before they start: counting loops with nothing in them that prints, leaves early or calls your functions. If that's more than the limit, the loop doesn't start.
 - The compiler allows about 2,000 nested calls and the interpreter about 500.
-- Only the JavaScript version has `seed` so far.

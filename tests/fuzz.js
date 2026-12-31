@@ -101,30 +101,37 @@ function typed() {
     Array.from({ length: 3 }, () => `degen jb shill t(${args()}) bj cooked e jb shill e bj\n`).join('') + grid;
 }
 
-const count = Number(process.argv[2]) || 20000;
-let clean = 0, compared = 0, bad = 0;
-for (let i = 0; i < count; i++) {
-  const code = 'fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\nallin w = wholes([3, 1, 2])\nallin d = decimals([2, 0.5])\n' +
+function program() {
+  return 'fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\nallin w = wholes([3, 1, 2])\nallin d = decimals([2, 0.5])\n' +
     'mint Q(x: decimal, y: whole = 2, k = 1)\nallin q = Q(1)\n' +
     'jb f(n = 1) cashout n bj\njb g(n) cashout [n] bj\n' +
     typed() +
     // Most statements are caught, so one error doesn't end the program.
     Array.from({ length: 4 + rnd(8) }, () => (rnd(5) ? `degen jb\n${stmt(3, false, false)}\nbj cooked e jb\nshill e\nbj` : stmt(1, false, false))).join('\n');
-  const results = [];
-  for (const comp of [undefined, compiler]) {
-    try {
-      const r = start(code, { modules: { mod: MODULE }, compiler: comp, liquidity: 20000 });
-      results.push(r);
-    } catch (e) { results.push({ output: '', error: 'CRASH ' + e.message, trail: [] }); }
-  }
-  const [x, y] = results.map((r) => JSON.stringify([r.output, r.error, r.trail]));
-  // They count steps and depth differently, so runs that hit a limit can stop in different places.
-  if (!/CRASH/.test(x + y) && /out of liquidity|overleveraged/.test(x + y)) continue;
-  compared++;
-  if (!results[0].error) clean++;
-  if (x !== y || /CRASH/.test(x)) {
-    if (bad++ < 3) console.log(`DIFFERENT\n${code}\ninterpreter ${x}\ncompiler    ${y}\n`);
-  }
 }
-console.log(`${compared} programs compared, ${clean} ran to the end, ${bad} different`);
-process.exit(bad ? 1 : 0);
+module.exports = { program, MODULE, start: (n) => { seed = n; } };
+
+if (require.main === module) {
+  const count = Number(process.argv[2]) || 20000;
+  let clean = 0, compared = 0, bad = 0;
+  for (let i = 0; i < count; i++) {
+    const code = program();
+    const results = [];
+    for (const comp of [undefined, compiler]) {
+      try {
+        const r = start(code, { modules: { mod: MODULE }, compiler: comp, liquidity: 20000 });
+        results.push(r);
+      } catch (e) { results.push({ output: '', error: 'CRASH ' + e.message, trail: [] }); }
+    }
+    const [x, y] = results.map((r) => JSON.stringify([r.output, r.error, r.trail]));
+    // They count steps and depth differently, so runs that hit a limit can stop in different places.
+    if (!/CRASH/.test(x + y) && /out of liquidity|overleveraged/.test(x + y)) continue;
+    compared++;
+    if (!results[0].error) clean++;
+    if (x !== y || /CRASH/.test(x)) {
+      if (bad++ < 3) console.log(`DIFFERENT\n${code}\ninterpreter ${x}\ncompiler    ${y}\n`);
+    }
+  }
+  console.log(`${compared} programs compared, ${clean} ran to the end, ${bad} different`);
+  process.exit(bad ? 1 : 0);
+}

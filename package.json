@@ -12,6 +12,7 @@
     "fuzz": "node tests/fuzz.js && node tests/lane.js 2000 && node tests/calls.js 5000 && node tests/guess.js 5000",
     "test:same": "node tests/same.js",
     "test:motoko": "node tests/to-motoko.js && cd motoko && mops test",
+    "fuzz:motoko": "node tests/motoko.js",
     "bench": "node bench/run.js",
     "build": "node build.js"
   },
