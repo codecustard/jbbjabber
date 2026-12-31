@@ -282,8 +282,8 @@ if (self.visualViewport) { const fit = () => document.body.style.setProperty('--
 
 (async () => {
   try {
-    const [shader, core, bridge, rejabber, pieces, dates, counter, todo, careers] = await Promise.all(['shader.js', 'jbbj.js', 'bridge.js', 'rejabber.txt', 'pieces.txt', 'dates.txt', 'counter.txt', 'todo.txt', 'careers.txt'].map(text));
-    sources = { shader, jbbj: core, bridge, library: { rejabber, pieces, dates } };
+    const [shader, core, allow, bridge, rejabber, pieces, dates, counter, todo, careers] = await Promise.all(['shader.js', 'jbbj.js', 'allow.js', 'bridge.js', 'rejabber.txt', 'pieces.txt', 'dates.txt', 'counter.txt', 'todo.txt', 'careers.txt'].map(text));
+    sources = { shader, jbbj: core, allow, bridge, library: { rejabber, pieces, dates } };
     Object.assign(FROM, { counter, todo, careers });
   } catch (e) { return said(`Part of the editor didn't load. Reload the page to try again. (${e.message})`); }
   open(location.hash.slice(1) || load('last'));

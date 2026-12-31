@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'sha256-q7ZRWf1xuXg6f7AojovTXCwpg2aJQpT9AqM2LJ2ee+c='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReJabber: web pages in JBBJabber</title>
+<meta name="description" content="Make web pages out of your own components, in JBBJabber.">
+<meta property="og:title" content="ReJabber: web pages in JBBJabber">
+<meta property="og:description" content="Make web pages out of your own components, in JBBJabber.">
+<meta property="og:url" content="https://codecustard.github.io/jbbjabber/rejabber/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.4' fill='%23ffd60a'/%3E%3Cpath d='M4 2H12Q14 2 14 4V10Q14 12 12 12H7L4 15V12Q2 12 2 10V4Q2 2 4 2Z' fill='%230b0b0f'/%3E%3Cpath d='M4 4H6V7H4ZM10 4H12V7H10ZM5 9H11V10H5Z' fill='%23fffdf5'/%3E%3C/svg%3E">
+<style id="looks">body{background:#fff}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;overflow-wrap:break-word}
+#page{font:18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;color:#16150f}
+#page *{margin:0;padding:0;border:0 solid #000;font:inherit;color:inherit;text-align:inherit}
+#page ul{list-style:none}
+#page h1,#page h2{text-wrap:balance}
+#page [id]{scroll-margin-top:16px}
+#page :focus-visible{outline:3px solid #2f6bff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+#page .s0{background-color:#ffd60a;border-width:0px;border-color:#d9d5c7;gap:16px;padding:48px 24px;border-radius:0px;display:flex;flex-direction:column}
+@media (max-width:640px){#page .s0{padding:32px 16px}}
+#page .s1{gap:18px;display:flex;flex-direction:column;margin-inline:auto;width:100%;max-width:760px}
+#page .s2{line-height:1.02;font-size:3.5rem;letter-spacing:-0.03em;font-weight:800}
+@media (max-width:640px){#page .s2{font-size:2.5rem}}
+#page .s3{line-height:1.35;font-size:1.375rem}
+#page .s4{align-items:center;gap:20px;display:flex;flex-direction:row;flex-wrap:wrap;margin-top:8px}
+#page .s5{text-decoration-line:underline;font-weight:600}
+#page .s6{background-color:#ffffff;border-width:0px;border-color:#d9d5c7;gap:16px;padding:48px 24px;border-radius:0px;display:flex;flex-direction:column}
+@media (max-width:640px){#page .s6{padding:32px 16px}}
+#page .s7{line-height:1.15;font-size:1.75rem;letter-spacing:-0.015em;font-weight:750}
+@media (max-width:640px){#page .s7{font-size:1.5rem}}
+#page .s8{line-height:1.5;font-size:1.125rem}
+#page .s9{line-height:1.5;font-size:1rem;background-color:#16150f;color:#fffdf5;font-family:ui-monospace, Menlo, Consolas, "Roboto Mono", monospace;padding:20px;border-radius:6px;white-space:pre-wrap}
+@media (max-width:640px){#page .s9{padding:14px;font-size:0.8125rem}}
+#page .s10{background-color:#f3f2ec;border-width:0px;border-color:#d9d5c7;gap:16px;padding:48px 24px;border-radius:0px;display:flex;flex-direction:column}
+@media (max-width:640px){#page .s10{padding:32px 16px}}
+#page .s11{gap:0px;line-height:1.5;font-size:1.125rem;display:flex;flex-direction:column}
+#page .s12{align-items:flex-start;gap:20px;display:flex;flex-direction:row;flex-wrap:nowrap;border-bottom-width:1px;border-color:#d9d5c7;padding:10px 0px}
+@media (max-width:640px){#page .s12{align-items:stretch;gap:2px;display:flex;flex-direction:column}}
+#page .s13{line-height:1.5;font-size:1rem;font-family:ui-monospace, Menlo, Consolas, "Roboto Mono", monospace;font-weight:600;width:100%;max-width:270px}
+#page .s14{line-height:1.5;font-size:1.125rem;flex:1 1 0}
+#page .s15{font-family:ui-monospace, Menlo, Consolas, "Roboto Mono", monospace;font-size:1rem;background-color:#e6e3d6;padding:1px 5px;border-radius:3px}
+#page .s16{align-items:center;gap:24px;display:flex;flex-direction:row;flex-wrap:wrap}</style>
+</head>
+<body>
+<main id="page"><section class="s0" id="at-top"><div class="s1"><h1 class="s2">ReJabber</h1><p class="s3">Make web pages out of your own components, in JBBJabber.</p><div class="s4"><a class="s5" href="#at-start">Start</a><a class="s5" href="#at-components">Components</a><a class="s5" href="#at-pieces">Pieces</a><a class="s5" href="#at-looks">Looks</a><a class="s5" href="#at-still">Still pages</a></div></div></section><section class="s6" id="at-start"><div class="s1"><h2 class="s7">Start</h2><p class="s8"><span>A component is a function that says what part of a page looks like. When a value changes, only what’s different on the page is updated.</span></p><p class="s9">fork &quot;rejabber&quot; trust web
+fork &quot;pieces&quot;
+
+jb counter()
+  allin count = state(0)
+  cashout column([
+    title(count.now),
+    button(&quot;Press me&quot;, jb () rotate count.now += 1 bj),
+  ], {&quot;pad&quot;: 40, &quot;across&quot;: &quot;center&quot;})
+bj
+
+page(&quot;Counter&quot;, counter)</p><p class="s8"><span>Try it in the </span><a class="s5" href="https://codecustard.github.io/jbbjabber/pages/#counter" rel="noopener noreferrer">page editor</a><span>. The page changes as you type, and there’s nothing to install.</span></p><p class="s8"><span>Or make it one HTML file from the command line:</span></p><p class="s9">node js/cli.js page rejabber/counter.jbbj counter.html</p></div></section><section class="s10" id="at-components"><div class="s1"><h2 class="s7">Your own component</h2><p class="s9">fork &quot;rejabber&quot; trust web
+fork &quot;pieces&quot;
+
+jb player(name)
+  allin points = state(0)
+  cashout card([
+    heading(name),
+    text($&quot;{points.now} points&quot;),
+    button(&quot;Score&quot;, jb () rotate points.now += 1 bj),
+  ])
+bj
+
+jb game()
+  allin names = state([&quot;Ann&quot;, &quot;Bo&quot;])
+  cashout column([
+    map(names.now, jb (n) cashout use(player, [n], n) bj),
+    button(&quot;Swap&quot;, jb () rotate names.now = reverse(names.now) bj),
+  ], {&quot;pad&quot;: 24})
+bj
+
+page(&quot;Game&quot;, game)</p><ul class="s11"><li><div class="s12"><p class="s13">state(first)</p><p class="s14"><span>A value this copy of the component remembers. Read it and change it as </span><span class="s15">.now</span><span>. Call it at the top of a component, not inside an </span><span class="s15">ape</span><span> or a loop.</span></p></div></li><li><div class="s12"><p class="s13">use(component, args, key)</p><p class="s14"><span>Puts a component on the page, with up to 6 arguments. Each copy has its own state.</span></p></div></li><li><div class="s12"><p class="s13">still(component, args, key)</p><p class="s14"><span>The same for long lists: it isn’t asked again while its arguments are equal.</span></p></div></li></ul><p class="s8"><span>Give things in a list a key that belongs to the thing, like a name. Then a copy keeps its state when it moves. Here the points move with the player.</span></p></div></section><section class="s6" id="at-pieces"><div class="s1"><h2 class="s7">Pieces</h2><ul class="s11"><li><div class="s12"><p class="s13">title, heading, text</p><p class="s14"><span>Words, or a list of words and links</span></p></div></li><li><div class="s12"><p class="s13">button(words, does)</p><p class="s14"><span>Calls </span><span class="s15">does()</span><span>. Without it, the button sends its form</span></p></div></li><li><div class="s12"><p class="s13">field(label, value, on_type)</p><p class="s14"><span>A box to type in. Calls </span><span class="s15">on_type(v)</span><span> after every letter</span></p></div></li><li><div class="s12"><p class="s13">check(label, on, on_tick)</p><p class="s14"><span>A box to tick. Calls </span><span class="s15">on_tick</span><span> with </span><span class="s15">bullish</span><span> or </span><span class="s15">bearish</span><span></span></p></div></li><li><div class="s12"><p class="s13">form(things, on_send)</p><p class="s14"><span>Enter in a box sends it, and so does a button without a </span><span class="s15">does</span><span></span></p></div></li><li><div class="s12"><p class="s13">link(words, to)</p><p class="s14"><span>To </span><span class="s15">https://...</span><span>, </span><span class="s15">mailto:...</span><span>, or </span><span class="s15">#name</span><span> on the same page</span></p></div></li><li><div class="s12"><p class="s13">list(things)</p><p class="s14"><span>One line for each</span></p></div></li><li><div class="s12"><p class="s13">card(things)</p><p class="s14"><span>A box around things</span></p></div></li><li><div class="s12"><p class="s13">row(things), column(things)</p><p class="s14"><span>Side by side, or on top of each other</span></p></div></li><li><div class="s12"><p class="s13">when(test, thing)</p><p class="s14"><span>Nothing, if </span><span class="s15">test</span><span> is </span><span class="s15">bearish</span><span> or </span><span class="s15">rekt</span><span></span></p></div></li></ul></div></section><section class="s10" id="at-looks"><div class="s1"><h2 class="s7">Looks</h2><p class="s8"><span>Every piece except </span><span class="s15">when</span><span> takes a bag at the end. Numbers are pixels.</span></p><p class="s9">text(&quot;hi&quot;, {&quot;size&quot;: 24, &quot;color&quot;: &quot;red&quot;, &quot;phone&quot;: {&quot;size&quot;: 18}})</p><ul class="s11"><li><div class="s12"><p class="s13">color, back, edge_color</p><p class="s14"><span></span><span class="s15">&quot;#ffd60a&quot;</span><span>, or </span><span class="s15">ink</span><span> </span><span class="s15">soft</span><span> </span><span class="s15">line</span><span> </span><span class="s15">paper</span><span> </span><span class="s15">fog</span><span> </span><span class="s15">yellow</span><span> </span><span class="s15">red</span><span> </span><span class="s15">blue</span><span> </span><span class="s15">green</span><span></span></p></div></li><li><div class="s12"><p class="s13">size, weight, line, spacing, font, side</p><p class="s14"><span>Letters. </span><span class="s15">font</span><span> is </span><span class="s15">sans</span><span>, </span><span class="s15">serif</span><span> or </span><span class="s15">mono</span><span></span></p></div></li><li><div class="s12"><p class="s13">spaces</p><p class="s14"><span></span><span class="s15">bullish</span><span> keeps spaces and line breaks as they are, for code</span></p></div></li><li><div class="s12"><p class="s13">pad, gap, above</p><p class="s14"><span>Space inside, between things, and above</span></p></div></li><li><div class="s12"><p class="s13">wide, tall, center, grow</p><p class="s14"><span>The most it may be wide, the least it may be tall, in the middle, and how much spare room it takes</span></p></div></li><li><div class="s12"><p class="s13">way, wrap, across, along</p><p class="s14"><span></span><span class="s15">row</span><span> or </span><span class="s15">column</span><span>, and where things go</span></p></div></li><li><div class="s12"><p class="s13">edge, edge_below, round, lift, line_below</p><p class="s14"><span>A border, its corners, a shadow from 0 to 3, and an underline</span></p></div></li><li><div class="s12"><p class="s13">hover, phone</p><p class="s14"><span>Another bag, for under a mouse and for narrow screens</span></p></div></li><li><div class="s12"><p class="s13">name</p><p class="s14"><span>What a link to </span><span class="s15">#name</span><span> goes to</span></p></div></li></ul></div></section><section class="s6" id="at-still"><div class="s1"><h2 class="s7">Still pages</h2><p class="s8"><span>A page that nobody presses anything on doesn’t need a program. This makes one that’s only HTML and CSS, from the same code:</span></p><p class="s9">node js/cli.js page --still rejabber/guide.jbbj guide.html</p><p class="s8"><span>Anything that needs a program, like a button, is an error with its line. You’re reading one of these. It’s written in JBBJabber, and there’s no script in it.</span></p><div class="s16"><a class="s5" href="https://github.com/codecustard/jbbjabber/blob/main/rejabber/guide.jbbj" rel="noopener noreferrer">This page’s code</a><a class="s5" href="https://github.com/codecustard/jbbjabber/tree/main/rejabber" rel="noopener noreferrer">The full guide</a></div></div></section></main>
+</body>
+</html>

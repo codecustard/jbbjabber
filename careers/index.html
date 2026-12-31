@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AeJOqdV+bVhio0Xg/fUbHio16guN5wmyccqgctE9VF0='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lFRynwI715P8eZxDoVk9Hb7Q6z3aeiFXd5XG7ZJXaJU='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Careers at JBBJabber</title>
 <meta name="description" content="Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.">
@@ -16,7 +16,7 @@
 <body>
 <main id="page"></main>
 <noscript><p>Careers at JBBJabber. This page is a program, and your browser has scripts turned off.</p></noscript>
-<script type="application/json" id="program">{"code":"fork \"rejabber\" trust web\nfork \"pieces\"\nfork \"dates\" trust clock\n\nallin old = days_since(2026, 12, 27)\nallin age = $\"{old} days\"\nape old == 1 jb rotate age = \"1 day\" bj\nallin LATER = \"Please reapply on December 27, 2036.\"\n\nallin years = \"\"\nallin letter = rekt\nallin problem = rekt\n\njb apply()\n  allin said = join(split(years, \" \"), \"\")\n  allin n = num(said)\n  allin unit = \"years\"\n  ape said == \"1\" jb rotate unit = \"year\" bj\n  rotate problem = rekt\n  ape said == \"\" jb rotate problem = \"Write a number of years. Most people start at 0.\"; cashout bj\n\n  ape n == rekt or n \u003c 0 jb\n    rotate letter = [$\"You wrote “{years}”.\", \"The question was how many years. Attention to detail was going to be in the next posting.\", LATER + \" Bring a number.\"]\n  bj fade ape n >= 10 jb\n    rotate letter = [$\"You said {said} {unit}.\", $\"That’s the experience we asked for. It’s also longer than JBBJabber has existed, which is {age}.\", \"You meet every requirement except having done it. \" + LATER]\n  bj fade ape n * 365 > old jb\n    rotate letter = [$\"You said {said} {unit}.\", $\"JBBJabber is {age} old. We checked your references, and by references we mean a calendar.\", LATER + \" It may be true by then.\"]\n  bj fade jb\n    rotate letter = [$\"You have {said} {unit}.\", $\"JBBJabber is {age} old, and this entry level job needs ten years. We’ve decided to move forward with nobody.\", LATER]\n  bj\nbj\n\njb rejection()\n  cashout card([\n    card([\n      row([text(\"JBBJabber\", {\"weight\": 800, \"font\": \"sans\", \"size\": 20}), text(today(), {\"size\": 16})], {\"along\": \"between\", \"wrap\": bearish}),\n      text(\"Dear applicant,\", {\"above\": 12}),\n      title(letter[0], {\"font\": \"serif\", \"weight\": 500, \"spacing\": -0.02, \"phone\": {\"size\": 37}}),\n      text(letter[1]),\n      text(letter[2]),\n      column([text(\"Regards,\"), text(\"The most experienced JBBJabber developer in the world\")], {\"gap\": 0}),\n      text(\"There’s no job here. This company is a programming language, and nothing you typed was sent or kept.\", {\"size\": 15, \"color\": \"soft\"}),\n    ], {\"font\": \"serif\", \"wide\": 620, \"pad\": 48, \"gap\": 18, \"edge\": 0, \"round\": 0, \"lift\": 3, \"phone\": {\"pad\": [24, 22], \"gap\": 14}}),\n    button(\"Apply again\", jb () rotate letter = rekt; rotate years = \"\" bj),\n  ], {\"back\": \"yellow\", \"tall\": \"screen\", \"across\": \"center\", \"along\": \"center\", \"gap\": 24, \"edge\": 0, \"round\": 0, \"pad\": [40, 24], \"phone\": {\"pad\": [16, 14], \"gap\": 16}})\nbj\n\njb band(things, back = \"paper\", name = rekt)\n  cashout card(column(things, {\"wide\": 880, \"center\": bullish, \"gap\": 20}), {\"back\": back, \"name\": name, \"edge\": 0, \"round\": 0, \"pad\": [72, 24], \"phone\": {\"pad\": [44, 20]}})\nbj\n\njb need(what, note)\n  cashout row([text(what, {\"weight\": 700, \"wide\": 340}), text(note, {\"color\": \"soft\"})], {\"wrap\": bearish, \"size\": 20, \"phone\": {\"way\": \"column\", \"across\": \"start\", \"gap\": 0}})\nbj\n\njb careers()\n  ape letter != rekt jb cashout rejection() bj\n  cashout [\n    band([\n      text(\"JBBJabber careers\", {\"weight\": 700}),\n      title(\"Ten years of JBBJabber required.\", {\"size\": 88, \"phone\": {\"size\": 50}}),\n      text($\"The language is {age} old. We’re looking for someone experienced.\", {\"size\": 22, \"line\": 1.35}),\n      row(link(\"Go to the application\", \"#apply\", {\"back\": \"ink\", \"color\": \"paper\", \"pad\": [14, 22], \"round\": 4, \"line_below\": bearish}), {\"above\": 8}),\n    ], \"yellow\"),\n    band([\n      heading(\"Junior JBBJabber Developer\"),\n      text(\"Entry level. Full time. You’d report to the only other person who knows the language.\"),\n      list([\n        need(\"10+ years of JBBJabber\", \"Not flexible.\"),\n        need(\"Game engine experience\", \"We made one. You’ll be asked about it.\"),\n        need(\"Machine learning\", \"Ours can read a 7.\"),\n        need(\"3D is a plus\", \"We have a market stall.\"),\n        need(\"Team player\", \"There’s no team yet.\"),\n      ], {\"gap\": 18, \"above\": 12, \"phone\": {\"gap\": 20}}),\n    ]),\n    band([\n      heading(\"Apply\"),\n      form([\n        field(\"How many years of JBBJabber do you have?\", years, jb (v) rotate years = v bj, {\"limit\": 12, \"wide\": 280}),\n        when(problem, text(problem, {\"color\": \"red\", \"weight\": 600, \"alert\": bullish})),\n        row(button(\"Apply\")),\n      ], apply),\n      text(\"That’s the only question. Your answer stays on this page.\", {\"color\": \"soft\"}),\n    ], \"fog\", \"apply\"),\n    band(link(\"No experience? Start your ten years today\", \"https://codecustard.github.io/jbbjabber/learn/\")),\n  ]\nbj\n\npage(\"Careers at JBBJabber\", careers)\n","types":[0,1,2,3],"modules":{"rejabber":"\n\n\n\n\n\nmint Piece(tag, kids, look, set, key, does)\n\nmint Part(tag, key, make, args, still)\n\n\nmint Live(id, tag, key, kids, look, set, does, ids, make, args, cells, saw, inner)\n\nmint State(now)\n\nlaunch jb element(tag, kids = [], look = {}, set = {}, does = rekt, key = rekt)\n  cashout Piece(tag, tidy(kids, []), look, set, key, does)\nbj\n\n\nlaunch jb use(component, args = [], key = rekt) cashout Part(\"part\", key, component, args, bearish) bj\n\n\n\nlaunch jb still(component, args = [], key = rekt) cashout Part(\"part\", key, component, args, bullish) bj\n\n\n\nallin drawing = rekt\nallin turn = 0\n\n\nlaunch jb state(first)\n  dyor drawing != rekt, \"state only works in a component, while it's being drawn\"\n  rotate turn += 1\n  ape turn > len(drawing.cells) jb\n    dyor drawing.saw == rekt, \"a component has to ask for the same state every time it's drawn\"\n    push(drawing.cells, State(first))\n  bj\n  cashout drawing.cells[turn - 1]\nbj\n\njb plain(v) allin t = type(v); cashout t == \"num\" or t == \"str\" or t == \"bool\" or t == \"rekt\" bj\n\n\njb quiet(it)\n  airdrop i in len(it.cells) jb\n    allin v = it.cells[i].now\n    ape not plain(v) or v != it.saw[i] jb cashout bearish bj\n  bj\n  cashout bullish\nbj\n\njb alike(a, b)\n  ape len(a) != len(b) jb cashout bearish bj\n  airdrop i in len(a) jb\n    ape not same(a[i], b[i]) and not (plain(a[i]) and a[i] == b[i]) jb cashout bearish bj\n  bj\n  cashout bullish\nbj\n\n\n\n\n\njb tidy(xs, out)\n  ape type(xs) != \"list\" jb rotate xs = [xs] bj\n  airdrop x in xs jb\n    allin t = type(x)\n    ape t == \"list\" jb tidy(x, out) bj\n    fade ape t == \"Piece\" or t == \"Part\" or t == \"rekt\" jb push(out, x) bj\n    fade jb push(out, Piece(\"span\", [], {}, {\"text\": str(x)}, rekt, rekt)) bj\n  bj\n  cashout out\nbj\n\njb same_kind(k, o)\n  cashout k.key == o.key and k.tag == o.tag and (k.tag != \"part\" or same(k.make, o.make))\nbj\n\n\n\njb pair_up(kids, old)\n  allin keyed = {}\n  allin left = {}\n  allin out = []\n  airdrop i in len(old) jb\n    allin o = old[i]\n    ape o == rekt jb btfd bj\n    ape o.key != rekt jb rotate keyed[str(o.key)] = o; btfd bj\n    ape i \u003c len(kids) and kids[i] != rekt and same_kind(kids[i], o) jb btfd bj\n    ape left[o.tag] == rekt jb rotate left[o.tag] = [] bj\n    push(left[o.tag], o)\n  bj\n  allin seen = {}\n  airdrop i in len(kids) jb\n    allin k = kids[i]\n    allin was = rekt\n    ape k == rekt jb push(out, rekt); btfd bj\n    ape k.key != rekt jb\n      allin name = str(k.key)\n      ape has(seen, name) jb dyor bearish, $\"two pieces next to each other have the key {name}\" bj\n      rotate seen[name] = bullish\n      rotate was = keyed[name]\n      ape was != rekt and not same_kind(k, was) jb rotate was = rekt bj\n    bj fade ape i \u003c len(old) and old[i] != rekt and same_kind(k, old[i]) jb\n      rotate was = old[i]\n    bj fade ape left[k.tag] != rekt jb\n      airdrop j in len(left[k.tag]) jb\n        allin o = left[k.tag][j]\n        ape o != rekt and same_kind(k, o) jb\n          rotate was = o\n          rotate left[k.tag][j] = rekt\n          paperhands\n        bj\n      bj\n    bj\n    push(out, was)\n  bj\n  cashout out\nbj\n\n\n\nallin next_id = 1\nallin lives = {}\n\n\njb match(k, was, changes)\n  allin it = was\n  ape it == rekt jb\n    rotate it = Live(next_id, k.tag, k.key, [], {}, {}, rekt, [], rekt, [], [], rekt, bearish)\n    rotate next_id += 1\n    ape k.tag != \"part\" jb\n      rotate lives[str(it.id)] = it\n      push(changes, [\"make\", it.id, k.tag])\n    bj\n  bj\n  ape k.tag == \"part\" jb\n    allin rest = k.still and was != rekt and alike(k.args, it.args) and quiet(it)\n    rotate it.make = k.make\n    rotate it.args = k.args\n    ape rest jb wake(it, changes) bj fade jb draw(it, changes) bj\n    cashout it\n  bj\n  ape not same(it.look, k.look) and it.look != k.look jb push(changes, [\"look\", it.id, k.look]) bj\n  airdrop name in it.set jb ape not has(k.set, name) jb push(changes, [\"set\", it.id, name, rekt]) bj bj\n  airdrop name in k.set jb ape it.set[name] != k.set[name] jb push(changes, [\"set\", it.id, name, k.set[name]]) bj bj\n  rotate it.look = k.look\n  rotate it.set = k.set\n  rotate it.does = k.does\n  ape len(k.kids) + len(it.kids) > 0 jb match_kids(k.kids, it, changes) bj\n  cashout it\nbj\n\n\njb call_with(f, a)\n  allin n = len(a)\n  ape n == 0 jb cashout f() bj\n  ape n == 1 jb cashout f(a[0]) bj\n  ape n == 2 jb cashout f(a[0], a[1]) bj\n  ape n == 3 jb cashout f(a[0], a[1], a[2]) bj\n  ape n == 4 jb cashout f(a[0], a[1], a[2], a[3]) bj\n  ape n == 5 jb cashout f(a[0], a[1], a[2], a[3], a[4]) bj\n  dyor n == 6, \"a component takes up to 6 args. Put more in a bag\"\n  cashout f(a[0], a[1], a[2], a[3], a[4], a[5])\nbj\n\n\njb draw(it, changes)\n  allin outer = drawing\n  allin outer_turn = turn\n  rotate drawing = it\n  rotate turn = 0\n  allin looks = tidy(call_with(it.make, it.args), [])\n  dyor turn == len(it.cells), \"a component has to ask for the same state every time it's drawn\"\n  rotate drawing = outer\n  rotate turn = outer_turn\n  rotate it.saw = map(it.cells, jb (c) cashout c.now bj)\n  match_kids(looks, it, changes)\nbj\n\n\n\njb wake(it, changes)\n  allin any = bearish\n  ape it.inner jb\n    airdrop k in it.kids jb\n      ape k == rekt jb btfd bj\n      ape k.tag == \"part\" and not quiet(k) jb draw(k, changes); rotate any = bullish bj\n      fade ape wake(k, changes) jb rotate any = bullish bj\n    bj\n    ape any and it.tag != \"part\" jb settle(it, changes) bj\n  bj\n  cashout any\nbj\n\njb match_kids(kids, it, changes)\n  allin was = pair_up(kids, it.kids)\n  allin kept = {}\n  airdrop w in was jb ape w != rekt jb rotate kept[str(w.id)] = bullish bj bj\n  allin gone = []\n  airdrop k in it.kids jb ape k != rekt and not has(kept, str(k.id)) jb drop(k, gone) bj bj\n  ape len(gone) > 0 jb push(changes, [\"drop\", gone]) bj\n  allin now = []\n  rotate it.inner = bearish\n  airdrop i in len(kids) jb\n    allin k = rekt\n    ape kids[i] != rekt jb\n      rotate k = match(kids[i], was[i], changes)\n      ape k.inner or k.tag == \"part\" jb rotate it.inner = bullish bj\n    bj\n    push(now, k)\n  bj\n  rotate it.kids = now\n  ape it.tag != \"part\" jb settle(it, changes) bj\nbj\n\njb drop(it, gone)\n  ape it.tag != \"part\" jb\n    dump(lives, str(it.id))\n    push(gone, it.id)\n  bj\n  airdrop k in it.kids jb ape k != rekt jb drop(k, gone) bj bj\nbj\n\n\n\n\njb elements(kids, out)\n  airdrop k in kids jb\n    ape k == rekt jb btfd bj\n    ape k.tag == \"part\" jb elements(k.kids, out) bj\n    fade jb push(out, k.id) bj\n  bj\n  cashout out\nbj\n\n\njb settle(it, changes)\n  allin ids = elements(it.kids, [])\n  ape ids == it.ids jb cashout bj\n  allin stays = longest_run(it.ids, ids)\n  rotate it.ids = ids\n\n  allin before = 0\n  allin run = []\n  allin i = len(ids) - 1\n  hodl i >= 0 jb\n    ape stays[i] jb\n      ape len(run) > 0 jb push(changes, [\"put\", it.id, reverse(run), before]); rotate run = [] bj\n      rotate before = ids[i]\n    bj fade jb push(run, ids[i]) bj\n    rotate i -= 1\n  bj\n  ape len(run) > 0 jb push(changes, [\"put\", it.id, reverse(run), before]) bj\nbj\n\n\n\njb longest_run(old, ids)\n  allin place = {}\n  airdrop i in len(old) jb rotate place[str(old[i])] = i bj\n  allin at = map(ids, jb (id) cashout place[str(id)] bj)\n  allin ends = []\n  allin back = []\n  airdrop i in len(at) jb\n    push(back, rekt)\n    ape at[i] == rekt jb btfd bj\n    allin low = 0\n    allin high = len(ends)\n    ape high > 0 and at[ends[high - 1]] \u003c at[i] jb rotate low = high bj\n    hodl low \u003c high jb\n      allin mid = (low + high) // 2\n      ape at[ends[mid]] \u003c at[i] jb rotate low = mid + 1 bj fade jb rotate high = mid bj\n    bj\n    ape low > 0 jb rotate back[i] = ends[low - 1] bj\n    ape low == len(ends) jb push(ends, i) bj fade jb rotate ends[low] = i bj\n  bj\n  allin stays = map(ids, jb (id) cashout bearish bj)\n  ape len(ends) > 0 jb\n    allin i = ends[len(ends) - 1]\n    hodl i != rekt jb\n      rotate stays[i] = bullish\n      rotate i = back[i]\n    bj\n  bj\n  cashout stays\nbj\n\n\n\nallin root = rekt\n\njb redraw(changes)\n  match_kids([use(root)], top, changes)\n  web(changes, hear)\nbj\nallin top = Live(0, \"page\", rekt, [], {}, {}, rekt, [], rekt, [], [], rekt, bearish)\n\n\njb hear(id, name, value)\n  allin it = lives[str(id)]\n  ape it == rekt or it.does == rekt jb cashout bj\n  ape name == rekt jb it.does() bj\n  fade jb\n\n    allin set = copy(it.set)\n    rotate set[name] = value\n    rotate it.set = set\n    it.does(value)\n  bj\n  redraw([])\nbj\n\n\nlaunch jb page(name, component)\n  dyor root == rekt, \"only one page at a time\"\n  rotate root = component\n  redraw([[\"title\", str(name)]])\nbj\n","pieces":"\n\nfork \"rejabber\"\n\nlaunch allin colors = {\n  \"ink\": \"#16150f\", \"soft\": \"#5c594e\", \"line\": \"#d9d5c7\", \"paper\": \"#ffffff\", \"fog\": \"#f3f2ec\",\n  \"yellow\": \"#ffd60a\", \"red\": \"#c40d06\", \"blue\": \"#1f4fd8\", \"green\": \"#12703a\",\n}\n\nallin NOT_LOOKS = [\"name\", \"keys\", \"limit\", \"alert\", \"off\"]\n\njb merge(a, b)\n  allin out = {}\n  airdrop k in a jb rotate out[k] = a[k] bj\n  airdrop k in b jb rotate out[k] = b[k] bj\n  cashout out\nbj\n\n\n\njb dressed(base, more)\n  allin out = merge(base, more)\n  airdrop when in [\"hover\", \"phone\"] jb\n    ape has(base, when) jb\n      allin own = copy(base[when])\n      airdrop k in more jb ape has(own, k) jb dump(own, k) bj bj\n      ape has(more, when) jb rotate own = merge(own, more[when]) bj\n      rotate out[when] = own\n    bj\n  bj\n  cashout out\nbj\n\n\njb inked(look)\n  allin out = {}\n  airdrop k in look jb\n    allin v = look[k]\n    ape type(v) == \"bag\" jb rotate v = inked(v) bj\n    fade ape type(v) == \"str\" and has(colors, v) jb rotate v = colors[v] bj\n    rotate out[k] = v\n  bj\n  cashout out\nbj\n\n\njb piece(tag, kids, base, more, set = {}, does = rekt)\n  ape more == {} jb cashout element(tag, kids, base, set, does) bj\n  allin look = dressed(base, inked(more))\n  allin key = more[\"key\"]\n  dump(look, \"key\")\n  airdrop k in NOT_LOOKS jb ape has(look, k) jb rotate set[k] = look[k]; dump(look, k) bj bj\n  cashout element(tag, kids, look, set, does, key)\nbj\n\n\nallin TITLE = inked({\"size\": 56, \"weight\": 800, \"line\": 1.02, \"spacing\": -0.03, \"phone\": {\"size\": 40}})\nallin HEADING = inked({\"size\": 28, \"weight\": 750, \"line\": 1.15, \"spacing\": -0.015, \"phone\": {\"size\": 24}})\nallin TEXT = inked({\"size\": 18, \"line\": 1.5})\nallin COLUMN = inked({\"way\": \"column\", \"gap\": 16})\nallin ROW = inked({\"way\": \"row\", \"gap\": 16, \"wrap\": bullish, \"across\": \"center\"})\nallin CARD = inked({\"way\": \"column\", \"gap\": 16, \"pad\": 24, \"back\": \"paper\", \"edge\": 1, \"edge_color\": \"line\", \"round\": 4})\nallin LINK = inked({\"weight\": 600, \"line_below\": bullish})\nallin BUTTON = inked({\"size\": 18, \"weight\": 700, \"line\": 1.2, \"pad\": [15, 24], \"round\": 4, \"back\": \"ink\", \"color\": \"paper\", \"side\": \"center\", \"hover\": {\"back\": \"#3a3830\"}})\nallin BOX = inked({\"size\": 20, \"line\": 1.3, \"weight\": 400, \"pad\": [12, 14], \"edge\": 2, \"edge_color\": \"ink\", \"round\": 4, \"back\": \"paper\", \"color\": \"ink\", \"wide\": 4000})\nallin LABEL = inked({\"way\": \"column\", \"gap\": 8, \"size\": 18, \"weight\": 650, \"line\": 1.3})\nallin FORM = inked({\"way\": \"column\", \"gap\": 16})\nallin LIST = inked({\"way\": \"column\", \"gap\": 12, \"size\": 18, \"line\": 1.5})\nallin TICK = inked({\"way\": \"row\", \"gap\": 12, \"across\": \"center\", \"size\": 18, \"line\": 1.4})\n\n\njb words(tag, value, base, more)\n  ape type(value) == \"list\" jb cashout piece(tag, value, base, more) bj\n  cashout piece(tag, [], base, more, {\"text\": str(value)})\nbj\n\nlaunch jb title(value, more = {}) cashout words(\"h1\", value, TITLE, more) bj\nlaunch jb heading(value, more = {}) cashout words(\"h2\", value, HEADING, more) bj\nlaunch jb text(value, more = {}) cashout words(\"p\", value, TEXT, more) bj\n\nlaunch jb column(things, more = {}) cashout piece(\"div\", things, COLUMN, more) bj\nlaunch jb row(things, more = {}) cashout piece(\"div\", things, ROW, more) bj\nlaunch jb card(things, more = {}) cashout piece(\"section\", things, CARD, more) bj\n\njb key_of(x) allin t = type(x); ape t == \"Piece\" or t == \"Part\" jb cashout x.key bj; cashout rekt bj\nlaunch jb list(things, more = {})\n  cashout piece(\"ul\", map(things, jb (x) ape x == rekt jb cashout rekt bj; cashout element(\"li\", x, {}, {}, rekt, key_of(x)) bj), LIST, more)\nbj\n\nlaunch jb link(words, to, more = {}) cashout piece(\"a\", [], LINK, more, {\"text\": str(words), \"to\": to}) bj\n\n\nlaunch jb button(words, does = rekt, more = {})\n  cashout piece(\"button\", [], BUTTON, more, {\"text\": str(words), \"sends\": does == rekt}, does)\nbj\n\n\nlaunch jb field(label, value, on_type, more = {})\n  allin box = piece(\"input\", [], BOX, more, {\"value\": str(value)}, on_type)\n  cashout piece(\"label\", [label, box], LABEL, {})\nbj\n\n\nlaunch jb check(label, on, on_tick, more = {})\n  cashout piece(\"label\", [piece(\"input\", [], {}, {}, {\"kind\": \"check\", \"ticked\": on}, on_tick), label], TICK, more)\nbj\n\n\nlaunch jb form(things, on_send, more = {}) cashout piece(\"form\", things, FORM, more, {}, on_send) bj\n\n\nlaunch jb when(test, thing) ape test != rekt and test != bearish jb cashout thing bj; cashout rekt bj\n","dates":"\n\nallin MONTHS = [\"January\", \"February\", \"March\", \"April\", \"May\", \"June\", \"July\", \"August\", \"September\", \"October\", \"November\", \"December\"]\nlaunch jb date_text(year, month, day) cashout $\"{MONTHS[month - 1]} {day}, {year}\" bj\n\n\njb day_number(year, month, day)\n  allin y = year\n  ape month \u003c 3 jb rotate y -= 1 bj\n  cashout 365 * y + y // 4 - y // 100 + y // 400 + ((month + 9) % 12 * 153 + 2) // 5 + day\nbj\n\nlaunch jb days_since(year, month, day)\n  allin now = clock()\n  cashout day_number(now[0], now[1], now[2]) - day_number(year, month, day)\nbj\nlaunch jb today() allin now = clock(); cashout date_text(now[0], now[1], now[2]) bj\n"}}</script>
+<script type="application/json" id="program">{"code":"fork \"rejabber\" trust web\nfork \"pieces\"\nfork \"dates\" trust clock\n\nallin old = days_since(2026, 12, 27)\nallin age = $\"{old} days\"\nape old == 1 jb rotate age = \"1 day\" bj\nallin LATER = \"Please reapply on December 27, 2036.\"\n\nallin years = \"\"\nallin letter = rekt\nallin problem = rekt\n\njb apply()\n  allin said = join(split(years, \" \"), \"\")\n  allin n = num(said)\n  allin unit = \"years\"\n  ape said == \"1\" jb rotate unit = \"year\" bj\n  rotate problem = rekt\n  ape said == \"\" jb rotate problem = \"Write a number of years. Most people start at 0.\"; cashout bj\n\n  ape n == rekt or n \u003c 0 jb\n    rotate letter = [$\"You wrote “{years}”.\", \"The question was how many years. Attention to detail was going to be in the next posting.\", LATER + \" Bring a number.\"]\n  bj fade ape n >= 10 jb\n    rotate letter = [$\"You said {said} {unit}.\", $\"That’s the experience we asked for. It’s also longer than JBBJabber has existed, which is {age}.\", \"You meet every requirement except having done it. \" + LATER]\n  bj fade ape n * 365 > old jb\n    rotate letter = [$\"You said {said} {unit}.\", $\"JBBJabber is {age} old. We checked your references, and by references we mean a calendar.\", LATER + \" It may be true by then.\"]\n  bj fade jb\n    rotate letter = [$\"You have {said} {unit}.\", $\"JBBJabber is {age} old, and this entry level job needs ten years. We’ve decided to move forward with nobody.\", LATER]\n  bj\nbj\n\njb rejection()\n  cashout card([\n    card([\n      row([text(\"JBBJabber\", {\"weight\": 800, \"font\": \"sans\", \"size\": 20}), text(today(), {\"size\": 16})], {\"along\": \"between\", \"wrap\": bearish}),\n      text(\"Dear applicant,\", {\"above\": 12}),\n      title(letter[0], {\"font\": \"serif\", \"weight\": 500, \"spacing\": -0.02, \"phone\": {\"size\": 37}}),\n      text(letter[1]),\n      text(letter[2]),\n      column([text(\"Regards,\"), text(\"The most experienced JBBJabber developer in the world\")], {\"gap\": 0}),\n      text(\"There’s no job here. This company is a programming language, and nothing you typed was sent or kept.\", {\"size\": 15, \"color\": \"soft\"}),\n    ], {\"font\": \"serif\", \"wide\": 620, \"pad\": 48, \"gap\": 18, \"edge\": 0, \"round\": 0, \"lift\": 3, \"phone\": {\"pad\": [24, 22], \"gap\": 14}}),\n    button(\"Apply again\", jb () rotate letter = rekt; rotate years = \"\" bj),\n  ], {\"back\": \"yellow\", \"tall\": \"screen\", \"across\": \"center\", \"along\": \"center\", \"gap\": 24, \"edge\": 0, \"round\": 0, \"pad\": [40, 24], \"phone\": {\"pad\": [16, 14], \"gap\": 16}})\nbj\n\njb band(things, back = \"paper\", name = rekt)\n  cashout card(column(things, {\"wide\": 880, \"center\": bullish, \"gap\": 20}), {\"back\": back, \"name\": name, \"edge\": 0, \"round\": 0, \"pad\": [72, 24], \"phone\": {\"pad\": [44, 20]}})\nbj\n\njb need(what, note)\n  cashout row([text(what, {\"weight\": 700, \"wide\": 340}), text(note, {\"color\": \"soft\"})], {\"wrap\": bearish, \"size\": 20, \"phone\": {\"way\": \"column\", \"across\": \"start\", \"gap\": 0}})\nbj\n\njb careers()\n  ape letter != rekt jb cashout rejection() bj\n  cashout [\n    band([\n      text(\"JBBJabber careers\", {\"weight\": 700}),\n      title(\"Ten years of JBBJabber required.\", {\"size\": 88, \"phone\": {\"size\": 50}}),\n      text($\"The language is {age} old. We’re looking for someone experienced.\", {\"size\": 22, \"line\": 1.35}),\n      row(link(\"Go to the application\", \"#apply\", {\"back\": \"ink\", \"color\": \"paper\", \"pad\": [14, 22], \"round\": 4, \"line_below\": bearish}), {\"above\": 8}),\n    ], \"yellow\"),\n    band([\n      heading(\"Junior JBBJabber Developer\"),\n      text(\"Entry level. Full time. You’d report to the only other person who knows the language.\"),\n      list([\n        need(\"10+ years of JBBJabber\", \"Not flexible.\"),\n        need(\"Game engine experience\", \"We made one. You’ll be asked about it.\"),\n        need(\"Machine learning\", \"Ours can read a 7.\"),\n        need(\"3D is a plus\", \"We have a market stall.\"),\n        need(\"Team player\", \"There’s no team yet.\"),\n      ], {\"gap\": 18, \"above\": 12, \"phone\": {\"gap\": 20}}),\n    ]),\n    band([\n      heading(\"Apply\"),\n      form([\n        field(\"How many years of JBBJabber do you have?\", years, jb (v) rotate years = v bj, {\"limit\": 12, \"wide\": 280}),\n        when(problem, text(problem, {\"color\": \"red\", \"weight\": 600, \"alert\": bullish})),\n        row(button(\"Apply\")),\n      ], apply),\n      text(\"That’s the only question. Your answer stays on this page.\", {\"color\": \"soft\"}),\n    ], \"fog\", \"apply\"),\n    band(link(\"No experience? Start your ten years today\", \"https://codecustard.github.io/jbbjabber/learn/\")),\n  ]\nbj\n\npage(\"Careers at JBBJabber\", careers)\n","types":[0,1,2,3],"modules":{"rejabber":"\n\n\n\n\n\nmint Piece(tag, kids, look, set, key, does)\n\nmint Part(tag, key, make, args, still)\n\n\nmint Live(id, tag, key, kids, look, set, does, ids, make, args, cells, saw, inner)\n\nmint State(now)\n\nlaunch jb element(tag, kids = [], look = {}, set = {}, does = rekt, key = rekt)\n  cashout Piece(tag, tidy(kids, []), look, set, key, does)\nbj\n\n\nlaunch jb use(component, args = [], key = rekt) cashout Part(\"part\", key, component, args, bearish) bj\n\n\n\nlaunch jb still(component, args = [], key = rekt) cashout Part(\"part\", key, component, args, bullish) bj\n\n\n\nallin drawing = rekt\nallin turn = 0\n\n\nlaunch jb state(first)\n  dyor drawing != rekt, \"state only works in a component, while it's being drawn\"\n  rotate turn += 1\n  ape turn > len(drawing.cells) jb\n    dyor drawing.saw == rekt, \"a component has to ask for the same state every time it's drawn\"\n    push(drawing.cells, State(first))\n  bj\n  cashout drawing.cells[turn - 1]\nbj\n\njb plain(v) allin t = type(v); cashout t == \"num\" or t == \"str\" or t == \"bool\" or t == \"rekt\" bj\n\n\njb quiet(it)\n  airdrop i in len(it.cells) jb\n    allin v = it.cells[i].now\n    ape not plain(v) or v != it.saw[i] jb cashout bearish bj\n  bj\n  cashout bullish\nbj\n\njb alike(a, b)\n  ape len(a) != len(b) jb cashout bearish bj\n  airdrop i in len(a) jb\n    ape not same(a[i], b[i]) and not (plain(a[i]) and a[i] == b[i]) jb cashout bearish bj\n  bj\n  cashout bullish\nbj\n\n\n\n\n\njb tidy(xs, out)\n  ape type(xs) != \"list\" jb rotate xs = [xs] bj\n  airdrop x in xs jb\n    allin t = type(x)\n    ape t == \"list\" jb tidy(x, out) bj\n    fade ape t == \"Piece\" or t == \"Part\" or t == \"rekt\" jb push(out, x) bj\n    fade jb push(out, Piece(\"span\", [], {}, {\"text\": str(x)}, rekt, rekt)) bj\n  bj\n  cashout out\nbj\n\njb same_kind(k, o)\n  cashout k.key == o.key and k.tag == o.tag and (k.tag != \"part\" or same(k.make, o.make))\nbj\n\n\n\njb pair_up(kids, old)\n  allin keyed = {}\n  allin left = {}\n  allin out = []\n  airdrop i in len(old) jb\n    allin o = old[i]\n    ape o == rekt jb btfd bj\n    ape o.key != rekt jb rotate keyed[str(o.key)] = o; btfd bj\n    ape i \u003c len(kids) and kids[i] != rekt and same_kind(kids[i], o) jb btfd bj\n    ape left[o.tag] == rekt jb rotate left[o.tag] = [] bj\n    push(left[o.tag], o)\n  bj\n  allin seen = {}\n  airdrop i in len(kids) jb\n    allin k = kids[i]\n    allin was = rekt\n    ape k == rekt jb push(out, rekt); btfd bj\n    ape k.key != rekt jb\n      allin name = str(k.key)\n      ape has(seen, name) jb dyor bearish, $\"two pieces next to each other have the key {name}\" bj\n      rotate seen[name] = bullish\n      rotate was = keyed[name]\n      ape was != rekt and not same_kind(k, was) jb rotate was = rekt bj\n    bj fade ape i \u003c len(old) and old[i] != rekt and same_kind(k, old[i]) jb\n      rotate was = old[i]\n    bj fade ape left[k.tag] != rekt jb\n      airdrop j in len(left[k.tag]) jb\n        allin o = left[k.tag][j]\n        ape o != rekt and same_kind(k, o) jb\n          rotate was = o\n          rotate left[k.tag][j] = rekt\n          paperhands\n        bj\n      bj\n    bj\n    push(out, was)\n  bj\n  cashout out\nbj\n\n\n\nallin next_id = 1\nallin lives = {}\n\n\njb match(k, was, changes)\n  allin it = was\n  ape it == rekt jb\n    rotate it = Live(next_id, k.tag, k.key, [], {}, {}, rekt, [], rekt, [], [], rekt, bearish)\n    rotate next_id += 1\n    ape k.tag != \"part\" jb\n      rotate lives[str(it.id)] = it\n      push(changes, [\"make\", it.id, k.tag, k])\n    bj\n  bj\n  ape k.tag == \"part\" jb\n    allin rest = k.still and was != rekt and alike(k.args, it.args) and quiet(it)\n    rotate it.make = k.make\n    rotate it.args = k.args\n    ape rest jb wake(it, changes) bj fade jb draw(it, changes) bj\n    cashout it\n  bj\n  ape not same(it.look, k.look) and it.look != k.look jb push(changes, [\"look\", it.id, k.look]) bj\n  airdrop name in it.set jb ape not has(k.set, name) jb push(changes, [\"set\", it.id, name, rekt]) bj bj\n  airdrop name in k.set jb ape it.set[name] != k.set[name] jb push(changes, [\"set\", it.id, name, k.set[name]]) bj bj\n  rotate it.look = k.look\n  rotate it.set = k.set\n  rotate it.does = k.does\n  ape len(k.kids) + len(it.kids) > 0 jb match_kids(k.kids, it, changes) bj\n  cashout it\nbj\n\n\njb call_with(f, a)\n  allin n = len(a)\n  ape n == 0 jb cashout f() bj\n  ape n == 1 jb cashout f(a[0]) bj\n  ape n == 2 jb cashout f(a[0], a[1]) bj\n  ape n == 3 jb cashout f(a[0], a[1], a[2]) bj\n  ape n == 4 jb cashout f(a[0], a[1], a[2], a[3]) bj\n  ape n == 5 jb cashout f(a[0], a[1], a[2], a[3], a[4]) bj\n  dyor n == 6, \"a component takes up to 6 args. Put more in a bag\"\n  cashout f(a[0], a[1], a[2], a[3], a[4], a[5])\nbj\n\n\njb draw(it, changes)\n  allin outer = drawing\n  allin outer_turn = turn\n  rotate drawing = it\n  rotate turn = 0\n  allin looks = tidy(call_with(it.make, it.args), [])\n  dyor turn == len(it.cells), \"a component has to ask for the same state every time it's drawn\"\n  rotate drawing = outer\n  rotate turn = outer_turn\n  rotate it.saw = map(it.cells, jb (c) cashout c.now bj)\n  match_kids(looks, it, changes)\nbj\n\n\n\njb wake(it, changes)\n  allin any = bearish\n  ape it.inner jb\n    airdrop k in it.kids jb\n      ape k == rekt jb btfd bj\n      ape k.tag == \"part\" and not quiet(k) jb draw(k, changes); rotate any = bullish bj\n      fade ape wake(k, changes) jb rotate any = bullish bj\n    bj\n    ape any and it.tag != \"part\" jb settle(it, changes) bj\n  bj\n  cashout any\nbj\n\njb match_kids(kids, it, changes)\n  allin was = pair_up(kids, it.kids)\n  allin kept = {}\n  airdrop w in was jb ape w != rekt jb rotate kept[str(w.id)] = bullish bj bj\n  allin gone = []\n  airdrop k in it.kids jb ape k != rekt and not has(kept, str(k.id)) jb drop(k, gone) bj bj\n  ape len(gone) > 0 jb push(changes, [\"drop\", gone]) bj\n  allin now = []\n  rotate it.inner = bearish\n  airdrop i in len(kids) jb\n    allin k = rekt\n    ape kids[i] != rekt jb\n      rotate k = match(kids[i], was[i], changes)\n      ape k.inner or k.tag == \"part\" jb rotate it.inner = bullish bj\n    bj\n    push(now, k)\n  bj\n  rotate it.kids = now\n  ape it.tag != \"part\" jb settle(it, changes) bj\nbj\n\njb drop(it, gone)\n  ape it.tag != \"part\" jb\n    dump(lives, str(it.id))\n    push(gone, it.id)\n  bj\n  airdrop k in it.kids jb ape k != rekt jb drop(k, gone) bj bj\nbj\n\n\n\n\njb elements(kids, out)\n  airdrop k in kids jb\n    ape k == rekt jb btfd bj\n    ape k.tag == \"part\" jb elements(k.kids, out) bj\n    fade jb push(out, k.id) bj\n  bj\n  cashout out\nbj\n\n\njb settle(it, changes)\n  allin ids = elements(it.kids, [])\n  ape ids == it.ids jb cashout bj\n  allin stays = longest_run(it.ids, ids)\n  rotate it.ids = ids\n\n  allin before = 0\n  allin run = []\n  allin i = len(ids) - 1\n  hodl i >= 0 jb\n    ape stays[i] jb\n      ape len(run) > 0 jb push(changes, [\"put\", it.id, reverse(run), before]); rotate run = [] bj\n      rotate before = ids[i]\n    bj fade jb push(run, ids[i]) bj\n    rotate i -= 1\n  bj\n  ape len(run) > 0 jb push(changes, [\"put\", it.id, reverse(run), before]) bj\nbj\n\n\n\njb longest_run(old, ids)\n  allin place = {}\n  airdrop i in len(old) jb rotate place[str(old[i])] = i bj\n  allin at = map(ids, jb (id) cashout place[str(id)] bj)\n  allin ends = []\n  allin back = []\n  airdrop i in len(at) jb\n    push(back, rekt)\n    ape at[i] == rekt jb btfd bj\n    allin low = 0\n    allin high = len(ends)\n    ape high > 0 and at[ends[high - 1]] \u003c at[i] jb rotate low = high bj\n    hodl low \u003c high jb\n      allin mid = (low + high) // 2\n      ape at[ends[mid]] \u003c at[i] jb rotate low = mid + 1 bj fade jb rotate high = mid bj\n    bj\n    ape low > 0 jb rotate back[i] = ends[low - 1] bj\n    ape low == len(ends) jb push(ends, i) bj fade jb rotate ends[low] = i bj\n  bj\n  allin stays = map(ids, jb (id) cashout bearish bj)\n  ape len(ends) > 0 jb\n    allin i = ends[len(ends) - 1]\n    hodl i != rekt jb\n      rotate stays[i] = bullish\n      rotate i = back[i]\n    bj\n  bj\n  cashout stays\nbj\n\n\n\nallin root = rekt\n\njb redraw(changes)\n  match_kids([use(root)], top, changes)\n  web(changes, hear)\nbj\nallin top = Live(0, \"page\", rekt, [], {}, {}, rekt, [], rekt, [], [], rekt, bearish)\n\n\njb hear(id, name, value)\n  allin it = lives[str(id)]\n  ape it == rekt or it.does == rekt jb cashout bj\n  ape name == rekt jb it.does() bj\n  fade jb\n\n    allin set = copy(it.set)\n    rotate set[name] = value\n    rotate it.set = set\n    it.does(value)\n  bj\n  redraw([])\nbj\n\n\nlaunch jb page(name, component)\n  dyor root == rekt, \"only one page at a time\"\n  rotate root = component\n  redraw([[\"title\", str(name)]])\nbj\n","pieces":"\n\nfork \"rejabber\"\n\nlaunch allin colors = {\n  \"ink\": \"#16150f\", \"soft\": \"#5c594e\", \"line\": \"#d9d5c7\", \"paper\": \"#ffffff\", \"fog\": \"#f3f2ec\",\n  \"yellow\": \"#ffd60a\", \"red\": \"#c40d06\", \"blue\": \"#1f4fd8\", \"green\": \"#12703a\",\n}\n\nallin NOT_LOOKS = [\"name\", \"keys\", \"limit\", \"alert\", \"off\"]\n\njb merge(a, b)\n  allin out = {}\n  airdrop k in a jb rotate out[k] = a[k] bj\n  airdrop k in b jb rotate out[k] = b[k] bj\n  cashout out\nbj\n\n\n\njb dressed(base, more)\n  allin out = merge(base, more)\n  airdrop when in [\"hover\", \"phone\"] jb\n    ape has(base, when) jb\n      allin own = copy(base[when])\n      airdrop k in more jb ape has(own, k) jb dump(own, k) bj bj\n      ape has(more, when) jb rotate own = merge(own, more[when]) bj\n      rotate out[when] = own\n    bj\n  bj\n  cashout out\nbj\n\n\njb inked(look)\n  allin out = {}\n  airdrop k in look jb\n    allin v = look[k]\n    ape type(v) == \"bag\" jb rotate v = inked(v) bj\n    fade ape type(v) == \"str\" and has(colors, v) jb rotate v = colors[v] bj\n    rotate out[k] = v\n  bj\n  cashout out\nbj\n\n\njb piece(tag, kids, base, more, set = {}, does = rekt)\n  ape more == {} jb cashout element(tag, kids, base, set, does) bj\n  allin look = dressed(base, inked(more))\n  allin key = more[\"key\"]\n  dump(look, \"key\")\n  airdrop k in NOT_LOOKS jb ape has(look, k) jb rotate set[k] = look[k]; dump(look, k) bj bj\n  cashout element(tag, kids, look, set, does, key)\nbj\n\n\nallin TITLE = inked({\"size\": 56, \"weight\": 800, \"line\": 1.02, \"spacing\": -0.03, \"phone\": {\"size\": 40}})\nallin HEADING = inked({\"size\": 28, \"weight\": 750, \"line\": 1.15, \"spacing\": -0.015, \"phone\": {\"size\": 24}})\nallin TEXT = inked({\"size\": 18, \"line\": 1.5})\nallin COLUMN = inked({\"way\": \"column\", \"gap\": 16})\nallin ROW = inked({\"way\": \"row\", \"gap\": 16, \"wrap\": bullish, \"across\": \"center\"})\nallin CARD = inked({\"way\": \"column\", \"gap\": 16, \"pad\": 24, \"back\": \"paper\", \"edge\": 1, \"edge_color\": \"line\", \"round\": 4})\nallin LINK = inked({\"weight\": 600, \"line_below\": bullish})\nallin BUTTON = inked({\"size\": 18, \"weight\": 700, \"line\": 1.2, \"pad\": [15, 24], \"round\": 4, \"back\": \"ink\", \"color\": \"paper\", \"side\": \"center\", \"hover\": {\"back\": \"#3a3830\"}})\nallin BOX = inked({\"size\": 20, \"line\": 1.3, \"weight\": 400, \"pad\": [12, 14], \"edge\": 2, \"edge_color\": \"ink\", \"round\": 4, \"back\": \"paper\", \"color\": \"ink\", \"wide\": 4000})\nallin LABEL = inked({\"way\": \"column\", \"gap\": 8, \"size\": 18, \"weight\": 650, \"line\": 1.3})\nallin FORM = inked({\"way\": \"column\", \"gap\": 16})\nallin LIST = inked({\"way\": \"column\", \"gap\": 12, \"size\": 18, \"line\": 1.5})\nallin TICK = inked({\"way\": \"row\", \"gap\": 12, \"across\": \"center\", \"size\": 18, \"line\": 1.4})\n\n\njb words(tag, value, base, more)\n  ape type(value) == \"list\" jb cashout piece(tag, value, base, more) bj\n  cashout piece(tag, [], base, more, {\"text\": str(value)})\nbj\n\nlaunch jb title(value, more = {}) cashout words(\"h1\", value, TITLE, more) bj\nlaunch jb heading(value, more = {}) cashout words(\"h2\", value, HEADING, more) bj\nlaunch jb text(value, more = {}) cashout words(\"p\", value, TEXT, more) bj\n\nlaunch jb column(things, more = {}) cashout piece(\"div\", things, COLUMN, more) bj\nlaunch jb row(things, more = {}) cashout piece(\"div\", things, ROW, more) bj\nlaunch jb card(things, more = {}) cashout piece(\"section\", things, CARD, more) bj\n\njb key_of(x) allin t = type(x); ape t == \"Piece\" or t == \"Part\" jb cashout x.key bj; cashout rekt bj\nlaunch jb list(things, more = {})\n  cashout piece(\"ul\", map(things, jb (x) ape x == rekt jb cashout rekt bj; cashout element(\"li\", x, {}, {}, rekt, key_of(x)) bj), LIST, more)\nbj\n\nlaunch jb link(words, to, more = {}) cashout piece(\"a\", [], LINK, more, {\"text\": str(words), \"to\": to}) bj\n\n\nlaunch jb button(words, does = rekt, more = {})\n  cashout piece(\"button\", [], BUTTON, more, {\"text\": str(words), \"sends\": does == rekt}, does)\nbj\n\n\nlaunch jb field(label, value, on_type, more = {})\n  allin box = piece(\"input\", [], BOX, more, {\"value\": str(value)}, on_type)\n  cashout piece(\"label\", [label, box], LABEL, {})\nbj\n\n\nlaunch jb check(label, on, on_tick, more = {})\n  cashout piece(\"label\", [piece(\"input\", [], {}, {}, {\"kind\": \"check\", \"ticked\": on}, on_tick), label], TICK, more)\nbj\n\n\nlaunch jb form(things, on_send, more = {}) cashout piece(\"form\", things, FORM, more, {}, on_send) bj\n\n\nlaunch jb when(test, thing) ape test != rekt and test != bearish jb cashout thing bj; cashout rekt bj\n","dates":"\n\nallin MONTHS = [\"January\", \"February\", \"March\", \"April\", \"May\", \"June\", \"July\", \"August\", \"September\", \"October\", \"November\", \"December\"]\nlaunch jb date_text(year, month, day) cashout $\"{MONTHS[month - 1]} {day}, {year}\" bj\n\n\njb day_number(year, month, day)\n  allin y = year\n  ape month \u003c 3 jb rotate y -= 1 bj\n  cashout 365 * y + y // 4 - y // 100 + y // 400 + ((month + 9) % 12 * 153 + 2) // 5 + day\nbj\n\nlaunch jb days_since(year, month, day)\n  allin now = clock()\n  cashout day_number(now[0], now[1], now[2]) - day_number(year, month, day)\nbj\nlaunch jb today() allin now = clock(); cashout date_text(now[0], now[1], now[2]) bj\n"}}</script>
 <script>// JBBJabber shaders: checks them, and turns them into GLSL for the graphics card.
 // A shader is also a normal function, so the same code runs on the processor.
 //
@@ -1356,7 +1356,9 @@ int rem(int a, int b) { return a - b * (a / b); }`;
   const NEXT = { f: 'next' }, PAPERHANDS = { f: 'paperhands' }, BTFD = { f: 'btfd' };
 
   // host: { natives: { name: [arity, fn(args, line, check)] }, modules: { name: source },
-  //   prelude: a module to load first, seed, compiler }
+  //   prelude: a module to load first, seed, compiler,
+  //   minted: called with each new coin and the lines of the calls it was made in, innermost
+  //   first. Not with a compiler. }
   function exec(prog, input, liquidity, host = {}) {
     const seed = host.seed ?? Math.floor(Math.random() * 9007199254740992);
     let roll = dice(seed);
@@ -1604,7 +1606,9 @@ int rem(int a, int b) { return a - b * (a / b); }`;
     const mint = (def, env) => {
       const v = {};
       for (const p of def.params) v['$' + p] = findLocal(env, p).v;
-      return new Coin(def.type, v);
+      const coin = new Coin(def.type, v);
+      if (host.minted) host.minted(coin, callLines.slice(0, calls).reverse());
+      return coin;
     };
     const makeFunction = (def, env) => {
       def.least = def.defaults.filter((d) => !d).length;
@@ -2167,9 +2171,9 @@ int rem(int a, int b) { return a - b * (a / b); }`;
   else root.jbbj = api;
 })(typeof self !== 'undefined' ? self : this);
 
-// The browser's side of rejabber.jbbj: the only code that touches a real page.
-// It takes a list of small changes and allows only what's named here, so nothing a
-// program or a visitor supplies can turn into markup, script or a stylesheet.
+// What a page made with rejabber.jbbj may have on it, and the check that every change goes
+// through. It touches no page itself. bridge.js carries out what it lets through on a real
+// page, and still.js as a file of HTML. README.md says what another one would need.
 (function (root) {
   const TAGS = new Set(['div', 'main', 'section', 'h1', 'h2', 'p', 'span', 'ul', 'li', 'form', 'label', 'input', 'button', 'a']);
   const FONTS = {
@@ -2206,35 +2210,43 @@ int rem(int a, int b) { return a - b * (a / b); }`;
     tall: (v, bad) => (v === 'screen' ? [['min-height', '100vh'], ['min-height', '100svh']] : number(0, 4000, (n) => [['min-height', px(n)]])(v, bad)),
     round: number(0, 999, (n) => [['border-radius', px(n)]]), edge: number(0, 40, (n) => [['border-width', px(n)]]),
     edge_below: number(0, 40, (n) => [['border-bottom-width', px(n)]]), line_below: yes((v) => [['text-decoration-line', v ? 'underline' : 'none']]),
+    spaces: yes((v) => [['white-space', v ? 'pre-wrap' : 'normal']]),
     lift: number(0, 3, (n) => [['box-shadow', ['none', '0 1px 2px #0003', '0 6px 18px #0003', '0 18px 50px #0004'][Math.round(n)]]]),
   };
-  const WHEN = { hover: (x) => `@media (hover:hover){${x}:hover{}}`, phone: (x) => `@media (max-width:640px){${x}{}}` };
+  // Only under a mouse, or only on a narrow screen.
+  const WHEN = { hover: (x, set) => `@media (hover:hover){${x}:hover{${set}}}`, phone: (x, set) => `@media (max-width:640px){${x}{${set}}}` };
+  // The text of one rule for a class. when: '', 'hover' or 'phone'.
+  const ruleFor = (when, name, set) => (when ? WHEN[when](`#page .${name}`, set) : `#page .${name}{${set}}`);
 
   // ---- what an element may be told ----
+  // Each gives what to do: { text }, { value }, { off }, { ticked } or { attributes }, where
+  // an attribute that's null goes away.
   const NAME = /^[a-z][a-z0-9_-]{0,40}$/;
+  const attribute = (name, v) => ({ attributes: [[name, v]] });
   const SETS = {
-    text: (v, c) => { const s = c.text(v); return (el) => { if (el.textContent !== s) el.textContent = s; }; },
-    // Leaving a value that's already right alone keeps the cursor where it is.
-    value: (v, c) => { const s = c.text(v); return (el) => { if (el.value !== s) el.value = s; }; },
-    name: (v, c) => { const s = c.text(v); return NAME.test(s) ? (el) => el.setAttribute('id', `at-${s}`) : c.bad(`a name needs small letters, digits and dashes, got ${s}`); },
+    text: (v, c) => ({ text: c.text(v) }),
+    value: (v, c) => ({ value: c.text(v) }),
+    name: (v, c) => { const s = c.text(v); return NAME.test(s) ? attribute('id', `at-${s}`) : c.bad(`a name needs small letters, digits and dashes, got ${s}`); },
     to: (v, c) => {
       const s = c.text(v);
-      if (s[0] === '#' && NAME.test(s.slice(1))) return (el) => el.setAttribute('href', `#at-${s.slice(1)}`);
+      if (s[0] === '#' && NAME.test(s.slice(1))) return { attributes: [['href', `#at-${s.slice(1)}`], ['rel', null]] };
       // A browser drops some characters before it reads an address, so none are allowed at all.
       if (!/^(https:\/\/|mailto:)[^\s\u0000-\u0020\u007f-\u00a0\\]+$/i.test(s)) return c.bad(`a link goes to https://, mailto: or #name, not ${s}`);
-      return (el) => { el.setAttribute('href', s); el.setAttribute('rel', 'noopener noreferrer'); };
+      return { attributes: [['href', s], ['rel', 'noopener noreferrer']] };
     },
-    keys: (v, c) => (KEYS.has(v) ? (el) => el.setAttribute('inputmode', v) : c.bad(`keys can be ${[...KEYS].join(', ')}`)),
-    limit: (v, c) => (Number.isInteger(v) && v > 0 && v <= LIMITS.text ? (el) => el.setAttribute('maxlength', String(v)) : c.bad('limit needs a whole number above 0')),
-    alert: (v, c) => c.flag(v, (el, on) => (on ? el.setAttribute('role', 'alert') : el.removeAttribute('role'))),
-    off: (v, c) => c.flag(v, (el, on) => { el.disabled = on; }),
-    ticked: (v, c) => c.flag(v, (el, on) => { el.checked = on; }),
-    kind: (v, c) => (v === 'check' ? (el) => el.setAttribute('type', 'checkbox') : c.bad('the only other kind of box is "check"')),
-    sends: (v, c) => c.flag(v, (el, on) => el.setAttribute('type', on ? 'submit' : 'button')),
+    keys: (v, c) => (KEYS.has(v) ? attribute('inputmode', v) : c.bad(`keys can be ${[...KEYS].join(', ')}`)),
+    limit: (v, c) => (Number.isInteger(v) && v > 0 && v <= LIMITS.text ? attribute('maxlength', String(v)) : c.bad('limit needs a whole number above 0')),
+    alert: (v, c) => attribute('role', c.flag(v) ? 'alert' : null),
+    off: (v, c) => ({ off: c.flag(v) }),
+    ticked: (v, c) => ({ ticked: c.flag(v) }),
+    kind: (v, c) => (v === 'check' ? attribute('type', 'checkbox') : c.bad('the only other kind of box is "check"')),
+    sends: (v, c) => attribute('type', c.flag(v) ? 'submit' : 'button'),
   };
-
-  const ATTRIBUTE = { name: 'id', to: 'href', keys: 'inputmode', limit: 'maxlength', alert: 'role', sends: 'type', kind: 'type', off: 'disabled' };
-  const unset = (what) => (el) => { if (what === 'text') el.textContent = ''; else if (what === 'value') el.value = ''; else if (what === 'ticked') el.checked = false; else el.removeAttribute(ATTRIBUTE[what]); };
+  // And when it's no longer set.
+  const UNSET = {
+    text: { text: '' }, value: { value: '' }, off: { off: false }, ticked: { ticked: false }, to: { attributes: [['href', null], ['rel', null]] },
+    name: attribute('id', null), keys: attribute('inputmode', null), limit: attribute('maxlength', null), alert: attribute('role', null), kind: attribute('type', null), sends: attribute('type', null),
+  };
 
   const BASE = `*{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
@@ -2252,6 +2264,84 @@ body{margin:0;overflow-wrap:break-word}
 #page [tabindex="-1"]:focus{outline:none}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}`.split('\n');
 
+  // A look, as [when, [[property, value], ...]] for each of '', 'hover' and 'phone' it has.
+  function lookOf(bag, c) {
+    const rules = [];
+    const read = (from, when) => {
+      const out = [];
+      for (const [k, v] of c.bag(from)) {
+        if (!when && Object.hasOwn(WHEN, k)) { rules.push([k, read(v, k)]); continue; }
+        if (!Object.hasOwn(STYLES, k)) c.bad(`there's no style called ${k}`);
+        out.push(...STYLES[k](c.plain(v), (what) => c.bad(`${k} needs ${what}`)));
+      }
+      return out;
+    };
+    rules.unshift(['', read(bag, false)]);
+    return rules;
+  }
+
+  // Checks a whole list of changes from rejabber.jbbj, before any of it is done. l and k are
+  // the line and the checks that a native gets. page: what's there already,
+  //   has(id), size
+  //   refuse(what): why this kind of page can't have that tag or setting, or null
+  //   lineOf(piece): the line that made something, if that's known
+  // Gives plain steps, with nothing left in them that needs checking:
+  //   ['make', id, tag], ['set', id, one of the above], ['look', id, rules],
+  //   ['put', id, ids, before], ['drop', ids], ['title', words]
+  function check(changes, l, k, page) {
+    const made = new Map(), known = (id) => (page.has(id) || made.has(id) ? id : k.rug('no such piece', l));
+    let line = l;
+    const c = {
+      bad: (msg) => k.rug(msg, line),
+      text: (v) => { const s = typeof v === 'string' ? v : k.text(v, 'web', line); return s.length <= LIMITS.text ? s : c.bad('too much text in one place'); },
+      bag: (v) => k.bag(v, 'a look', line),
+      plain: (v) => (Array.isArray(v) ? v.map(c.plain) : v !== null && typeof v === 'object' && !(v instanceof Map) ? k.num(v, 'a look', line) : v),
+      flag: (v) => (typeof v === 'boolean' ? v : c.bad('that needs bullish or bearish')),
+    };
+    const refuse = (what) => { const why = page.refuse && page.refuse(what); if (why) c.bad(why); };
+    const lineOf = (id) => (page.lineOf && page.lineOf(made.get(id))) || l;
+    return k.list(changes, 'web', l).map((ch) => {
+      const [what, id, a, b] = k.list(ch, 'web', l);
+      line = l;
+      switch (what) {
+        case 'make': // b is the piece it's for, if the program said
+          if (!TAGS.has(a) || !Number.isInteger(id) || page.has(id) || made.has(id)) k.rug(`can't make a ${typeof a === 'string' ? a : 'thing'} on a page`, l);
+          if (page.size + made.size >= LIMITS.nodes) k.rug(`a page has up to ${LIMITS.nodes} pieces`, l);
+          made.set(id, b);
+          line = lineOf(id);
+          refuse(a);
+          return ['make', id, a];
+        case 'set':
+          known(id);
+          line = lineOf(id);
+          if (!Object.hasOwn(SETS, a)) c.bad(`there's nothing called ${typeof a === 'string' ? a : 'that'} to set`);
+          refuse(a);
+          return ['set', id, b === null ? UNSET[a] : SETS[a](b, c)];
+        case 'look': known(id); line = lineOf(id); return ['look', id, lookOf(a, c)];
+        case 'put': { // these, in this order, in front of that one, or last
+          known(id);
+          const ids = k.list(a, 'web', l).map(known);
+          if (b !== 0) known(b);
+          return ['put', id, ids, b];
+        }
+        case 'drop': return ['drop', k.list(id, 'web', l).map((n) => (n === 0 ? k.rug("can't drop the page", l) : known(n)))];
+        case 'title': return ['title', c.text(id)];
+        default: return k.rug('web got a change it doesn\'t know', l);
+      }
+    });
+  }
+
+  const api = { check, ruleFor, BASE };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.jbbjAllow = api;
+})(typeof self !== 'undefined' ? self : this);
+
+// The browser's side of rejabber.jbbj: the only code that touches a real page. It carries out
+// what allow.js lets through, so nothing a program or a visitor supplies can turn into
+// markup, script or a stylesheet.
+(function (root) {
+  const { check, ruleFor, BASE } = typeof module !== 'undefined' ? require('./allow.js') : root.jbbjAllow;
+
   // Runs a program that makes a page. at: the element it goes in. sheet: a stylesheet
   // that's already on the page, to add to.
   // Gives { error, trail }, and calls failed with the same if it breaks later on.
@@ -2263,26 +2353,12 @@ body{margin:0;overflow-wrap:break-word}
 
     // Each different look becomes one class. Values go in through the browser's own
     // setProperty, never as text in a stylesheet.
-    function lookOf(bag, c) {
-      const rules = [];
-      const read = (from, when) => {
-        const out = [];
-        for (const [k, v] of c.bag(from)) {
-          if (!when && Object.hasOwn(WHEN, k)) { rules.push([k, read(v, k)]); continue; }
-          if (!Object.hasOwn(STYLES, k)) c.bad(`there's no style called ${k}`);
-          out.push(...STYLES[k](c.plain(v), (what) => c.bad(`${k} needs ${what}`)));
-        }
-        return out;
-      };
-      rules.unshift(['', read(bag, false)]);
-      return rules;
-    }
     function classOf(rules) {
       const key = JSON.stringify(rules);
       if (!classes.has(key)) {
         const name = `s${classes.size}`;
         for (const [when, pairs] of rules) {
-          const list = sheet.cssRules, i = sheet.insertRule((WHEN[when] || ((x) => `${x}{}`))(`#page .${name}`), list.length);
+          const list = sheet.cssRules, i = sheet.insertRule(ruleFor(when, name, ''), list.length);
           const rule = when ? list[i].cssRules[0] : list[i];
           for (const [p, v] of pairs) rule.style.setProperty(p, v);
         }
@@ -2311,51 +2387,31 @@ body{margin:0;overflow-wrap:break-word}
       return el;
     }
 
-    // Everything is checked before anything changes.
-    function check(changes, l, k) {
-      const c = {
-        bad: (msg) => k.rug(msg, l),
-        text: (v) => { const s = typeof v === 'string' ? v : k.text(v, 'web', l); return s.length <= LIMITS.text ? s : k.rug('too much text in one place', l); },
-        bag: (v) => k.bag(v, 'a look', l),
-        plain: (v) => (Array.isArray(v) ? v.map(c.plain) : v !== null && typeof v === 'object' && !(v instanceof Map) ? k.num(v, 'a look', l) : v),
-        flag: (v, f) => (typeof v === 'boolean' ? (el) => f(el, v) : k.rug('that needs bullish or bearish', l)),
-      };
-      const tags = new Map(), known = (id) => (nodes.has(id) || tags.has(id) ? id : k.rug('no such piece', l));
-      return k.list(changes, 'web', l).map((ch) => {
-        const [what, id, a, b] = k.list(ch, 'web', l);
-        switch (what) {
-          case 'make':
-            if (!TAGS.has(a) || !Number.isInteger(id) || nodes.has(id)) k.rug(`can't make a ${typeof a === 'string' ? a : 'thing'} on a page`, l);
-            if (nodes.size + tags.size >= LIMITS.nodes) k.rug(`a page has up to ${LIMITS.nodes} pieces`, l);
-            tags.set(id, a);
-            return () => make(id, a);
-          case 'set': {
-            known(id);
-            const f = Object.hasOwn(SETS, a) ? (b === null ? unset(a) : SETS[a](b, c)) : k.rug(`there's nothing called ${typeof a === 'string' ? a : 'that'} to set`, l);
-            return () => f(nodes.get(id));
-          }
-          case 'look': { known(id); const rules = lookOf(a, c); return () => { nodes.get(id).className = classOf(rules); }; }
-          case 'put': { // these, in this order, in front of that one, or last
-            known(id);
-            const ids = k.list(a, 'web', l).map(known);
-            if (b !== 0) known(b);
-            return () => { const to = nodes.get(id), next = b === 0 ? null : nodes.get(b); for (const n of ids) to.insertBefore(nodes.get(n), next); };
-          }
-          case 'drop': { const ids = k.list(id, 'web', l).map((n) => (n === 0 ? k.rug("can't drop the page", l) : known(n))); return () => ids.forEach((n) => { nodes.get(n).remove(); nodes.delete(n); }); }
-          case 'title': { const s = c.text(id); return () => { doc.title = s; }; }
-          default: return k.rug('web got a change it doesn\'t know', l);
-        }
-      });
+    // Leaving what's already right alone keeps the cursor where it is.
+    function set(el, { text, value, off, ticked, attributes = [] }) {
+      if (text !== undefined && el.textContent !== text) el.textContent = text;
+      if (value !== undefined && el.value !== value) el.value = value;
+      if (off !== undefined) el.disabled = off;
+      if (ticked !== undefined) el.checked = ticked;
+      for (const [k, v] of attributes) if (v === null) el.removeAttribute(k); else el.setAttribute(k, v);
     }
+    const DO = {
+      make,
+      set: (id, to) => set(nodes.get(id), to),
+      look: (id, rules) => { nodes.get(id).className = classOf(rules); },
+      put: (id, ids, before) => { const to = nodes.get(id), next = before === 0 ? null : nodes.get(before); for (const n of ids) to.insertBefore(nodes.get(n), next); },
+      drop: (ids) => ids.forEach((n) => { nodes.get(n).remove(); nodes.delete(n); }),
+      title: (words) => { doc.title = words; },
+    };
 
     const natives = {
       // web(changes, hear): changes the page, and says who to tell when something happens on it.
       // hear gets the element's number, then what's in it now if it was typed in or ticked.
       web: [2, ([changes, f], l, k) => {
         k.jb(f, 'web', l);
-        const steps = check(changes, l, k), had = doc.activeElement, spot = had && had.selectionStart, around = [];
+        const steps = check(changes, l, k, nodes), had = doc.activeElement, spot = had && had.selectionStart, around = [];
         for (let el = had; el && el !== at; el = el.parentNode) around.push(el);
-        steps.forEach((step) => step());
+        for (const [what, ...rest] of steps) DO[what](...rest);
         hear = f;
         if (had && had !== doc.activeElement && had !== doc.body) {
           if (at.contains(had)) { had.focus(); if (typeof spot === 'number') had.setSelectionRange(spot, spot); } else {
@@ -2531,7 +2587,7 @@ return out_63;
 return null; };
 const $1$pair_up$go = (kids_59, old_60, line) => { enterCall("pair_up", line); const got = $1$pair_up$do(kids_59, old_60); leaveCall(); return got; };
 const $1$match$do = (k_91, was_92, changes_93) => { let t, r, d, u, p1, p2;
-tick(196, "129 of rejabber");
+tick(197, "129 of rejabber");
 let it_94 = was_92;
 if (eq(it_94, null, "131 of rejabber")) {
 it_94 = call(($1$Live !== undefined ? $1$Live : miss("Live", "132 of rejabber")), [($1$next_id !== undefined ? $1$next_id : miss("next_id", "132 of rejabber")), ((t = k_91) instanceof Coin && (r = t.v.$tag) !== undefined ? r : get(t, "tag", "132 of rejabber")), ((t = k_91) instanceof Coin && (r = t.v.$key) !== undefined ? r : get(t, "key", "132 of rejabber")), [], new Map([]), new Map([]), null, [], null, [], [], null, false], "132 of rejabber");
@@ -2539,7 +2595,7 @@ if ($1$next_id === undefined) notin("next_id", "133 of rejabber");
 $1$next_id = (p1 = $1$next_id, typeof p1 === 'number' && (d = p1 + 1) <= SAFE && d >= -SAFE ? d : add(p1, 1, "133 of rejabber"));
 if (ne(((t = k_91) instanceof Coin && (r = t.v.$tag) !== undefined ? r : get(t, "tag", "134 of rejabber")), "part", "134 of rejabber")) {
 set(($1$lives !== undefined ? $1$lives : miss("lives", "135 of rejabber")), N.str.run([((t = it_94) instanceof Coin && (r = t.v.$id) !== undefined ? r : get(t, "id", "135 of rejabber"))], "135 of rejabber"), it_94, "135 of rejabber");
-N.push.run([changes_93, ["make", ((t = it_94) instanceof Coin && (r = t.v.$id) !== undefined ? r : get(t, "id", "136 of rejabber")), ((t = k_91) instanceof Coin && (r = t.v.$tag) !== undefined ? r : get(t, "tag", "136 of rejabber"))]], "136 of rejabber");
+N.push.run([changes_93, ["make", ((t = it_94) instanceof Coin && (r = t.v.$id) !== undefined ? r : get(t, "id", "136 of rejabber")), ((t = k_91) instanceof Coin && (r = t.v.$tag) !== undefined ? r : get(t, "tag", "136 of rejabber")), k_91]], "136 of rejabber");
 }
 }
 if (eq(((t = k_91) instanceof Coin && (r = t.v.$tag) !== undefined ? r : get(t, "tag", "139 of rejabber")), "part", "139 of rejabber")) {

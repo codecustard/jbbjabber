@@ -1102,7 +1102,9 @@
   const NEXT = { f: 'next' }, PAPERHANDS = { f: 'paperhands' }, BTFD = { f: 'btfd' };
 
   // host: { natives: { name: [arity, fn(args, line, check)] }, modules: { name: source },
-  //   prelude: a module to load first, seed, compiler }
+  //   prelude: a module to load first, seed, compiler,
+  //   minted: called with each new coin and the lines of the calls it was made in, innermost
+  //   first. Not with a compiler. }
   function exec(prog, input, liquidity, host = {}) {
     const seed = host.seed ?? Math.floor(Math.random() * 9007199254740992);
     let roll = dice(seed);
@@ -1350,7 +1352,9 @@
     const mint = (def, env) => {
       const v = {};
       for (const p of def.params) v['$' + p] = findLocal(env, p).v;
-      return new Coin(def.type, v);
+      const coin = new Coin(def.type, v);
+      if (host.minted) host.minted(coin, callLines.slice(0, calls).reverse());
+      return coin;
     };
     const makeFunction = (def, env) => {
       def.least = def.defaults.filter((d) => !d).length;
