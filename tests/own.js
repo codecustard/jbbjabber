@@ -6,16 +6,16 @@ const here = (...p) => path.join(__dirname, '..', ...p), read = (...p) => fs.rea
 
 // A window with only what these scripts use. turn(ms) is one screen refresh.
 function window() {
-  const ears = {}, frames = [];
+  const ears = {}, frames = [], buttons = []; // buttons: every one that's made
   let now = 0;
   const on = (k, f) => (ears[k] ||= []).push(f), saved = new Map();
-  const w = { console, performance: { now: () => now }, btoa, atob, WebAssembly, FinalizationRegistry, addEventListener: on, document: { addEventListener() {}, hidden: false, createElement: () => ({ getContext: () => null, attachShadow: () => ({ append() {} }), append() {}, remove() {} }), body: { append() {} } },
-    localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) }, requestAnimationFrame: (f) => frames.push(f), cancelAnimationFrame: (n) => { if (n) frames[n - 1] = null; },
+  const w = { console, performance: { now: () => now }, btoa, atob, WebAssembly, FinalizationRegistry, addEventListener: on, document: { addEventListener() {}, hidden: false, createElement: (tag) => { const e = { getContext: () => null, attachShadow: () => ({ append() {} }), append() {}, remove() {} }; if (tag === 'button') buttons.push(e); return e; }, body: { append() {} } },
+    localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) }, requestAnimationFrame: (f) => frames.push(f), cancelAnimationFrame: (n) => { if (n) frames[n - 1] = null; },
     AudioContext: class { constructor() { throw new Error('no sound'); } } };
   w.self = w.window = w;
   vm.createContext(w);
-  for (const f of ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'js/hot.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/play.js', 'jodot/run.js', 'jodot/own.js']) vm.runInContext(read(f), w, { filename: f });
-  return Object.assign(w, { saved, turn(ms = 1000 / 60) { now += ms; for (const f of frames.splice(0)) if (f) f(now); }, key(kind, code) { for (const f of ears[kind] || []) f({ code, target: {}, preventDefault() {} }); } });
+  for (const f of ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'js/hot.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/keep.js', 'jodot/play.js', 'jodot/run.js', 'jodot/own.js']) vm.runInContext(read(f), w, { filename: f });
+  return Object.assign(w, { saved, buttons, turn(ms = 1000 / 60) { now += ms; for (const f of frames.splice(0)) if (f) f(now); }, key(kind, code) { for (const f of ears[kind] || []) f({ code, target: {}, preventDefault() {} }); } });
 }
 
 function check() {
@@ -131,5 +131,5 @@ function check() {
   test('the same mistake is said once, and the rules go on', [threw, g2.state.n], [1, 11]);
   return { passed, failed };
 }
-module.exports = { check };
+module.exports = { check, window };
 if (require.main === module) { const r = check(); console.log(r.failed.join('\n')); console.log(`${r.passed} passed, ${r.failed.length} failed`); }

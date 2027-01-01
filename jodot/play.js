@@ -5,6 +5,7 @@
 // its code, its seed, the buttons and pointer at each tick, and what load() gave it.
 // That's all a recording holds.
 (function (root) {
+  const { pack, unpack } = typeof module !== 'undefined' ? require('./keep.js') : root.jodotKeep;
   const RATE = 60, W = 320, H = 240;
   const BUTTONS = ['left', 'right', 'up', 'down', 'action'];
   const WAVES = ['square', 'saw', 'triangle', 'sine', 'noise'];
@@ -33,10 +34,12 @@
   // sound(part), hum(name, wave, pitch, volume),
   // give(name, text): text for the player to copy,
   // giveModel(name, { points, normals, colors, faces }): a 3D model to download,
+  // level(next): how loud, as { volume, muted }, to change with next; save gives false if it
+  // can't be kept for next time, and its v is ready for JSON, or null to forget k;
   // load(k), gpu(shader, inputs, px): draws and gives true, or false if it can't;
-  // loads: from a recording, instead of calling host.load;
+  // loads, lost, levels: from a recording, instead of asking the host;
   // hot: js/hot.js, for a game that swap can put new code in.
-  function play({ jbbj, compiler, code, modules, seed = Math.floor(Math.random() * 2 ** 53), host = {}, loads = null, hot = null }) {
+  function play({ jbbj, compiler, code, modules, seed = Math.floor(Math.random() * 2 ** 53), host = {}, loads = null, lost = [], levels = null, hot = null }) {
     const game = { px: null, ticks: 0,
       // With a draw_frame, how the screen got here depends on the device. So it's drawn
       // fresh from the game as it stands, and then put back.
@@ -49,7 +52,16 @@
         was.forEach((c, i) => { game.px[i] = c; });
         return h;
       } };
-    const tape = { seed, code, loads: [], inputs: [], ticks: 0 };
+    const tape = { seed, code, loads: [], lost: [], levels: [], inputs: [], ticks: 0 };
+    let level = { volume: 1, muted: false }, saves = 0, turned = 0;
+    // How loud it is can change from outside, by the player. So it's looked up once a tick, and recorded.
+    const hear = () => {
+      const now = levels ? levels.filter(([t]) => t <= game.ticks).slice(turned) : host.level ? [host.level()].map((x) => [0, x.volume, x.muted]) : [];
+      if (levels) turned += now.length;
+      for (const [, volume, muted] of now) if (volume !== level.volume || muted !== level.muted) { level = { volume, muted }; tape.levels.push([game.ticks, volume, muted]); if (levels && host.level) host.level(level); }
+    };
+    hear();
+    const turn = (next) => { level = { ...level, ...next }; if (host.level) host.level(level); return null; };
     let frame = null, drawer = null, drawing = false, later = [], input = REST, loaded = 0;
     let hums = new Set();
 
@@ -127,21 +139,26 @@
       }],
       save: [2, ([k, v], l, c) => {
         c.text(k, 'save', l);
-        if (typeof v !== 'number' && typeof v !== 'string' && typeof v !== 'boolean') c.rug('save keeps a whole num, a str or a bool', l);
-        if (host.save) host.save(k, v);
-        return null;
+        const packed = v === null ? null : pack(v, (what) => c.rug(`save can't keep ${what}`, l)), n = saves++;
+        const kept = loads ? !lost.includes(n) : !host.save || host.save(k, packed) !== false;
+        if (!kept) tape.lost.push(n);
+        return kept;
       }],
       load: [1, ([k], l, c) => {
         c.text(k, 'load', l);
         const v = loads ? loads[loaded++] ?? null : (host.load ? host.load(k) : null) ?? null;
         tape.loads.push(v);
-        return v;
+        return unpack(v, jbbj.decimal);
       }],
+      volume: [0, () => jbbj.decimal(level.volume)],
+      set_volume: [1, ([v], l, c) => turn({ volume: between(c.num(v, 'set_volume', l), 0, 1) })],
+      muted: [0, () => level.muted],
+      mute: [1, ([on], l, c) => (typeof on === 'boolean' ? turn({ muted: on }) : c.rug(`mute needs bullish or bearish, got ${c.show(on)}`, l))],
     };
 
     // draw_frame runs as often as the screen can show it, which differs between devices.
     // So nothing in it may change how the game goes, or a recording would come out different.
-    for (const k of ['every_frame', 'draw_frame', 'after', 'pressed', 'beep', 'sound', 'hum', 'give', 'give_model', 'save', 'load']) {
+    for (const k of ['every_frame', 'draw_frame', 'after', 'pressed', 'beep', 'sound', 'hum', 'give', 'give_model', 'save', 'load', 'set_volume', 'mute']) {
       const [n, f] = natives[k];
       natives[k] = [n, (args, l, c) => (drawing ? c.rug(`${k} belongs in every_frame. draw_frame is only for drawing`, l) : f(args, l, c))];
     }
@@ -161,6 +178,7 @@
       // One tick with these buttons and pointer. Gives { output, error, line, trail }.
       tick(now = REST) {
         // Whole quarters of a pixel, so a recording holds exactly what the game saw.
+        hear();
         input = { ...now, x: Math.round(now.x * 4) / 4, y: Math.round(now.y * 4) / 4 };
         const row = [input.held, input.fresh, input.x, input.y, Number(input.down)], was = tape.inputs[tape.inputs.length - 1];
         if (!was || row.some((v, i) => v !== was[i + 1])) tape.inputs.push([game.ticks, ...row]);
@@ -179,7 +197,7 @@
         return r;
       },
     });
-    const begun = tape.loads.length; // how many of them it asked for while starting
+    const begun = tape.loads.length, lostThen = [...tape.lost], levelsThen = [...tape.levels]; // how many of them it asked for while starting
     if (session.inner) {
       game.hot = {
         ...hot.watch(session, {
@@ -187,16 +205,16 @@
           drawer: { get: () => drawer, set: (f) => { drawer = f; game.draws = Boolean(f); } },
           screen: { get: () => game.px, set: (px) => { game.px = px; } },
         }),
-        rest: () => ({ later, hums, ticks: game.ticks }),
+        rest: () => ({ later, hums, ticks: game.ticks, level }),
         // What was waiting when the code began is long done. What's waiting now carries on.
         take(was, move) {
           later = was.later.map((x) => ({ at: x.at, f: move(x.f, 'after') }));
-          hums = was.hums; game.ticks = was.ticks;
+          hums = was.hums; game.ticks = was.ticks; level = was.level;
         },
-        hear(h) { host = h; loads = null; },
+        hear(h) { host = h; loads = levels = null; },
         // Everything about this game as text, and back, for the same code started the same way.
-        text: () => JSON.stringify({ seed: tape.seed, loads: tape.loads.slice(0, begun), ...hot.freeze(game.hot, later.map((x) => x.f)), times: later.map((x) => x.at), hums: [...hums], ticks: game.ticks }),
-        read(t) { const fs = hot.thaw(game.hot, t); later = t.times.map((at, i) => ({ at, f: fs[i] })); hums = new Set(t.hums); game.ticks = t.ticks; },
+        text: () => JSON.stringify({ seed: tape.seed, loads: tape.loads.slice(0, begun), lost: lostThen, levels: levelsThen, level, ...hot.freeze(game.hot, later.map((x) => x.f)), times: later.map((x) => x.at), hums: [...hums], ticks: game.ticks }),
+        read(t) { const fs = hot.thaw(game.hot, t); later = t.times.map((at, i) => ({ at, f: fs[i] })); hums = new Set(t.hums); game.ticks = t.ticks; level = t.level; },
       };
     }
     return game;
@@ -209,7 +227,7 @@
     const { hot } = given, same = was && was.hot;
     // Nothing should be heard or saved from a start that only happens behind the scenes.
     if (same) {
-      const game = play({ ...given, seed: was.tape.seed, host: { gpu: host.gpu, load: host.load } });
+      const game = play({ ...given, seed: was.tape.seed, host: { gpu: host.gpu, load: host.load, level: host.level && (() => host.level()), save: () => host.keeps !== false } });
       if (game.first.error) return { game: was, error: game.first, why: null };
       try {
         hot.carry(was.hot, game.hot, (move) => game.hot.take(was.hot.rest(), move));
@@ -226,7 +244,7 @@
 
   // A game from what game.hot.text() gave, with the same code. null if it can't be.
   function revive(text, { host = {}, ...given }) {
-    const t = JSON.parse(text), game = play({ ...given, seed: t.seed, loads: t.loads, host: { gpu: host.gpu } });
+    const t = JSON.parse(text), game = play({ ...given, seed: t.seed, loads: t.loads, lost: t.lost, levels: t.levels, host: { gpu: host.gpu } });
     if (game.first.error) return null;
     try { game.hot.read(t); } catch (e) { if (!(e instanceof given.hot.Misfit)) throw e; return null; }
     game.hot.hear(host);
@@ -256,7 +274,7 @@
     };
   }
 
-  const api = { play, swap, revive, inputs, robot, hash, BUTTONS, RATE };
+  const api = { play, swap, revive, inputs, robot, hash, BUTTONS, RATE, pack, unpack };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jodot = api;
 })(typeof self !== 'undefined' ? self : this);

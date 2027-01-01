@@ -37,6 +37,23 @@ Each time you save, the new code takes over and the game goes on. One rule decid
 
 Saves are kept apart from the finished game's.
 
+## Saves and sound
+
+```
+allin game = load("game")
+ape game == rekt jb rotate game = {"night": 1, "money": 0, "upgrades": []} bj
+```
+
+Later, `save("game", game)` keeps it, whole. [`keep/`](keep) has a small game that does this, with tests.
+
+- **`save(name, value)`** keeps numbers, text, bullish or bearish, lists and bags, with anything of those inside. Not something minted: save its parts in a bag. It keeps a copy, so changing the list later doesn't change the save.
+- **`load(name)`** gives it back, or `rekt` if there's nothing. `save(name, rekt)` forgets it.
+- **Some browsers keep nothing,** in private windows for example. Then `save` gives bearish, and the save only lasts until the page closes. Tell your player.
+- **`set_volume(0.5)`** is how loud the whole game is, from 0 to 1. **`mute(bullish)`** turns it off. `volume()` and `muted()` say how it is now. It's the player's choice, so it's remembered for next time. Set it when they press something, not each time the game starts.
+- **M** mutes a finished game, if it's on JBBJodot's own screen.
+
+If a finished game breaks, the player gets the error and a way back. When something is saved, that's **Carry on from the last save** or **Start over without saves**, in case the save is what breaks it. The old saves stay until the game saves again. To make this work, load at the start and save at good moments, like the end of a night.
+
 ## The game as one file
 
 `yap page game.jbbj` makes `game.html`, with only the game on it: no editor, nothing to install, about 280 KB. It opens straight from a folder, and works with a keyboard, a mouse or a finger. On a phone it shows buttons for the keys your game asks about.
@@ -80,6 +97,7 @@ game.play(() => {
 | `game.point(x, y, down)` | What `pointer()` gives the rules, kept to a quarter. Any scale you like |
 | `game.on("swap", f)`, `game.on("start", f)` | New code is in and everything stayed, or the game began again. Clear your effects here |
 | `game.again()` | Starts over |
+| `game.volume = 0.5`, `game.muted = true` | The whole game's sound. You can read them too. Remembered for next time |
 | `game.tick()`, `game.going`, `game.px` | For a page with a loop of its own: one turn, a 60th of a second. `tick({ held, fresh, x, y, down })` takes the input straight, one bit a button. `px` is JBBJodot's screen, and it's a new one after a swap, so don't keep it |
 
 Sound and saves work by themselves.

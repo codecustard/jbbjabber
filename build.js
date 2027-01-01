@@ -6,7 +6,7 @@ const pages = {
   learn: ['learn/index.html', 'learn/lessons.js', 'js/shader.js', 'js/jbbj.js'],
   bench: ['bench/index.html', 'bench/worker.js', 'bench/time.js', 'js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js'],
   pages: ['pages/index.html', 'js/shader.js', 'js/jbbj.js', 'js/compile.js', 'rejabber/allow.js', 'rejabber/bridge.js', 'rejabber/make.js', 'rejabber/rejabber.jbbj', 'rejabber/pieces.jbbj', 'rejabber/dates.jbbj', 'rejabber/counter.jbbj', 'rejabber/careers.jbbj', 'pages/todo.jbbj'],
-  jodot: ['jodot/index.html', 'js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/play.js', 'jodot/check.js', ...['jbbjodot', 'render', 'bags', 'moon', 'pong', 'night', 'spin', 'digits', 'pixels', 'sounds', 'tiny', 'blank'].map((f) => `jodot/${f}.jbbj`), 'torch/jbbjtorch.jbbj', 'clay/jbbj3d.jbbj', 'clay/jbbjclay.jbbj', 'clay/stall.jbbj'],
+  jodot: ['jodot/index.html', 'js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/keep.js', 'jodot/play.js', 'jodot/check.js', ...['jbbjodot', 'render', 'bags', 'moon', 'pong', 'night', 'spin', 'digits', 'pixels', 'sounds', 'tiny', 'blank'].map((f) => `jodot/${f}.jbbj`), 'torch/jbbjtorch.jbbj', 'clay/jbbj3d.jbbj', 'clay/jbbjclay.jbbj', 'clay/stall.jbbj'],
 };
 fs.rmSync(at('dist'), { recursive: true, force: true });
 for (const [name, files] of Object.entries(pages)) {

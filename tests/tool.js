@@ -34,6 +34,7 @@ every_frame(jb (dt)
 bj)`, modules = { game: GAME };
   all('plays a game', 'allin g = play("game")\ng.run(3)\ncheck("n", g.see("n"), 3)\ng.run(5, "right up")\ncheck("held", [g.see("me").x, g.see("downs")], [6, 1])\ng.run(2, ["right"])\ncheck("still held", [g.see("me").x, g.see("downs")], [8, 1])\ncheck("saved", [g.saved("best"), g.saved("no")], [10, rekt])\ng.tap("right")\ng.tap("right")\ng.tap()\ncheck("taps", g.see("downs"), 4)\ng.point(5, 6.5)\ng.run()\ncheck("pointer", g.see("at"), {"x": 5, "y": 6.5, "down": bullish})\ng.point(1, 2, bearish)\ng.run(1)\ncheck("let go", g.see("at").down, bearish)', [7, [], null], modules);
   all('held right after a tap is pressed again', 'allin g = play("game")\ng.tap("right")\ng.run(2, "right")\ncheck("a", g.see("downs"), 2)', [1, [], null], modules);
+  all('a save that is forgotten', 'allin g = play("f", 1, {"a": [1]})\ncheck("a", g.saved("a"), [1])\ng.run()\ncheck("b", g.saved("a"), rekt)\nplay("f", 1, {"a": play})', [2, [], "rugged: a game can't have saved a jb (line 5)"], { f: 'every_frame(jb (dt) save("a", rekt) bj)' });
   all('what it sees is a copy', 'allin g = play("game")\nallin few = g.see("few")\nrotate few[0] = 9\nallin me = g.see("me")\nrotate me.x = 9\ncheck("a", [g.see("few"), g.see("me").x, g.see("me").say], [wholes([1, 2]), 1, rekt])', [1, [], null], modules);
   all('two at once, seeds and saves', 'allin a = play("game")\nallin b = play("game.jbbj", 1, {"best": 7})\nallin c = play("game", 2)\na.run(3)\ncheck("a", [a.see("n"), b.see("n")], [3, 0])\ncheck("b", [a.see("best"), b.see("best")], [rekt, 7])\ncheck("c", a.see("luck") == b.see("luck") and a.see("luck") != c.see("luck"))', [3, [], null], modules);
   all('a game that breaks', 'allin g = play("game")\nbreaks("a", jb () g.run(100) bj, "game.jbbj stopped after 40 ticks. rugged: divided by zero (line 17)")\nbreaks("b", jb () g.run(100) bj, "nope")', [2, [], null], modules);
@@ -52,7 +53,7 @@ bj)`, modules = { game: GAME };
   all("the guide's game", box, [2, [], null], { box: read('jodot/three/box.jbbj') });
 
   // The ones in this repo.
-  for (const [folder, name, many] of [['jodot/three', 'box', 5], ['bytes', 'numbers', 10]]) {
+  for (const [folder, name, many] of [['jodot/three', 'box', 5], ['bytes', 'numbers', 10], ['jodot/keep', 'trucks', 9]]) {
     const modules = Object.fromEntries(fs.readdirSync(here(folder)).filter((f) => f.endsWith('.jbbj')).map((f) => [f.slice(0, -5), read(`${folder}/${f}`)]));
     all(`${folder}/${name}_test.jbbj`, modules[`${name}_test`], [many, [], null], modules);
   }

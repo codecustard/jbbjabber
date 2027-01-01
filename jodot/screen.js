@@ -21,6 +21,7 @@
       raf = requestAnimationFrame(step);
     } });
     hands.keyboard();
+    addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) run.level({ muted: !run.level().muted }); });
 
     function paint() {
       const { px } = run.game;

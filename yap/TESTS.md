@@ -68,10 +68,12 @@ check("jumps", g.see("box").y > 0.3)
 | `g.point(160, 120)` | The pointer is down there from now on. `g.point(160, 120, bearish)` lets go. `g.tap()` is what a tap also does |
 | `g.see("box")` | What a top level name in the game holds, launched or not. Minted things come as bags, so `g.see("box").x` works. It's a copy |
 | `g.saved("best")` | What the game saved |
+| `g.storage(bearish)` | From now on the game can't save, as in some browsers. `bullish` puts it back |
+| `g.sound()` | How loud it is: `{"volume": 1.0, "muted": bearish}`. `g.sound(0.5, bullish)` is the player changing it |
 | `play("box", 7, {"best": 10})` | Another seed for the random numbers, and what it finds when it loads. The seed is 1 if you don't say, so a test always goes the same way |
 
 If the game breaks, so does the test, with the tick and the game's own line.
 
-**In this repo:** [`box_test.jbbj`](../jodot/three/box_test.jbbj) tests the 3D example, and [`numbers_test.jbbj`](../bytes/numbers_test.jbbj) the small file format. What tests can use is itself a JBBJabber program, [`tests.jbbj`](tests.jbbj).
+**In this repo:** [`box_test.jbbj`](../jodot/three/box_test.jbbj) tests the 3D example, [`trucks_test.jbbj`](../jodot/keep/trucks_test.jbbj) a game with saves, and [`numbers_test.jbbj`](../bytes/numbers_test.jbbj) the small file format. What tests can use is itself a JBBJabber program, [`tests.jbbj`](tests.jbbj).
 
 **Not yet:** tests for web pages.

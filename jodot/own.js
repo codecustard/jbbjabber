@@ -46,6 +46,9 @@
         };
         raf = requestAnimationFrame(step);
       },
+      // The whole game's sound, from 0 to 1, and off or on. Remembered for next time.
+      get volume() { return run.level().volume; }, set volume(v) { run.level({ volume: v }); },
+      get muted() { return run.level().muted; }, set muted(on) { run.level({ muted: on }); },
       // 'swap': new code is in, and everything stayed. 'start': it began again.
       on(what, f) { if (!ears[what]) throw new Error(`there's no "${what}". There's swap and start`); ears[what].push(f); },
       again: run.again,

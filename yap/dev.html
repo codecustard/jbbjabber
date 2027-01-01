@@ -40,6 +40,8 @@ const slot = (name) => `yap:${name}`;
 const kept = (name) => { try { return JSON.parse(localStorage.getItem(slot(name))) || {}; } catch { return {}; } };
 let stuck = false; // your own page has a mistake that stopped it loading
 let giving = null, wrong = '', sent = null; // what's wrong with the files, and the code the page on show has
+const loud = (name) => { try { return JSON.parse(localStorage.getItem(`yap-sound:${name}`)); } catch { return null; } };
+const keeps = (() => { try { localStorage.setItem('yap?', '1'); localStorage.removeItem('yap?'); return true; } catch { return false; } })();
 let game = null, owned = 0; // its name and code, and which version of your own page is on show
 async function play(d) {
   let got;
@@ -64,7 +66,7 @@ async function showOwn(d) {
   try { html = await (await fetch('/play', { cache: 'no-store' })).text(); } catch { owned = 0; return; }
   if (owned !== d.own) return; // a newer one is on its way
   giving = game.program;
-  const boot = JSON.stringify({ program: game.program, name: game.name, kept: kept(game.name), from }).replace(/</g, '\\u003c');
+  const boot = JSON.stringify({ program: game.program, name: game.name, kept: kept(game.name), level: loud(game.name), keeps, from }).replace(/</g, '\\u003c');
   show(null, 'Your game', html.replace('/*the game*/null', () => boot));
   playing = next;
 }
@@ -111,7 +113,7 @@ addEventListener('message', (e) => {
   const from = [next, page].find((f) => f && f.contentWindow === e.source), d = e.data;
   if (!from || !d || typeof d !== 'object') return;
   if (from === playing) {
-    if (d.hello && from === next) return from.contentWindow.postMessage({ start: game.program, name: game.name, kept: kept(game.name) }, '*');
+    if (d.hello && from === next) return from.contentWindow.postMessage({ start: game.program, name: game.name, kept: kept(game.name), level: loud(game.name), keeps }, '*');
     if (d.playing && from === next) {
       if (page) page.remove();
       page = next; next = null;
@@ -128,6 +130,7 @@ addEventListener('message', (e) => {
     if (d.page && from === next) { next.remove(); next = null; playing = page; owned = 0; stuck = true; catchUp(); }
     if (d.page && wrong) return; // that one comes first
     if (d.page) d.trail = d.line ? `in ${d.file || 'your page'}, line ${d.line}` : 'in your page';
+    if (d.level) { try { localStorage.setItem(`yap-sound:${game.name}`, JSON.stringify(d.level)); } catch {} return; }
     if (stuck && d.note === '') return; // what's wrong with the page matters more
     if (typeof d.note === 'string') return d.note ? note(`Started over: ${d.note}`.slice(0, 400), true) : note('Updated');
     if (d.note === null) return said('');

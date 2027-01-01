@@ -1,0 +1,35 @@
+nfa A game with almost nothing in it but what it keeps: money, upgrades and every night so far.
+nfa Hold right to sell, press action to end the night, up to buy an upgrade, down to mute.
+fork "jbbjodot"
+
+jb nothing_yet() cashout {"night": 1, "money": 0, "upgrades": [], "nights": []} bj
+
+allin game = load("game")
+ape game == rekt jb rotate game = nothing_yet() bj
+allin tonight = 0
+allin note = ""
+
+jb end_night()
+  push(game.nights, {"night": game.night, "sold": tonight})
+  rotate game.money += tonight
+  rotate game.night += 1
+  rotate tonight = 0
+  rotate note = ""
+  ape not save("game", game) jb rotate note = "this browser won't keep your game" bj
+bj
+
+every_frame(jb (dt)
+  ape key("right") jb rotate tonight += 1 + len(game.upgrades) bj
+  ape pressed("action") jb end_night() bj
+  ape pressed("up") and game.money >= 50 jb
+    rotate game.money -= 50
+    push(game.upgrades, "bigger grill")
+  bj
+  ape pressed("down") jb mute(not muted()) bj
+
+  clear("black")
+  text($"night {game.night}", 160, 60, 18, "gold")
+  text($"{game.money} money, {tonight} tonight", 160, 110, 9, "white")
+  text($"{len(game.upgrades)} upgrades", 160, 130, 9, "white")
+  text(note, 160, 200, 9, "red")
+bj)

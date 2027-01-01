@@ -1,0 +1,35 @@
+nfa Tests for trucks.jbbj. Run them in this folder with: yap test
+allin g = play("trucks")
+
+test("two nights and an upgrade", jb ()
+  g.run(60, "right")
+  g.tap("action")
+  g.tap("up")
+  g.run(10, "right")
+  g.tap("action")
+  check("money", g.see("game").money, 30)
+  check("saved as it is", g.saved("game"), g.see("game"))
+bj)
+
+test("carries on from there", jb ()
+  allin later = play("trucks", 1, {"game": g.saved("game")})
+  check("night", later.see("game").night, 3)
+  check("upgrades", later.see("game").upgrades, ["bigger grill"])
+  check("every night", map(later.see("game").nights, jb (n) cashout n.sold bj), [60, 20])
+bj)
+
+test("a browser that keeps nothing", jb ()
+  g.storage(bearish)
+  g.tap("action")
+  check("says so", g.see("note") != "")
+  check("and goes on", g.see("game").night, 4)
+bj)
+
+test("sound", jb ()
+  g.tap("down")
+  check("off", g.sound().muted)
+  nfa The player can change it too.
+  g.sound(0.5, bearish)
+  g.tap("down")
+  check("off again, as loud as before", g.sound(), {"volume": 0.5, "muted": bullish})
+bj)

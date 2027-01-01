@@ -92,6 +92,7 @@ footer{background:#e10600;color:#fff}footer p+p{margin-top:8px}
 <script src="gpu.js"></script>
 <script src="sound.js"></script>
 <script src="glb.js"></script>
+<script src="keep.js"></script>
 <script src="play.js"></script>
 <script src="check.js"></script>
 <script src="expected.js"></script>
@@ -128,7 +129,8 @@ const REF = [
     ['sound({"wave": "sine", "from": 300, "to": 900, "secs": 0.2})', 'Any sound. Waves are square, saw, triangle, sine and noise. from slides to to. Also fade, volume and delay. Give a list of bags for a sound with parts. See Sound board.'],
     ['hum(name, wave, pitch, volume)', 'A sound that keeps going, like a river or an engine. Call it again to change it. Volume 0 stops it.'],
     ['give(name, text)', 'Shows text under the game with a Copy button, for things people make.'],
-    ['save(name, value), load(name)', 'Remembers a num, str or bool. load gives rekt if there is nothing.'],
+    ['save(name, value), load(name)', 'Remembers numbers, text, bools, lists and bags. load gives rekt if there is nothing, and saving rekt forgets it. save gives bearish if this browser keeps nothing for next time.'],
+    ['set_volume(amount), mute(on)', 'How loud the whole game is, from 0 to 1, and off or on. Remembered for next time. volume() and muted() say what it is now.'],
   ]],
   ['The engine: fork "jbbjodot"', [
     ['sprite(x, y, w, h, color)', 'Makes a box you can move and draw. Its fields are x, y, w, h, vx, vy, color and kind, which is yours to use.'],
@@ -213,7 +215,14 @@ const gpu = makeGpu(320, 240);
 const host = {
   gpu,
   load(k) { try { mem[slot(k)] ??= JSON.parse(localStorage.getItem(slot(k))); } catch {} return mem[slot(k)] ?? null; },
-  save(k, v) { mem[slot(k)] = v; try { localStorage.setItem(slot(k), JSON.stringify(v)); } catch {} },
+  save(k, v) { mem[slot(k)] = v; try { if (v === null) localStorage.removeItem(slot(k)); else localStorage.setItem(slot(k), JSON.stringify(v)); return true; } catch { return false; } },
+  // How loud this game is, for next time too.
+  level(next) {
+    const k = `jbbjodot-sound:${game}`;
+    if (next) { mem[k] = next; speaker.level(next); try { localStorage.setItem(k, JSON.stringify(next)); } catch {} }
+    if (!mem[k]) { let was = null; try { was = JSON.parse(localStorage.getItem(k)); } catch {} mem[k] = { volume: was && was.volume >= 0 && was.volume <= 1 ? was.volume : 1, muted: Boolean(was && was.muted === true) }; }
+    return mem[k];
+  },
   // A 3D model, as a file for Godot, Blender and the like.
   giveModel(name, parts) {
     const file = `${name.replace(/[^\w -]+/g, '').trim() || 'model'}.glb`, data = makeGlb(name, parts), a = $('model-file');
@@ -251,13 +260,13 @@ try { compiler.build('return 1')(); } catch { compiler = null; }
 // Starts the game, or with a recording, plays that back.
 function boot(from = null) {
   cancelAnimationFrame(raf);
-  speaker.quiet(); speaker.hold(false);
+  speaker.quiet(); speaker.hold(false); speaker.level(from ? { volume: 1, muted: false } : host.level());
   paused = false; $('pause').textContent = 'Pause'; $('log').textContent = ''; $('given').hidden = $('model').hidden = true;
   for (const k of BUTTONS) keys[k] = fresh[k] = false;
   paint();
   next = from && jodot.inputs(from);
   run = jodot.play({ jbbj, compiler, modules: src, code: from ? from.code : codeOf(), seed: from ? from.seed : undefined,
-    loads: from && from.loads, host: from ? { gpu, beep: host.beep, sound: host.sound, hum: host.hum } : host });
+    loads: from && from.loads, lost: from ? from.lost : [], levels: from && from.levels, host: from ? { gpu, level: (next) => (next ? speaker.level(next) : null), beep: host.beep, sound: host.sound, hum: host.hum } : host });
   if (!from) tape = run.tape;
   $('replay').disabled = !run.alive();
   report(run.first);
@@ -329,7 +338,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch', 'jbbj3d', 'jbbjclay'];
-const BUILT = new Set(['bytes', 'every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set(['bytes', 'every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', 'volume', 'set_volume', 'muted', 'mute', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';

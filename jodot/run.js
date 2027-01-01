@@ -8,10 +8,10 @@
 strong{flex:1 1 100%}pre,textarea{flex:1 1 100%;box-sizing:border-box;margin:0;padding:10px;max-height:200px;overflow:auto;border:0;background:#000;color:inherit;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 button,a{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#ffd60a;color:#0b0b0f;font:700 16px/44px system-ui,sans-serif;text-decoration:none;cursor:pointer}:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}`;
 
-  // name: what saves are kept under. kept: saves to begin with, when the page can't keep its
-  // own. closed(): the card at the bottom is gone. All optional: save(k, v), failed({ error,
+  // name: what saves are kept under. kept, level: saves and sound to begin with, when the page
+  // can't keep its own, and keeps: whether that lasts. closed(): the card at the bottom is gone. All optional: save(k, v), leveled(level), failed({ error,
   // trail }), noted(why), began(run, how), and hot, to make put and text work.
-  function gameRun({ name, kept = null, save = null, failed = null, noted = null, hot = null, closed = () => {}, began = () => {} }) {
+  function gameRun({ name, kept = null, level = null, keeps = true, save = null, leveled = null, failed = null, noted = null, hot = null, closed = () => {}, began = () => {} }) {
     const speaker = root.makeSound(() => new (window.AudioContext || window.webkitAudioContext)()), gpu = root.makeGpu(320, 240);
     let compiler = root.jbbjCompiler;
     try { compiler.build('return 1')(); } catch { compiler = null; } // then it runs, but slower
@@ -25,23 +25,49 @@ button,a{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#f
       const inside = card.attachShadow({ mode: 'open' }), box = make('div'), close = make('button', { textContent: 'Close' });
       close.onclick = hide;
       box.append(make('strong', { textContent: title }), ...things, close);
-      inside.append(make('style', { textContent: CARD }), box);
+      inside.append(box);
+      // Set this way, a page that only allows its own styles still takes it.
+      try { const sheet = new CSSStyleSheet(); sheet.replaceSync(CARD); inside.adoptedStyleSheets = [sheet]; } catch { inside.append(make('style', { textContent: CARD })); }
       document.body.append(card);
     }
 
     // Saves stay in this browser. If it doesn't allow that, they last as long as the page.
-    const mem = new Map(Object.entries(kept || {})), slot = (k) => `jbbjodot:${name}:${k}`;
+    const mem = new Map(Object.entries(kept || {})), slot = (k) => `jbbjodot:${name}:${k}`, loudness = `jbbjodot-sound:${name}`;
+    const stored = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }; // not allowed, or not ours
+    // Gives false if it can't be kept.
+    const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+    if (!save) keeps = store(`${loudness}?`, 1) && store(`${loudness}?`, null);
+    // How loud the whole game is. The player's choice, so it's remembered apart from the saves.
+    let sound = { volume: 1, muted: false };
+    function turn(next) {
+      const { volume, muted } = { ...sound, ...next };
+      sound = { volume: Math.max(0, Math.min(1, Number(volume) || 0)), muted: Boolean(muted) };
+      speaker.level(sound);
+      if (leveled) leveled(sound); else if (!save) store(loudness, sound);
+    }
+    { const was = level || (save ? null : stored(loudness)); if (was && typeof was === 'object') { sound = { volume: Math.max(0, Math.min(1, Number(was.volume) || 0)), muted: was.muted === true }; speaker.level(sound); } }
+    // Starting over without saves leaves them where they are until the game saves again.
+    // fresh: what it has saved since then, or null for an ordinary start.
+    let fresh = null, used = false; // used: this game has something saved
     const host = {
       gpu,
       load(k) {
-        if (!mem.has(k) && !save) try { const v = JSON.parse(localStorage.getItem(slot(k))); if (v !== null) mem.set(k, v); } catch { /* not allowed, or not ours */ }
-        return mem.get(k) ?? null;
+        if (fresh && !fresh.has(k)) return null;
+        if (!mem.has(k) && !save) mem.set(k, stored(slot(k)));
+        const v = mem.get(k) ?? null;
+        if (v !== null) used = true;
+        return v;
       },
       save(k, v) {
         mem.set(k, v);
-        if (save) save(k, v);
-        else try { localStorage.setItem(slot(k), JSON.stringify(v)); } catch { /* not allowed, or full */ }
+        if (fresh) fresh.add(k);
+        if (v !== null) used = true;
+        if (!save) return store(slot(k), v);
+        save(k, v);
+        return keeps;
       },
+      keeps,
+      level(next) { if (next) turn(next); return sound; },
       beep: (...a) => speaker.beep(...a), sound: (p) => speaker.sound(p), hum: (...a) => speaker.hum(...a),
       give(title, text) {
         const copy = make('button', { textContent: 'Copy' }), box = make('textarea', { value: text, readOnly: true });
@@ -66,7 +92,7 @@ button,a{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#f
     const given = () => ({ jbbj, compiler, hot, host, ...now });
     // how: 'start' from the beginning, or 'swap' with things kept.
     function enter(next, how) { run = next; stopped = false; began(run, how); return run.first.error && how === 'start' ? stop(run.first) : true; }
-    function begin() { speaker.quiet(); hide(); return enter(play(given()), 'start'); }
+    function begin(clean = false) { fresh = clean ? new Set() : null; speaker.quiet(); hide(); return enter(play(given()), 'start'); }
     // Goes on with what swap gave.
     function take(r) { if (r.why) speaker.quiet(); return enter(r.game, r.why ? 'start' : 'swap'); }
     // Gives false, so the one who ran into it knows that turn is over.
@@ -82,14 +108,14 @@ button,a{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#f
       stopped = true;
       speaker.quiet();
       if (failed) { failed({ error: r.error, trail }); return false; }
-      const again = make('button', { textContent: 'Start over' });
-      again.onclick = begin;
-      show('The game stopped', make('pre', { textContent: [r.error, trail].filter(Boolean).join('\n') }), again);
+      const start = (words, clean) => { const b = make('button', { textContent: words }); b.onclick = () => begin(clean); return b; };
+      // What it saved could be what breaks it, so there's a way to start without.
+      show('The game stopped', make('pre', { textContent: [r.error, trail].filter(Boolean).join('\n') }), ...(used ? [start('Carry on from the last save', false), start('Start over without saves', true)] : [start('Start over', false)]));
       return false;
     }
 
     return {
-      speaker,
+      speaker, level: host.level,
       get game() { return run; },
       get going() { return Boolean(run) && !stopped && run.alive(); },
       // Starts this code, { code, modules }, or carries on from what text gave.

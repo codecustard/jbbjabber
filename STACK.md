@@ -2,7 +2,7 @@
 
 Everything it takes to learn, build, ship and run software, and where each piece stands in JBBJabber. Pick something and build it.
 
-Checked against version 0.16, January 1, 2027.
+Checked against version 0.17, January 1, 2027.
 
 ## How to pick one
 
@@ -188,6 +188,7 @@ Not planned for now: replays of what people did, experiments, and surveys. Turni
 | G14 | Changing a game while it plays | Hot reload | Have | | `yap dev game.jbbj`, see [`jodot/README.md`](jodot/README.md) |
 | G15 | A game as one file | itch.io builds | Have | | `yap page game.jbbj`. Always 320 by 240 |
 | G16 | A page that draws a game its own way | | Have | | `--page mine.html`, with a three.js example in `jodot/three/` |
+| G17 | Saves and sound settings | | Have | | Lists and bags, and it says when the browser keeps nothing. See [`jodot/README.md`](jodot/README.md#saves-and-sound) |
 
 ## M. Machine learning and AI
 

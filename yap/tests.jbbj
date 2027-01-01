@@ -41,7 +41,9 @@ nfa   tap(keys)          one tick with these pressed
 nfa   point(x, y, down)  where the pointer is from now on
 nfa   see(name)          what a top level name in the game holds. Minted things come as bags
 nfa   saved(name)        what the game saved, or rekt
-mint Game(run, tap, point, see, saved)
+nfa   storage(works)     bearish: from now on nothing can be saved, as in some browsers
+nfa   sound(volume, muted)  the player changes the sound. Gives how it is now
+mint Game(run, tap, point, see, saved, storage, sound)
 
 nfa Starts name.jbbj. The same seed always gives the same random numbers. saves is what it
 nfa finds when it loads.
@@ -52,5 +54,7 @@ launch jb play(name, seed = 1, saves = {})
     jb (keys = "action") run_game(id, 1, keys, bullish) bj,
     jb (x, y, down = bullish) point_game(id, x, y, down) bj,
     jb (name) cashout see_game(id, name) bj,
-    jb (name) cashout saved_game(id, name) bj)
+    jb (name) cashout saved_game(id, name) bj,
+    jb (works) storage_game(id, works) bj,
+    jb (volume = rekt, muted = rekt) cashout sound_game(id, volume, muted) bj)
 bj

@@ -5,7 +5,7 @@ const crypto = require('crypto'), path = require('path'), { read } = require('..
 const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), hot = require('../js/hot.js'), { play } = require('./play.js'), { slim, head } = require('../rejabber/make.js'), { inside, asScript, Missing } = require('./inside.js');
 
 const LIBRARY = Object.fromEntries(['jodot/render', 'jodot/jbbjodot', 'torch/jbbjtorch', 'clay/jbbj3d', 'clay/jbbjclay'].map((f) => [f.split('/')[1], read(`${f}.jbbj`)]));
-const SCRIPTS = ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'js/hot.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/play.js', 'jodot/run.js', 'jodot/screen.js'].map(read);
+const SCRIPTS = ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'js/hot.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/keep.js', 'jodot/play.js', 'jodot/run.js', 'jodot/screen.js'].map(read);
 const CSS = `html,body{height:100%;margin:0;background:#000;color:#fffdf5;overflow:hidden;font:16px/1.5 system-ui,sans-serif}
 main{position:fixed;inset:0;display:grid;place-items:center;touch-action:none}
 canvas{display:block;width:min(100vw,100vh*4/3);width:min(100vw,100dvh*4/3);aspect-ratio:4/3;image-rendering:pixelated;touch-action:none;outline:0}
@@ -63,9 +63,9 @@ const waiting = () => page({ title: 'Your game' }, `const tell = (x) => parent.p
 let game = null;
 addEventListener('message', (e) => {
   if (e.source !== parent) return;
-  const { start, put, key, name, kept } = e.data;
+  const { start, put, key, name, kept, level, keeps } = e.data;
   if (start) {
-    game = gamePage({ at: document.getElementById('game'), name, kept, hot: jbbjHot, save: (k, v) => tell({ save: [k, v] }), failed: tell, noted: (why) => tell({ note: why || '' }) });
+    game = gamePage({ at: document.getElementById('game'), name, kept, level, keeps, hot: jbbjHot, save: (k, v) => tell({ save: [k, v] }), leveled: (x) => tell({ level: x }), failed: tell, noted: (why) => tell({ note: why || '' }) });
     game.start(start);
     tell({ playing: true });
   } else if (put) game.put(put);
@@ -90,7 +90,7 @@ const WAIT = '/*the game*/null';
 const ownWaiting = (text, file, outside) => inside(text, path.dirname(file), `<meta charset="utf-8">${script(`${OWN}
 function begin(boot) {
   const tell = (x) => parent.postMessage(x, '*');
-  const own = ownPage({ ...boot, save: (k, v) => tell({ save: [k, v] }), failed: tell, noted: (why) => tell({ note: why || '' }) });
+  const own = ownPage({ ...boot, save: (k, v) => tell({ save: [k, v] }), leveled: (x) => tell({ level: x }), failed: tell, noted: (why) => tell({ note: why || '' }) });
   addEventListener('message', (e) => {
     if (e.source !== parent) return;
     if (e.data.put) own.put(e.data.put);
