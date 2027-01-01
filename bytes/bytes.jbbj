@@ -1,0 +1,81 @@
+nfa Small tools for bytes: reading through them, and turning them into text and back.
+
+allin DIGITS = chars("0123456789abcdef")
+launch jb hex(data: bytes): str
+  allin out = []
+  airdrop x in data jb push(out, DIGITS[x >> 4]); push(out, DIGITS[x & 15]) bj
+  cashout join(out, "")
+bj
+launch jb from_hex(text: str): bytes
+  allin cs = chars(lower(text))
+  dyor len(cs) % 2 == 0, "hex needs two letters for each byte"
+  allin out = bytes(len(cs) // 2)
+  airdrop i in len(cs) jb
+    allin n = find("0123456789abcdef", cs[i])
+    dyor n != rekt, $"'{cs[i]}' isn't hex"
+    rotate out[i // 2] = out[i // 2] << 4 | n
+  bj
+  cashout out
+bj
+
+nfa Bytes as text, the other way around from bytes("gm"). Stops if they aren't UTF-8.
+launch jb text(data: bytes): str
+  allin out = []
+  allin i = 0
+  hodl i < len(data) jb
+    allin x = data[i]
+    allin more = 0
+    ape x >= 240 jb rotate more = 3 bj fade ape x >= 224 jb rotate more = 2 bj fade ape x >= 192 jb rotate more = 1 bj
+    dyor (x < 128 or more > 0) and x < 245 and i + more < len(data), "these bytes aren't text"
+    allin n = x
+    ape more > 0 jb rotate n = x & (64 >> more) - 1 bj
+    airdrop j in more jb
+      allin y = data[i + j + 1]
+      dyor y >> 6 == 2, "these bytes aren't text"
+      rotate n = n << 6 | y & 63
+    bj
+    nfa Written longer than it has to be, or a number that isn't a letter.
+    dyor n >= [0, 128, 2048, 65536][more] and n <= 1114111 and n >> 11 != 27, "these bytes aren't text"
+    push(out, chr(n))
+    rotate i += more + 1
+  bj
+  cashout join(out, "")
+bj
+
+nfa Reads from the front, and remembers where it is. Anything past the end is an error, so
+nfa bytes from a stranger are safe to read.
+launch mint Reader(data: bytes, at: whole = 0)
+launch jb left(r: Reader): whole cashout len(r.data) - r.at bj
+launch jb next(r: Reader): whole
+  dyor r.at < len(r.data), "the bytes stop too early"
+  rotate r.at += 1
+  cashout r.data[r.at - 1]
+bj
+launch jb take(r: Reader, n: whole): bytes
+  dyor n >= 0 and n <= left(r), "the bytes stop too early"
+  rotate r.at += n
+  cashout slice(r.data, r.at - n, r.at)
+bj
+
+nfa A number in as few bytes as it needs: 7 bits in each, smallest first, and the top bit
+nfa says there's more.
+launch jb next_number(r: Reader): whole
+  allin n = 0
+  airdrop i in 8 jb
+    allin x = next(r)
+    dyor i < 7 or x < 16, "a number is too big"
+    rotate n = n | (x & 127) << 7 * i
+    ape x < 128 jb cashout n bj
+  bj
+  dyor bearish, "a number is too big"
+  cashout 0
+bj
+launch jb add_number(out: list, n: whole)
+  dyor n >= 0, "only numbers from 0 up"
+  hodl n > 127 jb push(out, n & 127 | 128); rotate n >>= 7 bj
+  push(out, n)
+bj
+
+nfa The same for numbers below zero too: 0, -1, 1, -2, 2 become 0, 1, 2, 3, 4.
+launch jb next_signed(r: Reader): whole allin n = next_number(r); cashout n >> 1 ^ -(n & 1) bj
+launch jb add_signed(out: list, n: whole) ape n < 0 jb add_number(out, -n * 2 - 1) bj fade jb add_number(out, n * 2) bj bj

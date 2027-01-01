@@ -175,6 +175,8 @@ const REF = [
     ['fixed(3.14159, 2)', 'Text with a set number of digits: 3.14.'],
     ['jb f(a: whole): decimal', 'Hints. They catch mistakes and make maths faster. whole, decimal, str, bool, list, bag, or a minted type.'],
     ['wholes(100), decimals(100)', 'Fixed-length lists of numbers that take less memory.'],
+    ['bytes(100), bytes("gm")', 'The same for numbers from 0 to 255.'],
+    ['a & b, a | b, a ^ b, ~a, a << 1, a >> 1', 'Bits: and, or, only one of them, turned around, shift up, shift down.'],
     ['jb f(a, b = 2) ... bj', 'Arguments can have defaults.'],
     ['coin.x', 'Reads a field, or a bag key.'],
     ['coinflip(1, 6)', 'A random whole number from 1 to 6.'],
@@ -327,7 +329,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch', 'jbbj3d', 'jbbjclay'];
-const BUILT = new Set(['every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set(['bytes', 'every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';

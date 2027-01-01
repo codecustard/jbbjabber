@@ -14,7 +14,7 @@ module {
   let maxNesting = 60;
   func isType(name : Text) : Bool {
     switch name {
-      case ("num" or "str" or "bool" or "list" or "bag" or "jb" or "fork" or "wholes" or "decimals" or "whole" or "decimal") true;
+      case ("num" or "str" or "bool" or "list" or "bag" or "jb" or "fork" or "wholes" or "decimals" or "bytes" or "whole" or "decimal") true;
       case _ false;
     };
   };
@@ -106,7 +106,7 @@ module {
     };
     func compare() : ?Expr {
       do ? {
-        let a = sum()!;
+        let a = bits(0)!;
         let op : ?Ast.Op = switch (peek()) {
           case (#sym "==") ?#eq;
           case (#sym "!=") ?#ne;
@@ -121,9 +121,30 @@ module {
           case (?o) {
             let l = line();
             next();
-            make(#bin(o, a, sum()!), l);
+            make(#bin(o, a, bits(0)!), l);
           };
         };
+      };
+    };
+    // | then ^ then & then the shifts, each holding tighter than the one before.
+    func bits(level : Nat) : ?Expr {
+      if (level == 4) return sum();
+      do ? {
+        var a = bits(level + 1)!;
+        label go loop {
+          let op : Ast.Op = switch (level, peek()) {
+            case (0, #sym "|") #bor;
+            case (1, #sym "^") #bxor;
+            case (2, #sym "&") #band;
+            case (3, #sym "<<") #shl;
+            case (3, #sym ">>") #shr;
+            case _ break go;
+          };
+          let l = line();
+          next();
+          a := make(#bin(op, a, bits(level + 1)!), l);
+        };
+        a;
       };
     };
     func sum() : ?Expr {
@@ -164,6 +185,9 @@ module {
       let l = line();
       if (accept(#sym "-")) {
         do ? { make(#neg(nested(unary)!), l) };
+      } else if (accept(#sym "~")) {
+        // ~x turns every bit around, the same as x ^ -1.
+        do ? { make(#bin(#bxor, nested(unary)!, make(#lit(#num(-1)), l)), l) };
       } else postfix();
     };
     func postfix() : ?Expr {
@@ -376,6 +400,11 @@ module {
               case (#sym "/=") ?#div;
               case (#sym "//=") ?#whole;
               case (#sym "%=") ?#mod;
+              case (#sym "&=") ?#band;
+              case (#sym "|=") ?#bor;
+              case (#sym "^=") ?#bxor;
+              case (#sym "<<=") ?#shl;
+              case (#sym ">>=") ?#shr;
               case _ null;
             };
             if (op == null) expect(#sym "=")! else next();

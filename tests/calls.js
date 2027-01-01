@@ -3,8 +3,8 @@
 // node tests/calls.js 20000    for more of them
 const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js');
 const VALUES = ['0', '3', '-2', '0.0', '2.0', '-0.0', '0.5', '-7.25', '9007199254740991', '9007199254740993', '123456789012345678901234567890', '1.5 * 100000000000000000000000000', 'bullish', 'bearish', 'rekt',
-  '"gm"', '""', '"a longer piece of text"', '[1, 2]', '{"x": 1}', 'wholes(2)', 'decimals(2)', 'Dot(1, 2)', 'Dot(1.5, 2, 9)', 'Loose(1, 2)', 'jb (q) cashout q bj'];
-const TYPES = ['decimal', 'whole', 'bool', 'str', 'num', 'list', 'bag', 'wholes', 'decimals', 'Dot', ''];
+  '"gm"', '""', '"a longer piece of text"', '[1, 2]', '{"x": 1}', 'wholes(2)', 'decimals(2)', 'bytes(2)', 'bytes("gm")', 'Dot(1, 2)', 'Dot(1.5, 2, 9)', 'Loose(1, 2)', 'jb (q) cashout q bj'];
+const TYPES = ['decimal', 'whole', 'bool', 'str', 'num', 'list', 'bag', 'wholes', 'decimals', 'bytes', 'Dot', ''];
 
 function program(pick) {
   const hint = () => { const t = pick(TYPES); return t && `: ${t}`; }, v = () => (pick([0, 1]) ? pick(VALUES) : `vals[${pick([0, 1, 2, 3])}]`);

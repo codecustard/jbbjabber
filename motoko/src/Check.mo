@@ -233,6 +233,7 @@ module {
           case (#whole) if wholes ?#whole else rug("// only divides whole numbers. Use / for decimals", l);
           case (#add or #sub or #mul or #mod) ?(if wholes #whole else #decimal);
           case (#div) ?#decimal;
+          case (#band or #bor or #bxor or #shl or #shr) rug("a shader can't work on bits", l);
           case _ ?#bool;
         };
       };
@@ -388,19 +389,21 @@ module {
         case _ tag a == tag b;
       };
     };
-    func tag(t : Ty) : Nat { switch t { case (#none) 0; case (#any) 1; case (#whole) 2; case (#small) 3; case (#decimal) 4; case (#bool) 5; case (#wholes) 6; case (#decimals) 7; case (#coin _) 8 } };
+    func tag(t : Ty) : Nat { switch t { case (#none) 0; case (#any) 1; case (#whole) 2; case (#small) 3; case (#decimal) 4; case (#bool) 5; case (#wholes) 6; case (#decimals) 7; case (#coin _) 8; case (#bytes) 9 } };
     func isWhole(t : Ty) : Bool { switch t { case (#whole or #small) true; case _ false } };
     func isNumber(t : Ty) : Bool { switch t { case (#whole or #small or #decimal) true; case _ false } };
     func known(w : ?Ast.Want) : Ty {
-      switch w { case (?#whole) #whole; case (?#decimal) #decimal; case (?#bool) #bool; case (?#wholes) #wholes; case (?#decimals) #decimals; case (?#coin k) #coin k; case _ #any };
+      switch w { case (?#whole) #whole; case (?#decimal) #decimal; case (?#bool) #bool; case (?#wholes) #wholes; case (?#decimals) #decimals; case (?#bytes) #bytes; case (?#coin k) #coin k; case _ #any };
     };
     func mathType(op : Ast.Op, a : Ty, b : Ty) : Ty {
       if (op == #div) return #decimal;
       if (not (isNumber a and isNumber b)) return #any;
+      if (isBits op and (same(a, #decimal) or same(b, #decimal))) return #any;
       if (op != #whole and (same(a, #decimal) or same(b, #decimal))) return #decimal;
       if (same(a, #whole) or same(b, #whole)) #whole else #any;
     };
-    func isMaths(op : Ast.Op) : Bool { switch op { case (#add or #sub or #mul or #div or #whole or #mod) true; case _ false } };
+    func isBits(op : Ast.Op) : Bool { switch op { case (#band or #bor or #bxor or #shl or #shr) true; case _ false } };
+    func isMaths(op : Ast.Op) : Bool { switch op { case (#add or #sub or #mul or #div or #whole or #mod) true; case _ isBits op } };
     func join(v : Ast.Var, t : Ty) {
       if (some(v.hint) or same(v.t, #any)) return;
       let was = v.t;
@@ -422,6 +425,7 @@ module {
         case "bag" return ??#bag;
         case "wholes" return ??#wholes;
         case "decimals" return ??#decimals;
+        case "bytes" return ??#bytes;
         case _ {};
       };
       let near = List.empty<Ast.Def>();
@@ -439,7 +443,7 @@ module {
       var found = List.filter<Ast.Def>(own, func d = d.name == name);
       if (List.isEmpty found) found := List.filter<Ast.Def>(near, func d = d.name == name);
       if (List.isEmpty found) {
-        let names = List.fromArray<Text>(if (of_ == null) ["whole", "decimal", "num", "str", "bool", "list", "bag", "wholes", "decimals"] else []);
+        let names = List.fromArray<Text>(if (of_ == null) ["whole", "decimal", "num", "str", "bool", "list", "bag", "wholes", "decimals", "bytes"] else []);
         for (d in List.values near) List.add(names, d.name);
         return rug("there's no type called '" # name # "'" # suggest(name, List.toArray names), line);
       };
@@ -498,7 +502,7 @@ module {
             switch (typeOf(meaning(x, sc)), a, q.e) {
               case (?t, _, _) t;
               case (_, #decimals, _) #decimal;
-              case (_, #wholes, _) #small;
+              case (_, #wholes or #bytes, _) #small;
               case (_, #coin k, #lit(#str(name, _))) {
                 var t : Ty = #any;
                 if (k.wants.size() > 0) for (i in k.fields.keys()) if (k.fields[i] == name) t := known(k.wants[i]);
@@ -519,6 +523,7 @@ module {
               case "len" #small;
               case "wholes" #wholes;
               case "decimals" #decimals;
+              case "bytes" #bytes;
               case ("sqrt" or "sin" or "cos" or "exp" or "log" or "atan2" or "random") #decimal;
               case "abs" if (isNumber(List.at(ts, 0))) List.at(ts, 0) else #any;
               case ("min" or "max") if (isNumber(List.at(ts, 0)) and same(List.at(ts, 0), List.at(ts, 1))) List.at(ts, 0) else #any;
@@ -584,7 +589,7 @@ module {
           case (#airdrop(name, xs, body)) {
             let t = type_(xs, sc)!;
             let v = variable(st, null)!;
-            join(v, if (isWhole t) t else if (same(t, #decimals)) #decimal else if (same(t, #wholes)) #small else #any);
+            join(v, if (isWhole t) t else if (same(t, #decimals)) #decimal else if (same(t, #wholes) or same(t, #bytes)) #small else #any);
             block(body, ?{ name; v; next = sc }, false)!;
           };
           case (#degen(body, name, rescue)) { block(body, sc, false)!; block(rescue, ?{ name; v = { hint = null; var t = #any }; next = sc }, false)! };

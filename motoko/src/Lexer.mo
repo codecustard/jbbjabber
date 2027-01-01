@@ -179,7 +179,12 @@ module {
               add(#sym(if more "//=" else "//"));
               i += if more 3 else 2;
             };
-            case ("==" or "!=" or "<=" or ">=" or "+=" or "-=" or "*=" or "/=" or "%=") {
+            case ("<<" or ">>") {
+              let more = at(i + 2, '=');
+              add(#sym(if more two # "=" else two));
+              i += if more 3 else 2;
+            };
+            case ("&=" or "|=" or "^=" or "==" or "!=" or "<=" or ">=" or "+=" or "-=" or "*=" or "/=" or "%=") {
               add(#sym two);
               i += 2;
             };
@@ -187,7 +192,7 @@ module {
               switch c {
                 case ('(' or '[' or '{') { List.add(nest, #paren) };
                 case (')' or ']' or '}') { if (inParen()) ignore List.removeLast(nest) };
-                case ('+' or '-' or '*' or '/' or '%' or '<' or '>' or '=' or ',' or ':' or '.') {};
+                case ('+' or '-' or '*' or '/' or '%' or '<' or '>' or '=' or ',' or ':' or '.' or '&' or '|' or '^' or '~') {};
                 case _ return bad("no idea what '" # Char.toText(c) # "' is");
               };
               add(#sym(Char.toText c));

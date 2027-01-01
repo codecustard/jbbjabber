@@ -13,7 +13,7 @@ function program(rnd) {
   // Each function gets one of a few habits, so types often work out and sometimes don't.
   const funcs = [], tops = ['A', 'B', 'C', 'F', 'W', 'D'];
   const expr = (d, vars) => (d <= 0 ? (rnd(25) ? pick([() => pick(vars), () => pick(vars), NUMBER])() : ODD()) : pick([
-    () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*', '*', '/', '//', '%'])} ${expr(d - 1, vars)})`, () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*'])} ${expr(0, vars)})`,
+    () => `(${expr(d - 1, vars)} ${pick(['&', '|', '^', '<<', '>>'])} ${pick([expr(d - 1, vars), '1', '7', '33'])})`, () => `~${expr(d - 1, vars)}`, () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*', '*', '/', '//', '%'])} ${expr(d - 1, vars)})`, () => `(${expr(d - 1, vars)} ${pick(['+', '-', '*'])} ${expr(0, vars)})`,
     () => `-${expr(0, vars)}`, () => `${pick(['floor', 'round', 'abs', 'sqrt', 'str'])}(${expr(d - 1, vars)})`, () => `${pick(['min', 'max'])}(${expr(d - 1, vars)}, ${expr(0, vars)})`,
     () => `${pick(['W', 'D'])}[${place(vars)}]`, () => `len(${pick(['W', 'D', '"abc"'])})`, () => call(d, vars), () => call(d, vars), () => expr(0, vars),
     () => pick(['m.area(' + expr(0, vars) + ')', 'm.bump(' + expr(0, vars) + ')', 'm.SIZE', 'm.total', 'm.sum(W)', 'm.sum(D)'])])());
@@ -26,7 +26,7 @@ function program(rnd) {
     const change = () => pick(own.filter((v) => !/^i/.test(v)));
     return Array.from({ length: 1 + rnd(3) }, () => pick([
       () => { const n = pick(['x', 'y', 'v']) + ++id, s = `allin ${n} = ${expr(1 + rnd(2), own)}`; own = [...own, n, n]; mine.add(n); return s; },
-      () => `rotate ${change()} ${pick(['=', '+=', '-=', '*=', '/=', '//=', '%='])} ${expr(rnd(2), own)}`, () => `rotate ${change()} ${pick(['+=', '*='])} ${expr(0, own)}`,
+      () => `rotate ${change()} ${pick(['=', '+=', '-=', '*=', '/=', '//=', '%=', '&=', '|=', '^=', '<<=', '>>='])} ${expr(rnd(2), own)}`, () => `rotate ${change()} ${pick(['+=', '*='])} ${expr(0, own)}`,
       () => `rotate ${pick(['W', 'D'])}[${place(own)}] ${pick(['=', '+=', '*='])} ${expr(1, own)}`,
       () => (d ? `ape ${cond(own)} jb\n${block(d - 1, own, loop, inside)}\nbj${rnd(2) ? ` fade jb\n${block(d - 1, own, loop, inside)}\nbj` : ''}` : `shill ${expr(1, own)}`),
       () => { if (!d) return `shill ${expr(0, own)}`; const n = `i${++id}`; return `airdrop ${n} in ${pick(['3', '4', '2', 'W', 'D', 'len(W)', expr(0, own)])} jb\n${block(d - 1, [...own, n, n], true, inside)}\nbj`; },
@@ -60,7 +60,7 @@ function numbers(rnd) {
   let id = 0;
   const big = () => pick(['1', '2', '3', '5', '7', '1000', '65537', '94906267', '3037000500', '4503599627370496', '9007199254740991']);
   const kinds = ['a', 'b', 'x', 'xs', 'ds'], first = [];
-  const whole = (vars, d) => (d <= 0 ? pick([...vars, ...vars, big(), 'K']) : pick([() => `(${whole(vars, d - 1)} ${pick(['+', '-', '*', '*', '//', '%'])} ${whole(vars, d - 1)})`, () => `xs[${pick(['0', '1', '2', 'i', '3'])}]`, () => whole(vars, 0), () => `abs(${whole(vars, d - 1)})`,
+  const whole = (vars, d) => (d <= 0 ? pick([...vars, ...vars, big(), 'K']) : pick([() => `(${whole(vars, d - 1)} ${pick(['&', '|', '^', '<<', '>>'])} ${pick([whole(vars, d - 1), '1', '5', '255', '40'])})`, () => `~${whole(vars, d - 1)}`, () => `(${whole(vars, d - 1)} ${pick(['+', '-', '*', '*', '//', '%'])} ${whole(vars, d - 1)})`, () => `xs[${pick(['0', '1', '2', 'i', '3'])}]`, () => whole(vars, 0), () => `abs(${whole(vars, d - 1)})`,
     () => `${pick(['min', 'max'])}(${whole(vars, 0)}, ${whole(vars, 0)})`, () => 'len(ds)', () => (first.length ? `${pick(first)}(${whole(vars, 0)}, ${whole(vars, 0)}, x, xs, ds)` : whole(vars, 0))])());
   const dec = (vars, d) => (d <= 0 ? pick(['x', 'x', 'G', '0.5', '1.5', '100000000000000000000.0']) : pick([() => `(${dec(vars, d - 1)} ${pick(['+', '-', '*', '/', '%'])} ${pick([dec, whole])(vars, d - 1)})`, () => `ds[${pick(['0', '1', '2', 'i', '4'])}]`, () => `(${whole(vars, d - 1)} / ${whole(vars, 0)})`, () => `sqrt(${dec(vars, d - 1)})`, () => dec(vars, 0)])());
   const func = (name, ret) => {
@@ -112,7 +112,7 @@ function check(n = 400, seed = 1) {
   let liquidity;
   const run = (code, how, fast) => { const r = jbbj.start(code, { modules: { mod: MODULE }, compiler: how, fast, liquidity, seed: 1 }); return { ...r, text: JSON.stringify([r.output, r.error, r.trail]) }; };
   // The traps, each with plenty of steps and with few, then the random ones.
-  const codes = [...TRAPS.map((t) => [t, 200000]), ...TRAPS.map((t) => [t, 700]), ...TRAPS.map((t) => [t, 90]), ...Array.from({ length: n }, (_, i) => [(i % 2 ? program : numbers)(rnd), 20000])];
+  const codes = [...TRAPS.map((t) => [t, 200000]), ...TRAPS.map((t) => [t, 700]), ...TRAPS.map((t) => [t, 90]), ...Array.from({ length: n }, (_, i) => [(rnd(2) ? (c) => c : (c) => c.replaceAll('wholes', 'bytes'))((i % 2 ? program : numbers)(rnd)), 20000])];
   for (const [i, [code, steps]] of codes.entries()) {
     liquidity = steps;
     let want, js, fast;

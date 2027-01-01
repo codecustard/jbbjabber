@@ -5,9 +5,13 @@ import Int "mo:core/Int";
 import List "mo:core/List";
 import Map "mo:core/Map";
 import Nat "mo:core/Nat";
+import Int64 "mo:core/Int64";
 import Nat32 "mo:core/Nat32";
+import Nat64 "mo:core/Nat64";
+import Nat8 "mo:core/Nat8";
 import Order "mo:core/Order";
 import Text "mo:core/Text";
+import Blob "mo:core/Blob";
 import VarArray "mo:core/VarArray";
 import Ast "Ast";
 import Check "Check";
@@ -70,6 +74,7 @@ module {
       case (#bag _) "bag";
       case (#wholes _) "wholes";
       case (#decimals _) "decimals";
+      case (#bytes _) "bytes";
       case (#coin c) c.kind.name;
       case (#fork _) "fork";
       case (#jb _ or #native _) "jb";
@@ -86,6 +91,7 @@ module {
       case (#bag) "a bag";
       case (#wholes) "a wholes list";
       case (#decimals) "a decimals list";
+      case (#bytes) "a bytes list";
       case (#coin k) "a " # k.name;
     };
   };
@@ -166,6 +172,7 @@ module {
           case (#list { xs }) several<Value>(List.values xs, "[", "]", func x = go(x, true, d + 1));
           case (#wholes { a }) several<Int>(a.values(), "[", "]", func x = go(#num x, true, d + 1));
           case (#decimals { a }) several<Float>(a.values(), "[", "]", func x = go(#dec x, true, d + 1));
+          case (#bytes { a }) several<Nat8>(a.values(), "[", "]", func x = go(#num(Nat8.toNat x), true, d + 1));
           case (#bag { m }) several<(Text, Value)>(Map.entries m, "{", "}", func((k, x)) = k # ": " # go(x, true, d + 1));
           case (#coin c) several<Nat>(c.v.keys(), c.kind.name # "{", "}", func i = c.kind.fields[i] # ": " # go(c.v[i], true, d + 1));
         };
@@ -262,6 +269,7 @@ module {
         case (?#bag, #bag _) return ?v;
         case (?#wholes, #wholes _) return ?v;
         case (?#decimals, #decimals _) return ?v;
+        case (?#bytes, #bytes _) return ?v;
         case (?#coin k, #coin c) if (c.kind.id == k.id) return ?v;
         case _ {};
       };
@@ -286,8 +294,52 @@ module {
         case _ #equal;
       };
     };
+    // A whole number is as many bits as it needs, with a negative one's going on forever as
+    // ones. Small ones fit in the 64 bits the machine has. Bigger ones get 320, a piece at a time.
+    func bitwise(op : Ast.Op, x : Int, y : Int) : Int {
+      let few : Int = 4_611_686_018_427_387_904;
+      if (x < few and y < few and x > -few and y > -few) {
+        let p = Int64.fromInt x;
+        let q = Int64.fromInt y;
+        return Int64.toInt(switch op { case (#band) p & q; case (#bor) p | q; case _ p ^ q });
+      };
+      let all : Nat = 2 ** 320;
+      func bitsOf(n : Int) : Nat { if (n < 0) Int.abs(n + all) else Int.abs n };
+      var p = bitsOf x;
+      var q = bitsOf y;
+      var n = 0;
+      var place = 1;
+      for (_ in Nat.range(0, 5)) {
+        let c = Nat64.fromNat(p % 18_446_744_073_709_551_616);
+        let d = Nat64.fromNat(q % 18_446_744_073_709_551_616);
+        n += place * Nat64.toNat(switch op { case (#band) c & d; case (#bor) c | d; case _ c ^ d });
+        p /= 18_446_744_073_709_551_616;
+        q /= 18_446_744_073_709_551_616;
+        place *= 18_446_744_073_709_551_616;
+      };
+      if (n >= all / 2) (n : Int) - all else n;
+    };
+    func isShift(op : Ast.Op) : Bool { op == #shl or op == #shr };
+    // The same as binary when a hint says the answer stays a whole number that fits.
+    func hinted(op : Ast.Op, a : Value, b : Value, line : Line) : ?Value {
+      switch (op, a, b) {
+        case (#shl, #num x, #num y) if (x != 0 and y > 53 and y <= 256) return rug("number too bullish for a whole", line);
+        case _ {};
+      };
+      do ? { within(binary(op, a, b, line)!, line)! };
+    };
     func arith(op : Ast.Op, a : Value, b : Value, line : Line) : ?Value {
       switch (op, a, b) {
+        case (#band or #bor or #bxor or #shl or #shr, _, _) {
+          for (v in [a, b].values()) switch v { case (#dec _) return rug("& | ^ ~ << and >> only work on whole numbers, got " # show v, line); case _ {} };
+          let (#num x, #num y) = (a, b) else return null;
+          if (isShift op and (y < 0 or y > 256)) return rug("can only shift by 0 to 256, got " # show b, line);
+          return switch op {
+            case (#shl) mkNum(x * 2 ** Int.abs y, line);
+            case (#shr) { let by = 2 ** Int.abs y; ?#num(if (x < 0) -((-x - 1) / by) - 1 else x / by) };
+            case _ mkNum(bitwise(op, x, y), line);
+          };
+        };
         case (#whole, #dec _, _) return rug("// only divides whole numbers, got " # show a # ". Use / for decimals", line);
         case (#whole, _, #dec _) return rug("// only divides whole numbers, got " # show b # ". Use / for decimals", line);
         case (#div or #whole or #mod, _, #num 0) return rug("divided by zero", line);
@@ -315,7 +367,7 @@ module {
         case (#ne, _, _) do ? { #bool(not equal(a, b, line, 0)!) };
         case (#lt or #le or #gt or #ge, #num _ or #dec _, #num _ or #dec _) ordered();
         case (#lt or #le or #gt or #ge, #str(_, n), #str _) do ? { charge(n / 8, line)!; ordered()! };
-        case (#add or #sub or #mul or #div or #whole or #mod, #num _ or #dec _, #num _ or #dec _) arith(op, a, b, line);
+        case (#add or #sub or #mul or #div or #whole or #mod or #band or #bor or #bxor or #shl or #shr, #num _ or #dec _, #num _ or #dec _) arith(op, a, b, line);
         case (#add, #str(x, n), #str(y, m)) mkText(x # y, n + m, line);
         case (#add, #str(x, n), _) {
           let y = show b;
@@ -331,7 +383,7 @@ module {
 
     // What tells two lists, bags, coins or functions apart.
     func which(v : Value) : ?Nat {
-      switch v { case (#list { id } or #bag { id } or #wholes { id } or #decimals { id } or #coin { id } or #jb { id }) ?id; case _ null };
+      switch v { case (#list { id } or #bag { id } or #wholes { id } or #decimals { id } or #bytes { id } or #coin { id } or #jb { id }) ?id; case _ null };
     };
     func equal(a : Value, b : Value, line : Line, deep : Nat) : ?Bool {
       switch (a, b) {
@@ -380,6 +432,12 @@ module {
             true;
           };
           case (#decimals { a }, #decimals { a = b }) {
+            if (a.size() != b.size()) return ?false;
+            charge(a.size(), line)!;
+            for (i in a.keys()) if (a[i] != b[i]) return ?false;
+            true;
+          };
+          case (#bytes { a }, #bytes { a = b }) {
             if (a.size() != b.size()) return ?false;
             charge(a.size(), line)!;
             for (i in a.keys()) if (a[i] != b[i]) return ?false;
@@ -449,8 +507,8 @@ module {
         switch (x.e) {
           case (#bin(op, a, b)) {
             let l = eval(a, env, file)!;
-            let r = binary(op, l, eval(b, env, file)!, line)!;
-            switch (x.t) { case (#whole) within(r, line)!; case _ r };
+            let r = eval(b, env, file)!;
+            switch (x.t) { case (#whole) hinted(op, l, r, line)!; case _ binary(op, l, r, line)! };
           };
           case (#call(f, args)) {
             let fv = eval(f, env, file)!;
@@ -501,6 +559,7 @@ module {
           case (#list { xs }) List.at(xs, position(i, List.size xs, line)!);
           case (#wholes { a }) #num(a[position(i, a.size(), line)!]);
           case (#decimals { a }) #dec(a[position(i, a.size(), line)!]);
+          case (#bytes { a }) #num(Nat8.toNat(a[position(i, a.size(), line)!]));
           case (#bag { m }) switch (Map.get(m, Text.compare, asKey(i, line)!)) { case (?v) v; case null #rekt };
           case (#coin c) { let k = asKey(i, line)!; switch (field(c.kind, k)) { case (?at) c.v[at]; case null noField<Value>(c.kind, k, line)! } };
           case (#fork m) {
@@ -600,6 +659,10 @@ module {
             let at = position(i, a.size(), line)!;
             a[at] := asDec(updated(#dec(a[at]))!, "a decimals list", line)!;
           };
+          case (#bytes { a }) {
+            let at = position(i, a.size(), line)!;
+            a[at] := asByte(updated(#num(Nat8.toNat(a[at])))!, line)!;
+          };
           case (#bag { m }) {
             let k = asKey(i, line)!;
             let old = switch (Map.get(m, Text.compare, k)) { case (?v) v; case null #rekt };
@@ -613,6 +676,13 @@ module {
           case (#fork m) theirs<()>(asKey(i, line)!, m.name, line)!;
           case _ rug("can't rotate inside a " # typeOf a, line)!;
         };
+      };
+    };
+    func asByte(v : Value, line : Line) : ?Nat8 {
+      do ? {
+        let n = asWhole(v, "a bytes list", line)!;
+        if (n < 0 or n > 255) return rug(Int.toText n # " doesn't fit in a bytes list", line);
+        Nat8.fromNat(Int.abs n);
       };
     };
     func asSmall(v : Value, line : Line) : ?Int {
@@ -652,7 +722,7 @@ module {
               let v = eval(e, env, file)!;
               let now = switch op {
                 case null v;
-                case (?o) { let r = binary(o, old, v, line)!; switch (st.t) { case (#whole) within(r, line)!; case _ r } };
+                case (?o) { switch (st.t) { case (#whole) hinted(o, old, v, line)!; case _ binary(o, old, v, line)! } };
               };
               slot.v := fit(now, slot.hint, name # " needs to be", line)!;
               #next;
@@ -769,6 +839,7 @@ module {
           while (i < List.size xs and give(List.at(xs, i))) i += 1;
         };
         case (#wholes { a }) { var i = 0; while (i < a.size() and give(#num(a[i]))) i += 1 };
+        case (#bytes { a }) { var i = 0; while (i < a.size() and give(#num(Nat8.toNat(a[i])))) i += 1 };
         case (#decimals { a }) { var i = 0; while (i < a.size() and give(#dec(a[i]))) i += 1 };
         case (#bag { m }) {
           // Snapshot the keys, so the body may change the bag.
@@ -817,6 +888,7 @@ module {
       case (#str(_, n)) ?#num n;
       case (#list { xs }) ?#num(List.size xs);
       case (#wholes { a }) ?#num(a.size());
+      case (#bytes { a }) ?#num(a.size());
       case (#decimals { a }) ?#num(a.size());
       case (#bag { m }) ?#num(Map.size m);
       case v rug("len needs a str, list or bag, got " # typeOf v, l);
@@ -872,6 +944,7 @@ module {
           newList(List.tabulate<Value>(hi - lo, func i = List.at(xs, lo + i)));
         };
         case (#wholes { a }) { let (lo, hi) = cut(a.size())!; #wholes { id = id(); a = VarArray.tabulate<Int>(hi - lo, func i = a[lo + i]) } };
+        case (#bytes { a }) { let (lo, hi) = cut(a.size())!; #bytes { id = id(); a = VarArray.tabulate<Nat8>(hi - lo, func i = a[lo + i]) } };
         case (#decimals { a }) { let (lo, hi) = cut(a.size())!; #decimals { id = id(); a = VarArray.tabulate<Float>(hi - lo, func i = a[lo + i]) } };
         case (#str(s, n)) {
           let lo = clamp(from, n);
@@ -999,6 +1072,7 @@ module {
     native("sort", 1, func(a, l) = do ? {
       switch (a[0]) {
         case (#wholes { a }) { charge(a.size() * log2(a.size() + 1), l)!; #wholes { id = id(); a = VarArray.sort(a, Int.compare) } };
+        case (#bytes { a }) { charge(a.size() * log2(a.size() + 1), l)!; #bytes { id = id(); a = VarArray.sort(a, Nat8.compare) } };
         case (#decimals { a }) { charge(a.size() * log2(a.size() + 1), l)!; #decimals { id = id(); a = VarArray.sort(a, Float.compare) } };
         case v { let xs = List.toArray(asList(v, "sort", l)!); ordered(xs, xs, "sort", l)! };
       };
@@ -1016,6 +1090,7 @@ module {
       native(name, 2, func(a, l) = do ? {
         let xs : [Value] = switch (a[0]) {
           case (#wholes { a }) Array.tabulate<Value>(a.size(), func i = #num(a[i]));
+          case (#bytes { a }) Array.tabulate<Value>(a.size(), func i = #num(Nat8.toNat(a[i])));
           case (#decimals { a }) Array.tabulate<Value>(a.size(), func i = #dec(a[i]));
           case v List.toArray(asList(v, name, l)!);
         };
@@ -1032,6 +1107,7 @@ module {
       func back(n : Nat, i : Nat) : Nat { n - 1 - i };
       switch (a[0]) {
         case (#wholes { a }) { let n = a.size(); charge(n, l)!; #wholes { id = id(); a = VarArray.tabulate<Int>(n, func i = a[back(n, i)]) } };
+        case (#bytes { a }) { let n = a.size(); charge(n, l)!; #bytes { id = id(); a = VarArray.tabulate<Nat8>(n, func i = a[back(n, i)]) } };
         case (#decimals { a }) { let n = a.size(); charge(n, l)!; #decimals { id = id(); a = VarArray.tabulate<Float>(n, func i = a[back(n, i)]) } };
         case v {
           let xs = asList(v, "reverse", l)!;
@@ -1073,6 +1149,7 @@ module {
               made;
             };
             case (#wholes { a }) { charge(a.size(), l)!; keep(#wholes { id = id(); a = VarArray.clone a }) };
+            case (#bytes { a }) { charge(a.size(), l)!; keep(#bytes { id = id(); a = VarArray.clone a }) };
             case (#decimals { a }) { charge(a.size(), l)!; keep(#decimals { id = id(); a = VarArray.clone a }) };
             case _ x;
           };
@@ -1133,8 +1210,15 @@ module {
           };
           case (#list { xs }) { charge(List.size xs, l)!; packLine := l; from(List.toArray xs)! };
           case (#wholes { a }) { charge(a.size(), l)!; packLine := l; from(Array.tabulate<Value>(a.size(), func i = #num(a[i])))! };
+          case (#bytes { a }) { charge(a.size(), l)!; packLine := l; from(Array.tabulate<Value>(a.size(), func i = #num(Nat8.toNat(a[i]))))! };
           case (#decimals { a }) { charge(a.size(), l)!; packLine := l; from(Array.tabulate<Value>(a.size(), func i = #dec(a[i])))! };
-          case v rug<Value>(name # " needs a length or a list, got " # typeOf v, l)!;
+          case (#str(s, _)) if (name == "bytes") {
+            // text, as UTF-8
+            let all = Blob.toArray(Text.encodeUtf8 s);
+            charge(all.size(), l)!;
+            #bytes { id = id(); a = VarArray.tabulate<Nat8>(all.size(), func i = all[i]) };
+          } else rug<Value>(name # " needs a length or a list, got str", l)!;
+          case v rug<Value>(name # " needs a length" # (if (name == "bytes") ", a list or a str" else " or a list") # ", got " # typeOf v, l)!;
         };
       });
     };
@@ -1148,6 +1232,12 @@ module {
       "decimals",
       func n = #decimals { id = id(); a = VarArray.repeat<Float>(0.0, n) },
       func(xs) = do ? { let a = VarArray.repeat<Float>(0.0, xs.size()); for (i in xs.keys()) a[i] := asDec(xs[i], "a decimals list", packLine)!; #decimals { id = id(); a } },
+    );
+
+    packed(
+      "bytes",
+      func n = #bytes { id = id(); a = VarArray.repeat<Nat8>(0, n) },
+      func(xs) = do ? { let a = VarArray.repeat<Nat8>(0, xs.size()); for (i in xs.keys()) a[i] := asByte(xs[i], packLine)!; #bytes { id = id(); a } },
     );
 
     // A whole number from lo to hi, both included.

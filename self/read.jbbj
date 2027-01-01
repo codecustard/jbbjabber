@@ -8,14 +8,14 @@ jb set_of(words)
   cashout out
 bj
 allin KEYWORDS = set_of(split("jb bj allin rotate shill cashout airdrop in degen cooked ape fade hodl paperhands btfd dyor and or not bullish bearish rekt fork as trust launch mint shader", " "))
-allin TYPES = set_of(split("num str bool list bag jb fork wholes decimals whole decimal", " "))
+allin TYPES = set_of(split("num str bool list bag jb fork wholes decimals bytes whole decimal", " "))
 allin DIGITS = set_of(chars("0123456789"))
 allin LETTERS = set_of(chars("0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
-allin PAIRS = set_of(["==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "%="])
+allin PAIRS = set_of(["==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^="])
 allin OPENING = set_of(chars("([{"))
 allin CLOSING = set_of(chars(")]}"))
 allin BLANK = set_of([" ", "\t", chr(13)])
-allin SIGNS = set_of(chars("+-*/%<>=,:."))
+allin SIGNS = set_of(chars("+-*/%<>=,:.&|^~"))
 allin ESCAPES = {"n": "\n", "t": "\t", "\"": "\"", "\\": "\\"}
 allin DEEPEST = 60
 allin LONGEST = 77
@@ -121,8 +121,8 @@ bj
 
 jb sign(c)
   allin two = c + ahead(1)
-  ape two == "//" jb
-    ape ahead(2) == "=" jb rotate two = "//=" bj
+  ape two == "//" or two == "<<" or two == ">>" jb
+    ape ahead(2) == "=" jb rotate two += "=" bj
     add("sym", two)
     rotate at += len(two)
     cashout
@@ -236,23 +236,25 @@ jb negated()
   cashout {"e": "not", "a": a, "line": l}
 bj
 allin COMPARING = set_of(["==", "!=", "<", "<=", ">", ">="])
-allin ADDING = set_of(["+", "-"])
 allin TIMES = set_of(["*", "/", "//", "%"])
 jb compared()
-  allin a = sum()
+  allin a = sum(1)
   ape cur.k != "sym" or not has(COMPARING, cur.v) jb cashout a bj
   allin l = cur.line
   allin op = cur.v
   step()
-  cashout {"e": "bin", "op": op, "a": a, "b": sum(), "line": l}
+  cashout {"e": "bin", "op": op, "a": a, "b": sum(1), "line": l}
 bj
-jb sum()
+nfa How tight each one holds. Goes up to the ones that hold at least that tight.
+allin HOLDS = {"|": 1, "^": 2, "&": 3, "<<": 4, ">>": 4, "+": 5, "-": 5}
+jb sum(least)
   allin a = product()
-  hodl cur.k == "sym" and has(ADDING, cur.v) jb
+  hodl cur.k == "sym" and has(HOLDS, cur.v) jb
     allin l = cur.line
     allin op = cur.v
+    ape HOLDS[op] < least jb paperhands bj
     step()
-    rotate a = {"e": "bin", "op": op, "a": a, "b": product(), "line": l}
+    rotate a = {"e": "bin", "op": op, "a": a, "b": sum(HOLDS[op] + 1), "line": l}
   bj
   cashout a
 bj
@@ -268,6 +270,13 @@ jb product()
 bj
 jb signed()
   allin l = cur.line
+  nfa ~x turns every bit around, the same as x ^ -1.
+  ape accept("sym", "~") jb
+    deeper()
+    allin a = signed()
+    rotate depth -= 1
+    cashout {"e": "bin", "op": "^", "a": a, "b": {"e": "lit", "v": -1, "line": l}, "line": l}
+  bj
   ape not accept("sym", "-") jb cashout reached() bj
   deeper()
   allin a = signed()
@@ -425,7 +434,8 @@ jb ape_rest()
   cashout st
 bj
 
-allin CHANGING = {"+=": "+", "-=": "-", "*=": "*", "/=": "/", "//=": "//", "%=": "%"}
+allin CHANGING = {"+=": "+", "-=": "-", "*=": "*", "/=": "/", "//=": "//", "%=": "%",
+  "&=": "&", "|=": "|", "^=": "^", "<<=": "<<", ">>=": ">>"}
 nfa What comes after each keyword that starts a statement. l is the line it's on.
 allin AFTER = {
   "allin": jb (l)

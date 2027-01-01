@@ -1,0 +1,33 @@
+nfa A list of whole numbers as a small file. The README has the format.
+fork "bytes"
+
+allin TITLE = bytes("nums")
+launch jb pack_numbers(xs): bytes
+  allin out = [TITLE[0], TITLE[1], TITLE[2], TITLE[3], 1]
+  add_number(out, len(xs))
+  allin was = 0
+  airdrop x in xs jb
+    dyor abs(x) <= 1125899906842624, $"{x} is too big to pack"
+    add_signed(out, x - was)
+    rotate was = x
+  bj
+  cashout bytes(out)
+bj
+
+launch jb unpack_numbers(data: bytes): list
+  allin r = Reader(data)
+  dyor left(r) >= 5 and take(r, 4) == TITLE, "this isn't a file of numbers"
+  dyor next(r) == 1, "this was made by a newer version"
+  allin n = next_number(r)
+  nfa Each one takes a byte at least, so a lie about how many there are stops here.
+  dyor n <= left(r), "the bytes stop too early"
+  allin out = []
+  allin was = 0
+  airdrop i in n jb
+    rotate was += next_signed(r)
+    dyor abs(was) <= 1125899906842624, "a number is too big"
+    push(out, was)
+  bj
+  dyor left(r) == 0, "there's more after the end"
+  cashout out
+bj

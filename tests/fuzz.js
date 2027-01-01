@@ -17,7 +17,7 @@ function expr(d) {
   switch (rnd(18)) {
     case 16: return `$"a{${e()}}b{${e()}}"`;
     case 17: return `${pick(['sort_by', 'map', 'filter'])}(${rnd(2) ? `[${e()}, ${e()}, ${e()}]` : pick(VARS)}, ${pick(['f', 'g', 'str', `jb (x) cashout ${e()} bj`])})`;
-    case 0: case 1: case 2: return `(${e()} ${pick(['+', '-', '*', '/', '//', '%'])} ${e()})`;
+    case 0: case 1: case 2: return `${pick(['', '', '', '~'])}(${e()} ${pick(['+', '-', '*', '/', '//', '%', '&', '|', '^', '<<', '>>'])} ${e()})`;
     case 3: return `(${e()} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${e()})`;
     case 4: return `(${e()} ${pick(['and', 'or'])} ${e()})`;
     case 5: return `(not ${e()})`;
@@ -28,7 +28,7 @@ function expr(d) {
     case 10: return `${pick(VARS)}.${pick(FIELDS)}`;
     case 11: return `${pick(VARS)}[${e()}]`;
     case 12: return `${pick(['f', 'g'])}(${rnd(3) ? e() : ''})`;
-    case 13: return `${pick(['len', 'str', 'type', 'num', 'floor', 'abs', 'keys', 'upper', 'pop', 'wholes', 'decimals', 'round', 'sqrt', 'sort', 'copy', 'reverse', 'copy', 'exp', 'log'])}(${e()})`;
+    case 13: return `${pick(['len', 'str', 'type', 'num', 'floor', 'abs', 'keys', 'upper', 'pop', 'wholes', 'decimals', 'bytes', 'round', 'sqrt', 'sort', 'copy', 'reverse', 'copy', 'exp', 'log'])}(${e()})`;
     case 14: return `${pick(['same', 'min', 'max', 'push', 'has', 'find', 'split', 'fixed'])}(${e()}, ${e()})`;
     default: return pick([`m.up(${rnd(2) ? e() : ''})`, `m.q(${e()})`, `m.bad(${e()})`, `(jb (a, b = ${e()}) cashout ${e()} bj)(${e()})`]);
   }
@@ -39,7 +39,7 @@ function stmts(d, n, loop, fn) {
   return out;
 }
 // A hint, more often than not one that makes the compiler change what it writes.
-const hint = () => (rnd(3) ? '' : ': ' + pick(['whole', 'whole', 'decimal', 'decimal', 'wholes', 'decimals', 'bool', 'num', 'str', 'list', 'P', 'Q', 'm.K']));
+const hint = () => (rnd(3) ? '' : ': ' + pick(['whole', 'whole', 'decimal', 'decimal', 'wholes', 'decimals', 'bytes', 'bool', 'num', 'str', 'list', 'P', 'Q', 'm.K']));
 function stmt(d, loop, fn) {
   const body = (l = loop) => 'jb\n' + stmts(d - 1, 1 + rnd(3), l, fn) + 'bj';
   switch (rnd(d > 0 ? 15 : 8)) {
@@ -65,12 +65,12 @@ function typed() {
   const n = (d) => {
     const e = () => n(d - 1 - rnd(2));
     if (d <= 0) return pick([...numbers, ...numbers, '0', '1', '3', '0.5', '2.0', '1.25', '-1', `w[${at()}]`, `d[${at()}]`, `d[${at()}]`]);
-    return pick([() => `(${e()} ${pick(['+', '-', '*', '+', '-', '*', '/', '//', '%'])} ${e()})`, () => `(${e()} ${pick(['+', '-', '*'])} ${e()})`,
+    return pick([() => `(floor(${e()}) ${pick(['&', '|', '^', '<<', '>>'])} ${pick([`floor(${e()})`, '1', '3', '8', '31', '40'])})`, () => `(${e()} ${pick(['+', '-', '*', '+', '-', '*', '/', '//', '%'])} ${e()})`, () => `(${e()} ${pick(['+', '-', '*'])} ${e()})`,
       () => `-${e()}`, () => `${pick(['abs', 'cos', 'sin', 'sqrt', 'floor'])}(${e()})`, () => `${pick(['min', 'max'])}(${e()}, ${e()})`,
       () => `half(${e()})`, () => `Q(${e()}, j).x`, () => e()])();
   };
   const test = () => `(${n(1)} ${pick(['==', '!=', '<', '<=', '>', '>='])} ${n(1)})`;
-  const op = () => pick(['=', '=', '+=', '-=', '*=', '/=', '//=', '%=']);
+  const op = () => pick(['=', '=', '+=', '-=', '*=', '/=', '//=', '%=', '&=', '|=', '^=', '<<=', '>>=']);
   const line = (d) => pick([
     () => `rotate ${pick(['a', 'b', 'c', 'a', 'b', 'i', 'x', 'T'])} ${op()} ${n(2)}`,
     () => `rotate ${pick(['w', 'd', 'd'])}[${at()}] ${op()} ${n(2)}`,
@@ -102,12 +102,14 @@ function typed() {
 }
 
 function program() {
-  return 'fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\nallin w = wholes([3, 1, 2])\nallin d = decimals([2, 0.5])\n' +
+  // Half of them use bytes where the others use wholes.
+  const swap = rnd(2) ? (s) => s.replaceAll('wholes', 'bytes') : (s) => s;
+  return swap('fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\nallin w = wholes([3, 1, 2])\nallin d = decimals([2, 0.5])\n' +
     'mint Q(x: decimal, y: whole = 2, k = 1)\nallin q = Q(1)\n' +
     'jb f(n = 1) cashout n bj\njb g(n) cashout [n] bj\n' +
     typed() +
     // Most statements are caught, so one error doesn't end the program.
-    Array.from({ length: 4 + rnd(8) }, () => (rnd(5) ? `degen jb\n${stmt(3, false, false)}\nbj cooked e jb\nshill e\nbj` : stmt(1, false, false))).join('\n');
+    Array.from({ length: 4 + rnd(8) }, () => (rnd(5) ? `degen jb\n${stmt(3, false, false)}\nbj cooked e jb\nshill e\nbj` : stmt(1, false, false))).join('\n'));
 }
 module.exports = { program, MODULE, start: (n) => { seed = n; } };
 

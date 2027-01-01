@@ -2,7 +2,7 @@
 
 Everything it takes to learn, build, ship and run software, and where each piece stands in JBBJabber. Pick something and build it.
 
-Checked against version 0.12, December 31, 2026.
+Checked against version 0.13, December 31, 2026.
 
 ## How to pick one
 
@@ -19,7 +19,7 @@ Checked against version 0.12, December 31, 2026.
 6. Update this page in the same change.
 
 **Good first ones:** T1 tests, D1 JSON, D9 Markdown, W5 routing, G4 pathfinding.
-**Unblocks the most:** T1 tests, L4 bits and bytes, L3 the compiler, D1 JSON.
+**Unblocks the most:** T1 tests, L3 the compiler, D1 JSON, D12 unpacking zip.
 
 **State:** **Have** works today · **Part** some of it works, and the rest can start now · **Ready** can start now · **Waits** needs the piece named
 **Size:** S up to 200 lines · M up to 600 · L up to 2,000 · XL more, split it first
@@ -31,7 +31,7 @@ Checked against version 0.12, December 31, 2026.
 | L1 | Interpreter and compiler | V8 | Have | | In JavaScript, `js/` |
 | L2 | Reader written in JBBJabber | Babel's parser | Have | | `self/read.jbbj`. It drops notes and spacing, so T2 and T4 need it to keep them |
 | L3 | Compiler written in JBBJabber | Self-hosting | Ready | L | See [`self/README.md`](self/README.md) |
-| L4 | Bits and bytes: and, or, xor, shifts, a packed list of bytes | Typed arrays | Ready | M | Needs a change to the rules. Hashing, zip, images and files all want it |
+| L4 | Bits and bytes: and, or, xor, shifts, a packed list of bytes | Typed arrays | Have | | In the language. [Guide](bytes/README.md) |
 | L5 | Our own engine, no Node or JavaScript | V8, CPython | Waits: L3 | XL | See [`self/README.md`](self/README.md) |
 | L6 | Type checking before running | TypeScript | Part: hints, and the compiler works out types to be fast | L | Warn about wrong types without running |
 | L7 | Waiting without stopping everything | async, promises | Waits: a decision on the design | L | One page on how it should look, before any code |
@@ -41,7 +41,7 @@ Checked against version 0.12, December 31, 2026.
 | L11 | Exact decimals | BigDecimal | Ready | M | Money that adds up |
 | L12 | Machine code | LLVM | Waits: L5 | XL | |
 | L13 | Compile to other languages | Haxe | Part: JavaScript and WebAssembly | L | C, for functions that only use numbers |
-| L14 | Motoko version | | Have | | `motoko/`. The whole language, 0.12. A change to the rules has to go in both |
+| L14 | Motoko version | | Have | | `motoko/`. The whole language, 0.13. A change to the rules has to go in both |
 | L15 | Small gaps: a position while looping over a list, `any` and `all`, joining two lists, `\r` in a text | | Ready | S | Found while building hodl |
 
 ## T. The developer's desk
@@ -79,7 +79,7 @@ Checked against version 0.12, December 31, 2026.
 | R5 | Clock and timers | Date, setTimeout | Part: the date, on pages | M | Timers for pages: ReJabber only hears clicks and typing |
 | R6 | Running other programs | child_process | Waits: L5 | M | |
 | R7 | Many things at once | Workers | Waits: L7 | L | |
-| R8 | Raw connections, not only web pages | TCP | Waits: L4, R3 | M | |
+| R8 | Raw connections, not only web pages | TCP | Waits: R3 | M | |
 | R9 | Writing to disk so a crash loses nothing | fsync, a journal | Waits: R2 | S | hodl does this in JavaScript now |
 
 ## D. Data and text
@@ -96,12 +96,12 @@ Checked against version 0.12, December 31, 2026.
 | D8 | HTML reader | Cheerio | Ready | M | |
 | D9 | Markdown to ReJabber | marked | Ready | M | The docs site needs it |
 | D10 | Coloring code | Prism | Ready | S | |
-| D11 | Hashes | SHA-256 | Ready, slow until L4 | S | Checked against the published test values. hodl needs it to drop JavaScript |
-| D12 | Shrinking data | gzip, zstd | Ready, slow until L4 | M | Unpacking first. hodl needs zstd to drop JavaScript |
-| D13 | Base64, hex, web addresses | | Ready | S | |
+| D11 | Hashes | SHA-256 | Have | | `bytes/sha256.jbbj`. hodl still uses JavaScript's. Not for passwords |
+| D12 | Shrinking data | gzip, zstd | Ready | M | Unpacking first. hodl needs zstd to drop JavaScript |
+| D13 | Base64, hex, web addresses | | Part: hex, in `bytes/bytes.jbbj` | S | |
 | D14 | Other alphabets and emoji | ICU | Part | L | |
 | D15 | Translations | i18next | Ready | S | |
-| D16 | Pictures: read and write PNG | sharp | Waits: L4, D12 | M | |
+| D16 | Pictures: read and write PNG | sharp | Waits: D12 | M | |
 | D17 | PDF writer | pdfkit | Ready | M | Text and lines |
 | D18 | QR codes | qrcode | Ready | M | |
 | D19 | Queues, heaps, trees, graphs | collections | Ready | M | |
@@ -148,7 +148,7 @@ Checked against version 0.12, December 31, 2026.
 | S11 | API with its own guide | OpenAPI | Waits: R4 | M | |
 | S12 | Limits on how often | Rate limiter | Ready | S | |
 | S13 | Editing together | Yjs, CRDT | Ready | L | Two copies that always end up the same |
-| S14 | Encryption | libsodium | Waits: L4 | L | Use the browser's or system's own. Don't write our own for real use |
+| S14 | Encryption | libsodium | Ready | L | Use the browser's or system's own. Don't write our own for real use |
 
 ## O. Getting it out and keeping it up
 
@@ -158,12 +158,15 @@ Checked against version 0.12, December 31, 2026.
 | O2 | Checks on every change | GitHub Actions | Waits: R6 | M | |
 | O3 | Logs | Winston | Ready | S | |
 | O4 | Catching errors from users | Sentry | Waits: R4 | M | |
-| O5 | Visitor counts | Plausible | Waits: R4 | M | No cookies, nothing personal |
+| O5a | Reading visitor numbers | PostHog | Ready | M | A list of events goes in, a still page comes out: visitors a day, top pages, and how many got from step 1 to step 3, drawn as bars. The events are in the program or pasted on the page. Tested on made-up ones with known answers. Brings the first bars of W10 |
+| O5b | Collecting them | PostHog, Plausible | Waits: R4, S1 | L | A small script on a page and a server that counts. No cookies, names or addresses |
 | O6 | Is it up? | Uptime Kuma | Waits: R3 | S | |
 | O7 | Sealed boxes | Docker | Part: programs are sealed | XL | |
 | O8 | Setup written as code | Terraform | Waits: R3 | L | |
 | O9 | Front door for servers | Nginx | Waits: R4 | L | |
 | O10 | Turning features on and off | LaunchDarkly | Ready | S | |
+
+Not planned for now: replays of what people did, experiments, and surveys. Turning features on and off is O10, and errors are O4.
 
 ## G. Games, graphics and sound
 
@@ -205,12 +208,12 @@ Nothing here handles real keys or money. Anything that writes to a chain uses a 
 | | Piece | Like | State | Size | First version |
 |---|---|---|---|---|---|
 | C1 | Reading a chain | Sui SDK | Waits: R3 | M | Show one object |
-| C2 | Chain data format | BCS | Ready, better after L4 | S | |
+| C2 | Chain data format | BCS | Ready | S | |
 | C3 | Pages opened from an object | web3:// | Waits: C1 | M | |
-| C4 | Provable lists | Merkle tree | Waits: D11 | S | |
-| C5 | A toy chain | Bitcoin | Waits: D11 | M | In one page, for learning |
+| C4 | Provable lists | Merkle tree | Ready | S | |
+| C5 | A toy chain | Bitcoin | Ready | M | In one page, for learning |
 | C6 | Smart contract language | Move, Solidity | Waits: L3 | XL | |
-| C7 | Checking Bitcoin's block headers | Bitcoin Core, a small part | Waits: L4, D11 | S | One real header, pasted in: hash its 80 bytes twice and compare with its target. Changing one byte has to fail |
+| C7 | Checking Bitcoin's block headers | Bitcoin Core, a small part | Ready | S | One real header, pasted in: hash its 80 bytes twice and compare with its target. Changing one byte has to fail |
 | C8 | **Goal: a Bitcoin header node** | Bitcoin Core, headers only | Waits: C7, R5, R8, R9 | L | A chain of headers from a file, with the difficulty right. Then from real nodes, treating whatever they send as hostile. It stops there: no transactions, wallet, keys or mining, and nobody should rely on it |
 
 ## P. The people

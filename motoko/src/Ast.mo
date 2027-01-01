@@ -19,7 +19,7 @@ module {
   public type Tok = { t : Token; line : Line };
 
   // #div is / and always gives a decimal. #whole is //.
-  public type Op = { #add; #sub; #mul; #div; #whole; #mod; #eq; #ne; #lt; #le; #gt; #ge };
+  public type Op = { #add; #sub; #mul; #div; #whole; #mod; #band; #bor; #bxor; #shl; #shr; #eq; #ne; #lt; #le; #gt; #ge };
 
   // t: what's known about it before running. See Check.mo.
   public type Expr = { e : ExprKind; line : Line; var t : Ty };
@@ -41,8 +41,8 @@ module {
   /// A hint as it's written: `: whole`, `: Player` or `: phys.Ball`.
   public type Hint = { of_ : ?Text; name : Text; line : Line };
   /// What it turned out to mean.
-  public type Want = { #whole; #decimal; #num; #str; #bool; #list; #bag; #wholes; #decimals; #coin : Kind };
-  public type Ty = { #none; #any; #whole; #small; #decimal; #bool; #wholes; #decimals; #coin : Kind };
+  public type Want = { #whole; #decimal; #num; #str; #bool; #list; #bag; #wholes; #decimals; #bytes; #coin : Kind };
+  public type Ty = { #none; #any; #whole; #small; #decimal; #bool; #wholes; #decimals; #bytes; #coin : Kind };
   public type Var = { hint : ?Want; var t : Ty };
 
   /// The type a mint makes.
@@ -120,6 +120,7 @@ module {
     #bag : { id : Nat; m : Map.Map<Text, Value> };
     #wholes : { id : Nat; a : [var Int] };
     #decimals : { id : Nat; a : [var Float] };
+    #bytes : { id : Nat; a : [var Nat8] };
     #coin : { id : Nat; kind : Kind; v : [var Value] };
     #fork : File;
     #jb : { id : Nat; def : Def; env : Env; file : File };

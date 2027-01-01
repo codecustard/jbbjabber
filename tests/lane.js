@@ -159,6 +159,7 @@ function program() {
     const at = () => pick([() => pick(['0', '1', '2']), () => pick([...W, ...fixed]), () => (fixed.length ? `${pick(fixed)} * ${pick(['a', 'b', '2', pick(fixed)])} + ${pick([...fixed, '1'])}` : 'a'), () => whole(1), () => (fixed.length ? `${pick(fixed)} + ${pick(fixed)}` : 'b'),
       () => (fixed.length ? `(${pick(fixed)} * ${pick(['a', 'b'])}) * ${pick(fixed)}` : '0')])();
     const whole = (d) => (d <= 0 ? pick([...W, ...W, ...fixed, `len(${pick(['w', 'd', 'D'])})`]) : pick([
+      () => `(${whole(d - 1)} ${pick(['&', '|', '^', '<<', '>>'])} ${pick([whole(d - 1), '1', '7', '255', '52', '63', '64', '256'])})`, () => `~${whole(d - 1)}`,
       () => `(${whole(d - 1)} ${pick(['+', '-', '*', '//', '%'])} ${pick([whole(d - 1), String(rnd(9)), '1'])})`, () => `(${whole(d - 1)} ${pick(['+', '-', '*'])} ${whole(d - 1)})`,
       () => `-${whole(d - 1)}`, () => `abs(${whole(d - 1)})`, () => `${pick(['min', 'max'])}(${whole(d - 1)}, ${pick(W)})`, () => `(w[${at()}] + a)`, () => call('whole', d) || whole(0), () => whole(0), () => `${pick(['floor', 'round'])}(${dec(d - 1)})`, () => `${pick(['floor', 'round'])}(max(-9.0, min(${dec(d - 1)}, 1000.0)))`])());
     const dec = (d) => (d <= 0 ? pick([...F, ...F, '0.5', '2.0', '1.25', '0.0']) : pick([
@@ -178,8 +179,8 @@ function program() {
     const stmt = (d, loop) => pick([
       () => { const n = `v${++id}`, s = `allin ${n}: whole = ${whole(2)}`; W = [...W, n]; return s; },
       () => { const n = `v${++id}`, s = `allin ${n}${pick(['', ': decimal'])} = ${dec(2)}`; F = [...F, n]; return s; },
-      () => `rotate ${pick(W.filter((v) => v !== 'W' && v !== 'K'))} ${pick(['=', '+=', '-=', '*=', '//=', '%='])} ${whole(1)}`, () => `rotate ${pick(F.filter((v) => v !== 'G' && v !== 'H'))} ${pick(['=', '+=', '-=', '*=', '/='])} ${pick([dec(1), whole(1)])}`,
-      () => `rotate d[${at()}] ${pick(['=', '+=', '*=', '/='])} ${pick([dec(1), whole(1)])}`, () => `rotate w[${at()}] = ${whole(1)}`, () => `rotate d[${at()}] = ${dec(2)}`,
+      () => `rotate ${pick(W.filter((v) => v !== 'W' && v !== 'K'))} ${pick(['=', '+=', '-=', '*=', '//=', '%=', '&=', '|=', '^=', '<<=', '>>='])} ${whole(1)}`, () => `rotate ${pick(F.filter((v) => v !== 'G' && v !== 'H'))} ${pick(['=', '+=', '-=', '*=', '/='])} ${pick([dec(1), whole(1)])}`,
+      () => `rotate d[${at()}] ${pick(['=', '+=', '*=', '/='])} ${pick([dec(1), whole(1)])}`, () => `rotate w[${at()}] = ${whole(1)}`, () => `rotate w[${at()}] ${pick(['^=', '|=', '&=', '='])} (${whole(1)}) & 255`, () => `rotate d[${at()}] = ${dec(2)}`,
       () => (d ? `ape ${bool(1)} ${body(d - 1, loop)}${rnd(2) ? ` fade ${body(d - 1, loop)}` : ''}` : `rotate x = ${dec(1)}`),
       () => { if (!d) return `rotate a = ${whole(1)}`; const n = `v${++id}`, over = pick(counts), was = [W, fixed]; fixed = [...fixed, n]; if (!rnd(4)) W = [...W, n]; const s = `airdrop ${n} in ${over} ${body(d - 1, true)}`; [W, fixed] = was; return s; },
       () => { if (!d) return `rotate y = ${dec(1)}`; const n = `v${++id}`, was = F; F = [...F, n]; const s = `airdrop ${n} in d ${body(d - 1, true)}`; F = was; return s; },
@@ -243,11 +244,11 @@ function rnd(n) { seed = (seed * 48271) % 2147483647; return seed % n; }
 function pick(xs) { return xs[rnd(xs.length)]; }
 const whole = () => pick([0, 1, 2, 3, 3, 4, 2, 7, -1, -5, 1000, S, -S, 3037000500, 4294967296, 2 ** 31]), dec = () => pick([0.5, 1, 2, -3.25, 0, 1e300, 1e-300, 0.1, 1e155]);
 for (let i = 0; i < (Number(process.argv[2]) || 0) && bad < 3; i++) {
-  const made = program().code, tops = 'allin W = 3\nallin K: whole = 2\nallin G = -1.5\nallin H: decimal = 2\nallin D: decimals = decimals([2, 0.5, 4])\n';
+  const bytes = rnd(2), made = bytes ? program().code.replaceAll('wholes', 'bytes') : program().code, tops = 'allin W = 3\nallin K: whole = 2\nallin G = -1.5\nallin H: decimal = 2\nallin D: decimals = decimals([2, 0.5, 4])\n';
   for (const name of ['one', 'two']) for (let k = 0; k < 3; k++) {
     const code = tops + made.replace(new RegExp(`\\b${name}\\(`, 'g'), 'f(').replace(/jb f/, 'jb f');
     // f has to be the last one made for run() to read its arguments, and both take the same.
-    const args = [whole(), whole(), dec(), dec(), [4, -1, 7].slice(rnd(3)), [1, 0.5, 9, 2, -3].slice(rnd(4))];
+    const args = [whole(), whole(), dec(), dec(), (bytes ? [4, 255, 7] : [4, -1, 7]).slice(rnd(3)), [1, 0.5, 9, 2, -3].slice(rnd(4))];
     const { why, used, fast } = compare(code, args, 30000);
     ran++; if (used) lanes++; if (fast.error) errors++;
     if (why && bad++ < 3) console.log(`DIFFERENT\n${code}\nf(${args.join(' | ')})\n${why}\n`);

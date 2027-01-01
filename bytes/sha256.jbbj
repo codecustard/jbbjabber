@@ -1,0 +1,107 @@
+nfa SHA-256: turns any bytes into 32 that stand for them. Change one bit and all of them
+nfa change. From the public standard, FIPS 180-4.
+fork "bytes" as b
+
+nfa A wholes list holds up to 2^31, and below zero. So the top half is kept as the negative
+nfa number with the same 32 bits, and & WORD gives the real one back.
+allin WORD: whole = 4294967295
+jb words(xs) cashout wholes(map(xs, jb (x) cashout x - (x >> 31 << 32) bj)) bj
+
+nfa The first 32 bits after the point of the cube roots of the first 64 primes, and of the
+nfa square roots of the first 8.
+allin ROOTS: wholes = words([
+  1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221,
+  3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580,
+  3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
+  2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895,
+  666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037,
+  2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344,
+  430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779,
+  1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298
+])
+allin START: wholes = words([1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225])
+
+nfa Moves 32 bits n places right, and the ones that fall off come back on the left.
+jb turned(x: whole, n: whole): whole cashout x >> n | (x & (1 << n) - 1) << 32 - n bj
+
+nfa Counting to a number with a hint gives counters with one. Then all of this is sure to
+nfa be whole numbers, and runs in the fast lane.
+allin BLOCK: whole = 64
+allin HALF: whole = 32
+allin FIRST: whole = 16
+allin EIGHT: whole = 8
+
+nfa The bytes, a 1 bit, enough zeros, and how many bits there were, to fill blocks of 64.
+jb filled(data: bytes): bytes
+  allin n: whole = len(data)
+  allin out = bytes((n + 8) // BLOCK * BLOCK + BLOCK)
+  airdrop i in n jb rotate out[i] = data[i] bj
+  rotate out[n] = 128
+  allin last: whole = len(out) - 1
+  airdrop i in EIGHT jb rotate out[last - i] = n * 8 >> i * 8 & 255 bj
+  cashout out
+bj
+
+launch jb sha256(data: bytes): bytes
+  allin all = filled(data)
+  allin h = wholes(8)
+  airdrop i in EIGHT jb rotate h[i] = START[i] bj
+  allin w = wholes(64)
+  allin at: whole = 0
+  hodl at < len(all) jb
+    airdrop i in FIRST jb
+      allin p = at + i * 4
+      rotate w[i] = signed(all[p] << 24 | all[p + 1] << 16 | all[p + 2] << 8 | all[p + 3])
+    bj
+    airdrop i in BLOCK - FIRST jb
+      allin x: whole = w[i + 1] & WORD
+      allin y: whole = w[i + 14] & WORD
+      allin s0 = turned(x, 7) ^ turned(x, 18) ^ x >> 3
+      allin s1 = turned(y, 17) ^ turned(y, 19) ^ y >> 10
+      rotate w[i + 16] = signed(w[i] + s0 + w[i + 9] + s1 & WORD)
+    bj
+    mix(h, w)
+    rotate at += BLOCK
+  bj
+  allin out = bytes(32)
+  airdrop i in HALF jb rotate out[i] = h[i // 4] >> 24 - i % 4 * 8 & 255 bj
+  cashout out
+bj
+
+jb signed(x: whole): whole cashout x - (x >> 31 << 32) bj
+
+jb mix(hs: wholes, w: wholes)
+  allin a: whole = hs[0] & WORD
+  allin b: whole = hs[1] & WORD
+  allin c: whole = hs[2] & WORD
+  allin d: whole = hs[3] & WORD
+  allin e: whole = hs[4] & WORD
+  allin f: whole = hs[5] & WORD
+  allin g: whole = hs[6] & WORD
+  allin h: whole = hs[7] & WORD
+  airdrop i in 64 jb
+    allin pick = e & f ^ ~e & g
+    allin most = a & b ^ a & c ^ b & c
+    allin t1 = h + (turned(e, 6) ^ turned(e, 11) ^ turned(e, 25)) + pick + ROOTS[i] + w[i]
+    allin t2 = (turned(a, 2) ^ turned(a, 13) ^ turned(a, 22)) + most
+    rotate h = g
+    rotate g = f
+    rotate f = e
+    rotate e = d + t1 & WORD
+    rotate d = c
+    rotate c = b
+    rotate b = a
+    rotate a = t1 + t2 & WORD
+  bj
+  rotate hs[0] = signed(hs[0] + a & WORD)
+  rotate hs[1] = signed(hs[1] + b & WORD)
+  rotate hs[2] = signed(hs[2] + c & WORD)
+  rotate hs[3] = signed(hs[3] + d & WORD)
+  rotate hs[4] = signed(hs[4] + e & WORD)
+  rotate hs[5] = signed(hs[5] + f & WORD)
+  rotate hs[6] = signed(hs[6] + g & WORD)
+  rotate hs[7] = signed(hs[7] + h & WORD)
+bj
+
+nfa The usual way to write one down.
+launch jb sha256_hex(data: bytes): str cashout b.hex(sha256(data)) bj
