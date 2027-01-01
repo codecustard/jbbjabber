@@ -298,7 +298,14 @@
     function func(def, sc, line, split) {
       return withSpare(() => write(def, sc, line, split))[0];
     }
+    const marked = (def, js, sc) => {
+      const l = def.at;
+      if (!l) return js;
+      const ways = [...l.captures].map((k) => { const at = find(sc, k); l.info[k] = at.v; return `${q(k)}: [() => ${at.js}, (v) => { ${at.js} = v; }]`; });
+      return `R.from(${js}, ${l.n}, ${ways.length ? `() => ({ ${ways.join(', ')} })` : 'null'})`;
+    };
     function write(def, sc, line, split) {
+      const outer = sc;
       let checks = '';
       const head = `${q(def.name)}, ${q(def.params)}, ${def.defaults.filter((d) => !d).length}`;
       let fill = '';
@@ -325,9 +332,9 @@
         const f = lane.get(def);
         if (!fixed.has(split)) fixed.set(split, (f ? `const ${split}$js = ${whole};\n${picks(f, split, names)}` : `const ${split}$do = ${whole};\n`) +
           `const ${split}$go = (${[...names, 'line'].join(', ')}) => { enterCall(${q(def.name)}, line); const got = ${f && f.guess ? `${split}$no < 3 ? ${again} : ${split}$js(${list})` : again}; leaveCall(); return got; };\n`);
-        return `func(${head}, (${list}) => { ${checks}return ${def.ret === 'decimal' ? `made(${again})` : again}; })`;
+        return marked(def, `func(${head}, (${list}) => { ${checks}return ${def.ret === 'decimal' ? `made(${again})` : again}; })`, outer);
       }
-      const js = `func(${head}, ${whole})`;
+      const js = marked(def, `func(${head}, ${whole})`, outer);
       return def.shader ? `asShader(${js}, ${def.shader})` : js;
     }
 
@@ -471,10 +478,20 @@
     }
 
     const [body, vars0] = withSpare(() => (linked.prelude ? run(linked.prelude, 'null') : '') + block(file.ast, null, { top: true, main: true }));
-    linked.types = types;
     const vars = [...globals];
+    // What hot.js needs to get at everything from outside.
+    const ways = () => {
+      const makers = linked.labels.filter((l) => !l.top).map((l) => {
+        file = l.home;
+        const sc = [...l.captures].reduce((next, name) => ({ name, js: `c.${name}.v`, v: l.info[name], next }), null);
+        return `R.makers[${l.n}] = (c) => ${func(l.def, sc, l.line, '')};\n`;
+      });
+      return `R.slots = [${vars.map((g) => { const [, id, name] = /^\$(\d+)\$(.*)$/.exec(g); return `[${id}, ${q(name)}, () => ${g}, (v) => { ${g} = v; }]`; }).join(', ')}];\nR.makers = [];\n${makers.join('')}`;
+    };
+    const hot = linked.labels ? ways() : '';
+    linked.types = types;
     return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, eqn, nen, ltn, len, gtn, gen, holds, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, lane, home, before, after, stopped, redo, back, raw, asDecimal, asWhole, divide, divideWhole, modulo, remainder, toobig, toowhole, within, shlWhole } = R, types = R.types;\n` +
-      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}${[...fixed.values(), ...asks.values()].join('')}return () => { ${vars0}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
+      `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}${[...fixed.values(), ...asks.values()].join('')}${hot}return () => { ${vars0}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 
   // Turns source into a function. Pages that forbid eval usually still allow a script tag.
