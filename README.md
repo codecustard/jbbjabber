@@ -6,7 +6,7 @@
 
 [![To the moon, a platformer written in JBBJabber](site/card.png)](https://codecustard.github.io/jbbjabber/)
 
-**[Play it in your browser](https://codecustard.github.io/jbbjabber/jodot/#moon)** · [Make a web page](https://codecustard.github.io/jbbjabber/pages/#counter) · [Learn it from zero](https://codecustard.github.io/jbbjabber/learn/) · [The rules, on one page](SPEC.md)
+**[Play it in your browser](https://codecustard.github.io/jbbjabber/jodot/#moon)** · [Make a web page](https://codecustard.github.io/jbbjabber/pages/#counter) · [Learn it from zero](https://codecustard.github.io/jbbjabber/learn/) · [The rules, on one page](SPEC.md) · [What to build next](STACK.md)
 
 ```
 airdrop day in 3 jb
@@ -47,6 +47,7 @@ npm run build
 | Folder | What it is |
 |---|---|
 | `SPEC.md` | The rules, on one page |
+| `STACK.md` | [Every piece of a full stack](STACK.md): what works, what can start now, and how to pick one |
 | `tests/cases.json` | The language tests as plain data, shared by every version |
 | `js/` | Interpreter, compiler to JavaScript and WebAssembly, and the `jbbj` command |
 | `motoko/` | The same language for the Internet Computer |
