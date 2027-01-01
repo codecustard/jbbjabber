@@ -10,6 +10,7 @@
   // make(): gives the AudioContext to play into. Called at the first tap or key,
   // because browsers don't allow sound before that.
   function makeSound(make) {
+    let loud = 1, last = null; // the whole game, from 0 to 1, and what sets it
     let ctx = null, out = null, hiss = null, playing = 0, held = false;
     const hums = new Map(); // name: { want: [wave, pitch, volume], node, tone, gain }
 
@@ -19,7 +20,9 @@
           ctx = make();
           out = ctx.createDynamicsCompressor();
           Object.entries({ threshold: -9, knee: 6, ratio: 20, attack: 0.002, release: 0.15 }).forEach(([k, v]) => { out[k].value = v; });
-          out.connect(ctx.destination);
+          last = ctx.createGain();
+          last.gain.value = loud;
+          out.connect(last).connect(ctx.destination);
           hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
           const d = hiss.getChannelData(0);
           for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -93,6 +96,8 @@
     return {
       wake, sound, hum,
       beep: (pitch, secs) => sound({ wave: 'square', from: pitch, to: pitch, secs, fade: secs, volume: 0.5, delay: 0 }),
+      // How loud everything is.
+      level({ volume, muted }) { loud = muted ? 0 : volume; if (last) last.gain.setTargetAtTime(loud, ctx.currentTime, 0.02); },
       // The game is over, or another one is starting.
       quiet() { for (const h of hums.values()) silence(h); hums.clear(); },
       // Paused, or the page is hidden.
