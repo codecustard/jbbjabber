@@ -2,7 +2,7 @@
 
 Everything it takes to learn, build, ship and run software, and where each piece stands in JBBJabber. Pick something and build it.
 
-Checked against version 0.15, January 1, 2027.
+Checked against version 0.16, January 1, 2027.
 
 ## How to pick one
 
@@ -18,8 +18,8 @@ Checked against version 0.15, January 1, 2027.
 5. **Report what the language was missing.** That's as useful as the piece.
 6. Update this page in the same change.
 
-**Good first ones:** T1 tests, D1 JSON, D9 Markdown, W5 routing, G4 pathfinding.
-**Unblocks the most:** T1 tests, L3 the compiler, D1 JSON, D12 unpacking zip.
+**Good first ones:** D1 JSON, D9 Markdown, W5 routing, G4 pathfinding.
+**Unblocks the most:** L3 the compiler, D1 JSON, D12 unpacking zip.
 
 **State:** **Have** works today · **Part** some of it works, and the rest can start now · **Ready** can start now · **Waits** needs the piece named
 **Size:** S up to 200 lines · M up to 600 · L up to 2,000 · XL more, split it first
@@ -48,7 +48,7 @@ Checked against version 0.15, January 1, 2027.
 
 | | Piece | Like | State | Size | First version |
 |---|---|---|---|---|---|
-| T1 | Tests | Jest | Ready | S | `check("adds", 1 + 1, 2)`, a count, and the line that failed |
+| T1 | Tests | Jest | Have | | `yap test`, for programs and games. See [`yap/TESTS.md`](yap/TESTS.md) |
 | T2 | Formatter | Prettier | Ready | M | One style, no settings. Uses L2 |
 | T3 | Nagging | ESLint | Ready | M | Unused names, code that never runs. Uses L2 |
 | T4 | Docs from code | JSDoc | Ready | M | Reads the notes above each `launch`, makes a still page |
@@ -226,13 +226,13 @@ Nothing here handles real keys or money. Anything that writes to a chain uses a 
 | P1 | Course | freeCodeCamp | Part: 9 of 10 | | `/learn/` |
 | P2 | Docs site | MDN | Part | M | Waits for W7 and D9 to be all ours |
 | P3 | Lessons that play themselves | Scrimba | Waits: R5 timers | L | A list of steps, not a video |
-| P4 | Job board | | Waits: T1 | M | A job is a description and tests |
+| P4 | Job board | | Ready | M | A job is a description and tests |
 | P5 | Questions and answers | Stack Overflow | Waits: R4, S1 | L | |
 | P6 | Forum, chat | Discourse | Waits: R4, S5 | L | |
 | P7 | Blog | Ghost | Waits: W7, D9 | S | |
-| P8 | Practice problems | LeetCode | Waits: T1 | M | |
+| P8 | Practice problems | LeetCode | Ready | M | |
 | P9 | Style guide | Airbnb's | Ready | S | |
-| P10 | Certification | | Waits: T1 | S | |
+| P10 | Certification | | Ready | S | |
 
 ## X. Very big, last
 

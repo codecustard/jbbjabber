@@ -1721,7 +1721,9 @@
     ['red', 'green', 'blue'].forEach((name, i) => native(name, 1, ([c], l) =>
       decimal((Math.floor(Number(asWhole(c, name, l)) / 256 ** (2 - i)) % 256) / 255)));
     const shaderOf = (v, what, l) => (isJb(v) && v.def && v.def.shader ? linked.shaders[v.def.shader - 1] : rug(`${what} needs a shader, got ${typeOf(v)}`, l));
-    const check = { rug, call: (f, args, l) => call(f, args, l), shader: shaderOf, num: (v, what, l) => Number(asNum(v, what, l)), text: asText, list: asList, bag: asBag, show, dec: decimal,
+    const check = { rug, call: (f, args, l) => call(f, args, l), shader: shaderOf, num: (v, what, l) => Number(asNum(v, what, l)), text: asText, list: asList, bag: asBag, show, suggest, dec: decimal,
+      lines: () => callLines.slice(0, calls).reverse(), // of the calls we're in, innermost first
+     
       jb: (v, what, l) => (isJb(v) ? v : rug(`${what} needs a jb, got ${typeOf(v)}`, l)) };
     const hostNames = new Set(Object.keys(host.natives || {}));
     for (const [name, [arity, f]] of Object.entries(host.natives || {})) native(name, arity, (args, l) => f(args, l, check));

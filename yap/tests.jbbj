@@ -1,0 +1,56 @@
+nfa What a test can use, besides what every program has. yap test puts it there by itself.
+
+nfa The name of the test we're in, or nothing.
+allin inside = ""
+
+nfa Is it what it should be? check("adds", 1 + 1, 2), or check("is open", open) for bullish.
+launch jb check(name, got, want = bullish)
+  tell(got == want, inside + name, got, want)
+bj
+
+nfa For decimals, which are rarely exact.
+launch jb near(name, got, want, by = 0.001)
+  tell(abs(got - want) <= by, inside + name, got, $"{want}, give or take {by}")
+bj
+
+nfa Does it go wrong, and with these words in the error?
+launch jb breaks(name, f, words = "")
+  allin said = rekt
+  degen jb
+    f()
+  bj cooked e jb rotate said = e bj
+  ape said == rekt jb tell(bearish, inside + name, "no error", "an error"); cashout bj
+  tell(find(said, words) != rekt, inside + name, said, $"an error with: {words}")
+bj
+
+nfa Checks that belong together. An error in one test doesn't stop the next.
+launch jb test(name, f)
+  allin before = inside
+  rotate inside = $"{before}{name}: "
+  degen jb
+    f()
+  bj cooked e jb tell(bearish, before + name, e, "no error") bj
+  rotate inside = before
+bj
+
+nfa ---- games ----
+
+nfa A game that's being played by a test. Every part is a function:
+nfa   run(ticks, keys)   60 ticks are a second. keys are held: "right", or "right action"
+nfa   tap(keys)          one tick with these pressed
+nfa   point(x, y, down)  where the pointer is from now on
+nfa   see(name)          what a top level name in the game holds. Minted things come as bags
+nfa   saved(name)        what the game saved, or rekt
+mint Game(run, tap, point, see, saved)
+
+nfa Starts name.jbbj. The same seed always gives the same random numbers. saves is what it
+nfa finds when it loads.
+launch jb play(name, seed = 1, saves = {})
+  allin id = start_game(name, seed, saves)
+  cashout Game(
+    jb (ticks = 1, keys = "") run_game(id, ticks, keys, bearish) bj,
+    jb (keys = "action") run_game(id, 1, keys, bullish) bj,
+    jb (x, y, down = bullish) point_game(id, x, y, down) bj,
+    jb (name) cashout see_game(id, name) bj,
+    jb (name) cashout saved_game(id, name) bj)
+bj

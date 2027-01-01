@@ -16,6 +16,7 @@ const help = (name) => `${name} ${VERSION}. Runs JBBJabber.
   ${name} dev game.jbbj --page mine.html   a game that your own page draws
   ${name} page                     turn it into one HTML file, main.html
   ${name} page --still             the same with only HTML and CSS, for pages with nothing to press
+  ${name} test                     run the tests in this folder, from files like bank_test.jbbj
   ${name} run hello.jbbj [input]   run a program and show what it shills
 
 page works for games too. dev and page use ${MAIN} in this folder, or the file you name: ${name} page todo.jbbj out.html`;
@@ -45,8 +46,28 @@ function run([file, input = ''], name, say) {
   if (r.output) say(r.output);
   if (!r.error) return;
   if (/^rugged: (there's no 'web' to trust|nothing called "(rejabber|pieces|dates)" to fork)/.test(r.error)) throw new Stop(`${file} makes a web page. To see it: ${name} dev ${file}`, 1);
+  if (/^rugged: '(check|near|breaks|test|play)' was never real/.test(r.error) && /_test\.jbbj$/.test(file)) throw new Stop(`${file} is a test. To run it: ${name} test ${file}`, 1);
   if (/^rugged: '(every_frame|draw_frame)' was never real|^rugged: nothing called "jbbjodot" to fork/.test(r.error)) throw new Stop(`${file} is a game. To play it: ${name} dev ${file}`, 1);
   throw new Stop(words(r.error, r.trail), 1);
+}
+
+function test(files, name, say) {
+  const { runTests } = require('./test.js'), all = files.length ? files : fs.readdirSync('.').filter((f) => f.endsWith('_test.jbbj')).sort();
+  if (!all.length) throw new Stop(`There are no tests in this folder. To test bank.jbbj, make bank_test.jbbj:\n\n  fork "bank"\n  check("adds", 1 + 1, 2)`);
+  const indent = (s) => String(s).split('\n').join('\n          ');
+  let passed = 0, failed = 0;
+  for (const file of all) {
+    const { code, modules } = load(file), r = runTests(code, modules), none = !r.error && !r.passed && !r.failed.length;
+    passed += r.passed; failed += r.failed.length + (r.error || none ? 1 : 0);
+    if (r.output || r.error || none || r.failed.length) say(file);
+    if (r.output) say(r.output);
+    for (const f of r.failed) say(`  FAIL  ${f.name} (line ${f.line})\n    got   ${indent(f.got)}\n    want  ${indent(f.want)}`);
+    if (r.error) say(`  STOPPED  ${indent(words(r.error, r.trail))}\n    Checks after this didn't run.`);
+    if (none) say('  FAIL  nothing is checked in this file');
+  }
+  const total = `${passed} passed, ${failed} failed`;
+  if (failed) throw new Stop(total, 1);
+  say(total);
 }
 
 // Takes --page mine.html out of args. Gives the file, or null.
@@ -98,7 +119,7 @@ async function dev(args, name, say) {
 
 // Gives the exit code, or for dev, something to stop it with.
 async function main(args, name, say = console.log, complain = console.error) {
-  const [command, ...rest] = args, does = { run, page, new: make, dev };
+  const [command, ...rest] = args, does = { run, page, test, new: make, dev };
   try {
     if (['version', '--version', '-v'].includes(command)) { say(VERSION); return 0; }
     if (['help', '--help', '-h'].includes(command)) { say(help(name)); return 0; }

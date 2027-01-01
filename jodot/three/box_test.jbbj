@@ -1,0 +1,15 @@
+nfa Tests for box.jbbj. Run them in this folder with: yap test
+allin g = play("box")
+
+g.run(30, "right")
+near("half a second to the right", g.see("box").x, 2.5)
+g.run(600, "right up")
+check("stops at the corner", [g.see("box").x, g.see("box").z], [4.5, -4.5])
+
+g.tap()
+g.run(5)
+check("jumps", g.see("jumps") == 1 and g.see("box").y > 0.3)
+g.tap()
+check("not again in the air", g.see("jumps"), 1)
+g.run(60)
+check("lands flat", [g.see("box").y, g.see("box").turn], [0, 0])

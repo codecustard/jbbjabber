@@ -38,6 +38,19 @@ async function check(program) {
   fs.writeFileSync(at('guide.jbbj'), read('rejabber/guide.jbbj'));
   test('page --still', [yap(['page', '--still', 'guide.jbbj', 'g.html']), fs.readFileSync(at('g.html'), 'utf8') === still(read('rejabber/guide.jbbj'), {}, { title: 'guide' })], [[0, 'g.html is ready. Open it in a browser.', ''], true]);
 
+  // ---- tests ----
+  test('test, none here', [yap(['test'])[0], yap(['test'])[2].startsWith('There are no tests in this folder.')], [2, true]);
+  fs.mkdirSync(at('bank'));
+  fs.writeFileSync(at('bank/bank.jbbj'), 'launch jb add(a, b) cashout a + b bj\n');
+  fs.writeFileSync(at('bank/bank_test.jbbj'), 'fork "bank"\ncheck("adds", add(1, 1), 2)\n');
+  test('test, good', yap(['test'], at('bank')), [0, '1 passed, 0 failed', '']);
+  fs.writeFileSync(at('bank/more_test.jbbj'), 'check("a\\nb", "1\\n2", 2)\nshill "gm"\ncheck("c", 1, 1)\n1 // 0\n');
+  fs.writeFileSync(at('bank/none_test.jbbj'), 'nfa nothing\n');
+  test('test, bad', yap(['test'], at('bank')), [1, 'more_test.jbbj\ngm\n  FAIL  a\nb (line 1)\n    got   1\n          2\n    want  2\n  STOPPED  rugged: divided by zero (line 4)\n    Checks after this didn\'t run.\nnone_test.jbbj\n  FAIL  nothing is checked in this file', '2 passed, 3 failed']);
+  test('test, one file', yap(['test', 'bank/bank_test.jbbj']), [0, '1 passed, 0 failed', '']);
+  test('test, no such file', yap(['test', 'nope_test.jbbj'])[0], 2);
+  test('run, a test', yap(['run', 'bank_test.jbbj'], at('bank')), [1, '', `bank_test.jbbj is a test. To run it: ${name} test bank_test.jbbj`]);
+
   // ---- games ----
   const games = require('../jodot/page.js');
   fs.mkdirSync(at('race'));

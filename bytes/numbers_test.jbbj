@@ -1,0 +1,18 @@
+nfa Tests for numbers.jbbj and the reader under it. Run them in this folder with: yap test
+fork "bytes"
+fork "numbers"
+
+jb there_and_back(xs) cashout unpack_numbers(pack_numbers(xs)) bj
+
+airdrop xs in [[], [0], [5, 5, 5], [-1, 1, -1000000], [1125899906842624, -1125899906842624]] jb
+  check($"comes back: {xs}", there_and_back(xs), xs)
+bj
+check("numbers close together are small", len(pack_numbers([1000, 1001, 1002, 1003])) <= 12)
+
+test("files that aren't right", jb ()
+  allin good = hex(pack_numbers([1, 2, 3]))
+  breaks("another kind of file", jb () unpack_numbers(bytes("png!....")) bj, "isn't a file of numbers")
+  breaks("cut off", jb () unpack_numbers(from_hex(slice(good, 0, len(good) - 2))) bj, "too early")
+  breaks("something after it", jb () unpack_numbers(from_hex(good + "00")) bj, "more after the end")
+  breaks("a number too big to pack", jb () pack_numbers([1125899906842625]) bj, "too big")
+bj)

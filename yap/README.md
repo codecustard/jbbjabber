@@ -30,6 +30,7 @@ yap dev
 | `yap dev game.jbbj --page mine.html` | For a game your own page draws, with three.js for example. `page` takes it too. [How that works](../jodot/README.md#your-own-page) |
 | `yap page` | Turns it into one HTML file, `main.html` |
 | `yap page --still` | The same with only HTML and CSS, for pages with nothing to press |
+| `yap test` | Runs your tests. [How to write them](TESTS.md) |
 | `yap run hello.jbbj gm` | Runs a program and shows what it shills. `gm` is its `input()` |
 
 `dev` and `page` use `main.jbbj` in the folder you're in, or the file you name: `yap page todo.jbbj out.html`. `fork "name"` finds `name.jbbj` next to it.
@@ -38,6 +39,6 @@ yap dev
 
 **From this repo,** with Node 22 or later, the same commands work without the download: `node js/cli.js dev todo.jbbj`
 
-**What's in it:** Node, and 42 of our files. The download is about 50 MB, nearly all of it Node. Programs can't read your files or use the internet yet, since there's nothing in the language that does. `hodl` reads and writes the folder you use it in, and nothing else. `yap dev` can only be reached from your own computer, and shows your page in a frame that can't reach anything else.
+**What's in it:** Node, and 44 of our files. The download is about 50 MB, nearly all of it Node. Programs can't read your files or use the internet yet, since there's nothing in the language that does. `hodl` reads and writes the folder you use it in, and nothing else. `yap dev` can only be reached from your own computer, and shows your page in a frame that can't reach anything else.
 
 **Making the download:** `node yap/pack.js out`, with Node 26 or later. It's for the kind of computer you run it on. `node tests/yap.js out/yap` tests it.

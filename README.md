@@ -55,7 +55,7 @@ npm run build
 | `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
 | `clay/` | [JBBJclay](clay/README.md): build 3D models and save them for Godot |
 | `self/` | [JBBJabber written in JBBJabber](self/README.md), one part at a time, so it can run without Node |
-| `yap/` | [Yap](yap/README.md): one download that runs JBBJabber, with nothing else to install |
+| `yap/` | [Yap](yap/README.md): one download that runs JBBJabber, with nothing else to install. It runs [your tests](yap/TESTS.md) too |
 | `bytes/` | [Bits and bytes](bytes/README.md): SHA-256, hex and packed numbers, in JBBJabber |
 | `hodl/` | [hodl](hodl/README.md): keeps every version of a folder, so you can go back. Comes with yap |
 | `rejabber/` | [ReJabber](rejabber/README.md): web pages from your own components, with state, and only what changed is updated. Or pages that are only HTML and CSS, like [its guide](https://codecustard.github.io/jbbjabber/rejabber/) |
