@@ -87,7 +87,7 @@ function check(rounds = 60, seed = 3) {
 
     // ---- names a stranger's history may not use ----
     for (const p of ['../x', '/x', 'a/../../x', 'a//b', './a', '.git/config', 'a/.GIT/hooks/x', '.git', '.hodl/history', '.gi\u200dt/x', '.git /x', '.git./x', 'git~1/x', '.git::$INDEX_ALLOCATION/x', 'a\0b', '']) test(`not ${JSON.stringify(p)}`, /Nothing was changed/.test(thrown(() => F.checkPaths([p]))), true);
-    test('but these are fine', thrown(() => F.checkPaths(['.gitignore', '.github/x', 'a.git/x', '...', 'a b', '.hodlskip'])), null);
+    test('but these are fine', thrown(() => F.checkPaths(['.gitignore', '.github/x', 'a.git/x', ...(WINDOWS ? [] : ['...']), 'a b', '.hodlskip'] /* Windows can't make a file called "..." */)), null);
     const evil = place(), out = path.join(home, 'outside');
     fs.mkdirSync(out);
     hodl(evil, 'start'); fs.rmSync(path.join(evil, '.hodlskip'));
