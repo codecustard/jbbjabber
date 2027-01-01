@@ -1392,7 +1392,7 @@
       else {
         let env = f.env;
         def.params.forEach((p, i) => {
-          const v = i < args.length ? args[i] : evaluate(def.defaults[i], env), hint = def.hints[i];
+          const v = args[i] !== undefined ? args[i] : evaluate(def.defaults[i], env), hint = def.hints[i];
           env = { name: p, v: fit(v, hint, `${name} needs ${p} to be`), hint, next: env };
         });
         if (def.mint) result = mint(def, env);
@@ -1828,6 +1828,7 @@
       lane: null, home: null, made, fit, SAFE, sin, cos, enterCall,
       leaveCall() { calls--; },
       asShader: (f, n) => { f.def.shader = n; return f; },
+      from: (f, n, cells) => { f.from = linked.labels[n]; f.cells = cells; return f; }, // only when it's hot
       raw: (v) => (typeof v === 'number' ? v : v.v),
       asDecimal: (v, who, l) => (typeof v === 'number' ? v : Number(fit(v, 'decimal', who, l))),
       asWhole: (v, who, l) => (typeof v === 'number' && whole1(v) ? v : fit(v, 'whole', who, l)),
@@ -1932,6 +1933,7 @@
       linked = link(prog, host.modules || {}, hostNames, host.prelude);
       ({ prelude } = linked);
       const arity = new Map([...natives].map(([k, slot]) => [k, slot.v.arity]));
+      if (host.hot) linked.labels = host.hot.label(linked.files);
       linked.shaders = shaders.check(linked, { rug, suggest });
       infer(linked, arity, hostNames, Boolean(host.compiler && !host.compiler.ready));
       if (host.compiler) {
@@ -1953,13 +1955,59 @@
       const r = guard(() => call(f, args, null));
       return { output: out.join('\n'), steps, ...r };
     };
+    // For hot.js, which moves everything in one program over to another.
+    const cellOf = (info, at) => {
+      const plain = Boolean(R.makers && info && info.t === 'decimal');
+      return { info, get v() { return at.v; }, set v(x) { at.v = x; }, out: (x) => (plain ? decimal(x) : x), in: (x) => (plain ? Number(x) : x) };
+    };
+    const insides = () => {
+      const { labels } = linked;
+      const live = () => linked.files.flatMap((f) => (f.globals ? [...f.globals].map(([name, slot]) => ({ file: f, name, get: () => slot.v, set: (v) => { slot.v = v; } })) : []));
+      const me = {
+        labels, Coin, Dec, Module, fit, decimal, typeOf,
+        slots: () => (R.slots ? R.slots.map(([id, name, get, set]) => ({ file: linked.files[id], name, get, set })) : live()).filter((s) => s.get() !== undefined),
+        // Variables a function remembers from where it was made. v: what the variable holds,
+        // which for a known decimal is a plain number. out and in turn that into a value and back.
+        cell: (l, name) => cellOf(l.info[name] || null, { v: undefined }),
+        cells(f) {
+          const l = f.from || f.def.at, had = {};
+          const at = f.cells ? f.cells() : null;
+          for (const k of l.captures) had[k] = cellOf(l.info[k] || null, at ? { get v() { return at[k][0](); }, set v(x) { at[k][1](x); } } : findLocal(f.env, k));
+          return had;
+        },
+        recall(f) { const c = me.cells(f); return Object.fromEntries(Object.keys(c).map((k) => [k, c[k].out(c[k].v)])); },
+        // A function that isn't at the top level, with the variables it needs.
+        make(l, cells) {
+          if (R.makers) return R.makers[l.n](cells);
+          let env = l.home;
+          for (const name in cells) { const c = cells[name]; env = { name, hint: c.info ? c.info.hint : null, next: env, get v() { return c.v; }, set v(x) { c.v = x; } }; }
+          return makeFunction(l.def, env);
+        },
+        native: (name) => (natives.has(name) ? natives.get(name).v : null),
+        least: (type) => labels.find((l) => l.def.type === type).def.defaults.filter((d) => !d).length,
+        // Something minted with these fields. undefined: whatever it is when nobody says.
+        mint(type, values) {
+          const l = labels.find((x) => x.def.type === type), slot = me.slots().find((s) => s.file === l.home && s.name === l.name);
+          return call(l.top && slot ? slot.get() : me.make(l, {}), values, null);
+        },
+        attempt(f, mine) {
+          steps = depth = calls = 0;
+          let own = null;
+          const r = guard(() => { try { f(); } catch (e) { if (!(e instanceof mine)) throw e; own = e; } });
+          if (own) throw own;
+          return r;
+        },
+        dice: (next) => { if (next) roll = next; return roll; },
+      };
+      return me;
+    };
     // The same, with random numbers of its own, so the program's carry on as if nothing happened.
     const callAside = (f, args, n) => {
       const was = roll;
       roll = dice(n);
       try { return callAgain(f, args); } finally { roll = was; }
     };
-    return { output: out.join('\n'), error, line, trail, steps, seed, callAgain, callAside };
+    return { output: out.join('\n'), error, line, trail, steps, seed, callAgain, callAside, ...(host.hot && linked && linked.labels ? { inner: insides() } : {}) };
   }
 
   function start(src, { input = '', liquidity = 1000000, ...host } = {}) {

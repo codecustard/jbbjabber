@@ -12,38 +12,89 @@ iframe.next{visibility:hidden}
 iframe.old{opacity:.35}
 #say{position:fixed;inset:auto 0 0;max-height:50%;box-sizing:border-box;overflow:auto;margin:0;padding:16px 20px;background:#c40d06;color:#fff;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 #say.calm{background:#16150f}
+#say.brief{inset:auto auto 12px 12px;padding:6px 12px;border-radius:6px;font-size:14px;pointer-events:none;animation:off .4s 1.6s forwards}
+@keyframes off{to{opacity:0}}
 </style>
 </head>
 <body>
 <p id="say" role="alert" hidden></p>
 <script>
 const say = document.getElementById('say');
-let page = null, next = null, shown = 0;
+let page = null, next = null, shown = 0, playing = null; // playing: the frame with a game in it
 function said(words, calm = false) {
   say.textContent = words || '';
   say.hidden = !words;
   say.className = calm ? 'calm' : '';
-  if (page) page.classList.toggle('old', Boolean(words) && !calm);
+  // A game goes on behind an error in the new code.
+  if (page) page.classList.toggle('old', Boolean(words) && !calm && page !== playing);
 }
+// Something small in the corner that goes by itself, or stays a while if it matters.
+function note(words, stays) {
+  said(words, true);
+  say.classList.add('brief');
+  say.style.animationDelay = stays ? '9s' : '';
+  say.replaceWith(say); // starts the fading again
+}
+// Saves live here, because the game's frame can't keep anything.
+const slot = (name) => `yap:${name}`;
+const kept = (name) => { try { return JSON.parse(localStorage.getItem(slot(name))) || {}; } catch { return {}; } };
+let game = null; // its name and code
+async function play(d) {
+  let got;
+  try { got = await (await fetch('/game', { cache: 'no-store' })).json(); } catch { shown = 0; return; }
+  if (d.game !== shown) return; // a newer one is on its way
+  const { name, ...program } = got;
+  game = { name, program };
+  if (playing && page === playing) return playing.contentWindow.postMessage({ put: program }, '*');
+  if (playing && next === playing) return; // it takes the newest when it's ready
+  show('/play', 'Your game');
+  playing = next;
+}
+// A frame that can't reach anything of this page's. It says when it's ready, and takes over then.
+function show(src, title) {
+  if (next) next.remove();
+  next = document.createElement('iframe');
+  next.className = 'next';
+  next.title = title;
+  next.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads');
+  next.allow = 'autoplay; fullscreen; clipboard-write';
+  next.src = src;
+  document.body.prepend(next);
+}
+// Keys pressed before the game has been clicked still belong to it.
+for (const kind of ['keydown', 'keyup']) addEventListener(kind, (e) => {
+  if (!page || page !== playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  page.contentWindow.postMessage({ key: [kind, e.code] }, '*');
+  page.focus();
+});
 const changes = new EventSource('/changes');
 changes.onmessage = (e) => {
   const d = JSON.parse(e.data);
   if (d.error) { if (next) { next.remove(); next = null; } shown = 0; return said(d.error); }
+  if (d.game) { if (d.game === shown) return said(''); shown = d.game; return play(d); }
   if (!d.page || d.page === shown) return said('');
   shown = d.page;
-  if (next) next.remove();
-  // A frame that can't reach anything of this page's. It says when it's ready, and takes over then.
-  next = document.createElement('iframe');
-  next.className = 'next';
-  next.title = 'Your page';
-  next.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox');
-  next.src = `/page?${d.page}`;
-  document.body.prepend(next);
+  show(`/page?${d.page}`, 'Your page');
 };
 changes.onerror = () => { shown = 0; said('yap dev has stopped. Start it again and this page carries on.', true); };
 addEventListener('message', (e) => {
   const from = [next, page].find((f) => f && f.contentWindow === e.source), d = e.data;
   if (!from || !d || typeof d !== 'object') return;
+  if (from === playing) {
+    if (d.hello && from === next) return from.contentWindow.postMessage({ start: game.program, name: game.name, kept: kept(game.name) }, '*');
+    if (d.playing && from === next) {
+      if (page) page.remove();
+      page = next; next = null;
+      page.className = '';
+      if (navigator.userActivation?.hasBeenActive) page.focus();
+      return said(say.hidden || say.className ? '' : say.textContent);
+    }
+    if (Array.isArray(d.save)) { try { localStorage.setItem(slot(game.name), JSON.stringify({ ...kept(game.name), [d.save[0]]: d.save[1] })); } catch {} return; }
+    if (typeof d.note === 'string') return d.note ? note(`Started over: ${d.note}`.slice(0, 400), true) : note('Updated');
+    if (d.note === null) return said('');
+    if (typeof d.error === 'string') said([d.error, d.trail].filter(Boolean).join('\n').slice(0, 4000));
+    return;
+  }
   if (d.ready && from === next) {
     if (page) page.remove();
     page = next; next = null;

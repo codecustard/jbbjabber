@@ -34,8 +34,9 @@
   // give(name, text): text for the player to copy,
   // giveModel(name, { points, normals, colors, faces }): a 3D model to download,
   // load(k), gpu(shader, inputs, px): draws and gives true, or false if it can't;
-  // loads: from a recording, instead of calling host.load.
-  function play({ jbbj, compiler, code, modules, seed = Math.floor(Math.random() * 2 ** 53), host = {}, loads = null }) {
+  // loads: from a recording, instead of calling host.load;
+  // hot: js/hot.js, for a game that swap can put new code in.
+  function play({ jbbj, compiler, code, modules, seed = Math.floor(Math.random() * 2 ** 53), host = {}, loads = null, hot = null }) {
     const game = { px: null, ticks: 0,
       // With a draw_frame, how the screen got here depends on the device. So it's drawn
       // fresh from the game as it stands, and then put back.
@@ -50,7 +51,7 @@
       } };
     const tape = { seed, code, loads: [], inputs: [], ticks: 0 };
     let frame = null, drawer = null, drawing = false, later = [], input = REST, loaded = 0;
-    const hums = new Set();
+    let hums = new Set();
 
     const button = (k, what, l, c) => {
       const i = BUTTONS.indexOf(c.text(k, what, l));
@@ -145,7 +146,7 @@
       natives[k] = [n, (args, l, c) => (drawing ? c.rug(`${k} belongs in every_frame. draw_frame is only for drawing`, l) : f(args, l, c))];
     }
 
-    const session = jbbj.start(code, { natives, modules, prelude: 'render', compiler, liquidity: compiler ? 1e8 : 3e7, seed });
+    const session = jbbj.start(code, { natives, modules, prelude: 'render', compiler, liquidity: compiler ? 1e8 : 3e7, seed, ...(hot ? { hot } : {}) });
     Object.assign(game, {
       tape, first: session, draws: Boolean(drawer),
       // Is there anything left to do?
@@ -178,7 +179,45 @@
         return r;
       },
     });
+    if (session.inner) {
+      game.hot = {
+        ...hot.watch(session, {
+          frame: { get: () => frame, set: (f) => { frame = f; } },
+          drawer: { get: () => drawer, set: (f) => { drawer = f; game.draws = Boolean(f); } },
+          screen: { get: () => game.px, set: (px) => { game.px = px; } },
+        }),
+        rest: () => ({ later, hums, ticks: game.ticks }),
+        // What was waiting when the code began is long done. What's waiting now carries on.
+        take(was, move) {
+          later = was.later.map((x) => ({ at: x.at, f: move(x.f, 'after') }));
+          hums = was.hums; game.ticks = was.ticks;
+        },
+        hear(h) { host = h; },
+      };
+    }
     return game;
+  }
+
+  // Puts new code in a game that's still going. Gives { game, error, why }. game is the one to
+  // go on with. error: the new code doesn't start, so that's still the old one. why: what
+  // didn't fit, if it had to start over. Both games need hot, and a swapped one can't be replayed.
+  function swap(was, { host = {}, seed, ...given }) {
+    const { hot } = given, same = was && was.hot;
+    // Nothing should be heard or saved from a start that only happens behind the scenes.
+    if (same) {
+      const game = play({ ...given, seed: was.tape.seed, host: { gpu: host.gpu, load: host.load } });
+      if (game.first.error) return { game: was, error: game.first, why: null };
+      try {
+        hot.carry(was.hot, game.hot, (move) => game.hot.take(was.hot.rest(), move));
+        game.hot.hear(host);
+        return { game, error: null, why: null };
+      } catch (e) {
+        if (!(e instanceof hot.Misfit)) throw e;
+        return { game: play({ ...given, seed, host }), error: null, why: e.message };
+      }
+    }
+    const game = play({ ...given, seed, host });
+    return { game, error: game.first.error ? game.first : null, why: null };
   }
 
   // Goes through a recording's inputs in order, one a tick.
@@ -204,7 +243,7 @@
     };
   }
 
-  const api = { play, inputs, robot, hash, BUTTONS, RATE };
+  const api = { play, swap, inputs, robot, hash, BUTTONS, RATE };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jodot = api;
 })(typeof self !== 'undefined' ? self : this);

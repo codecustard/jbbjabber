@@ -38,6 +38,22 @@ async function check(program) {
   fs.writeFileSync(at('guide.jbbj'), read('rejabber/guide.jbbj'));
   test('page --still', [yap(['page', '--still', 'guide.jbbj', 'g.html']), fs.readFileSync(at('g.html'), 'utf8') === still(read('rejabber/guide.jbbj'), {}, { title: 'guide' })], [[0, 'g.html is ready. Open it in a browser.', ''], true]);
 
+  // ---- games ----
+  const games = require('../jodot/page.js');
+  fs.mkdirSync(at('race'));
+  const GAME = 'fork "jbbjodot"\nfork "art"\nallin x = 0\nevery_frame(jb (dt) rotate x += 1; clear(SKY); rect(x, 9, 9, 9, "gold") bj)\n';
+  fs.writeFileSync(at('race/main.jbbj'), GAME);
+  fs.writeFileSync(at('race/art.jbbj'), 'launch allin SKY = "sky"\n');
+  const art = { art: 'launch allin SKY = "sky"\n' };
+  test('page, a game', [yap(['page', 'main.jbbj', 'index.html'], at('race')), fs.readFileSync(at('race/index.html'), 'utf8') === games.html(GAME, art, { title: 'race' })], [[0, 'index.html is ready. Open it in a browser.', ''], true]);
+  test('page, a game needs nothing else', /(src|href)="(?!data:)/.test(fs.readFileSync(at('race/index.html'), 'utf8')), false);
+  test('page --still, a game', yap(['page', '--still'], at('race')), [2, '', "main.jbbj is a game, so it can't be a page that stays still."]);
+  test('run, a game', yap(['run', 'main.jbbj'], at('race')), [1, '', `main.jbbj is a game. To play it: ${name} dev main.jbbj`]);
+  fs.writeFileSync(at('race/bad.jbbj'), 'allin y = [1][4]\nevery_frame(jb (dt) clear("red") bj)\n');
+  test('page, a game with a mistake', [yap(['page', 'bad.jbbj'], at('race')), fs.existsSync(at('race/bad.html'))], [[1, '', "rugged: index 4 but there's only 1 (line 1)"], false]);
+  for (const [what, want, code, files = {}] of [['a page', false, 'fork "rejabber" trust web\npage("a", jb () cashout 1 bj)'], ['only words', false, 'nfa every_frame(x)\nshill "every_frame(" bj'], ['no fork', true, 'draw_frame(jb () clear("red") bj)'], ['through another file', true, 'fork "a"', { a: 'fork "b"', b: 'fork "a"\nfork "jbbjodot"' }], ['neither', false, 'fork "a"', { a: 'fork "a"' }]])
+    test(`a game or not: ${what}`, games.isGame(code, files), want);
+
   // ---- hodl, which comes in the same download ----
   if (program || require('zlib').zstdCompressSync) {
     const windows = process.platform === 'win32', door = path.join(path.dirname(command), windows ? 'hodl.cmd' : 'hodl');
@@ -92,6 +108,27 @@ async function check(program) {
       second.kill();
     }
   } finally { if (live) live.destroy(); p.kill(); }
+  {
+    const p = spawn(command, [...first, 'dev', '--no-open'], { cwd: at('race') }), said = [];
+    let out = '', live = null;
+    p.stdout.on('data', (d) => { out += d; });
+    try {
+      const url = await until('a game\'s address', () => (/http:\/\/localhost:\d+\//.exec(out) || [])[0]);
+      const get = (to) => new Promise((ok, no) => { http.request(url + to, { family: 4 }, (r) => { let s = ''; r.setEncoding('utf8'); r.on('data', (d) => { s += d; }); r.on('end', () => ok([r.statusCode, s])); }).on('error', no).end(); });
+      live = http.request(`${url}changes`, { family: 4 }, (r) => { r.setEncoding('utf8'); r.on('data', (d) => { for (const m of d.matchAll(/data: (.*)\n\n/g)) said.push(JSON.parse(m[1])); }); });
+      live.on('error', () => {}); live.end();
+      await until('a game', () => said.find((x) => x.game));
+      const was = JSON.parse((await get('game'))[1]);
+      test('dev, a game', [was.name, was.code, Object.keys(was.modules).sort()], ['race', GAME, ['art', 'jbbjodot', 'render']]);
+      test('dev, where it plays', (await get('play'))[1] === games.waiting(), true);
+      fs.writeFileSync(at('race/main.jbbj'), GAME.replace('x += 1', 'x += = 1'));
+      const wrong = await until('an error in a game', () => said.find((x) => x.error));
+      test('dev, a game keeps its last code', [/\(line 4\)/.test(wrong && wrong.error), JSON.parse((await get('game'))[1]).code], [true, GAME]);
+      fs.writeFileSync(at('race/main.jbbj'), GAME.replace('x += 1', 'x += 2'));
+      await until('the next code', () => said.at(-1).game === 2);
+      test('dev, new code for a game', JSON.parse((await get('game'))[1]).code.includes('x += 2'), true);
+    } finally { if (live) live.destroy(); p.kill(); }
+  }
   await new Promise((ok) => setTimeout(ok, 200)); // Windows holds on to a folder until they're gone
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   return { passed, failed };

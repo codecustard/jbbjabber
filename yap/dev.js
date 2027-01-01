@@ -1,7 +1,7 @@
-// yap dev: shows a page in your browser and makes it again each time you save. Only this
-// computer can reach it.
+// yap dev: shows a page in your browser and makes it again each time you save. A game keeps
+// going, with the new code put in. Only this computer can reach it.
 const fs = require('fs'), path = require('path'), http = require('http');
-const { read } = require('./files.js'), { html } = require('../rejabber/html.js');
+const { read } = require('./files.js'), { html } = require('../rejabber/html.js'), games = require('../jodot/page.js');
 
 const FIRST = 8787, STEPS = 1e8; // the steps a finished page gets
 
@@ -12,9 +12,9 @@ function openBrowser(url) {
   p.unref();
 }
 
-async function dev({ file, open, say, load, words }) {
+async function dev({ file, open, say, load, words, title }) {
   const folder = path.dirname(path.resolve(file)), shell = read('yap/dev.html'), listeners = new Set();
-  let made = '', now = {}, seen = null, n = 0;
+  let made = '', frame = null, now = {}, seen = null, n = 0;
 
   function build() {
     let from;
@@ -24,12 +24,18 @@ async function dev({ file, open, say, load, words }) {
     seen = key;
     const t = performance.now();
     try {
-      made = html(from.code, from.modules, { title: path.basename(file, '.jbbj') }, STEPS);
-      now = { page: ++n };
-      say(`page made in ${Math.round(performance.now() - t)} ms`);
+      if (games.isGame(from.code, from.modules)) {
+        made = JSON.stringify({ name: title, ...games.ready(from.code, from.modules) });
+        now = { game: ++n };
+        say(`game updated in ${Math.round(performance.now() - t)} ms`);
+      } else {
+        made = html(from.code, from.modules, { title: path.basename(file, '.jbbj') }, STEPS);
+        now = { page: ++n };
+        say(`page made in ${Math.round(performance.now() - t)} ms`);
+      }
     } catch (e) {
       if (!e.trail) throw e;
-      now = { ...(n ? { page: n } : {}), error: words(e.message, e.trail) };
+      now = { page: now.page, game: now.game, error: words(e.message, e.trail) };
       say(now.error);
     }
     for (const r of listeners) r.write(`data: ${JSON.stringify(now)}\n\n`);
@@ -41,7 +47,7 @@ async function dev({ file, open, say, load, words }) {
     if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(q.headers.host)) { r.writeHead(403); r.end(); return; }
     const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': "frame-ancestors 'self'" };
     const at = q.url.split('?')[0];
-    if (q.method !== 'GET' || !['/', '/page', '/changes'].includes(at)) { r.writeHead(404, headers); r.end(); return; }
+    if (q.method !== 'GET' || !['/', '/page', '/play', '/game', '/changes'].includes(at)) { r.writeHead(404, headers); r.end(); return; }
     if (at === '/changes') {
       r.writeHead(200, { ...headers, 'Content-Type': 'text/event-stream' });
       r.write(`data: ${JSON.stringify(now)}\n\n`);
@@ -49,8 +55,10 @@ async function dev({ file, open, say, load, words }) {
       q.on('close', () => listeners.delete(r));
       return;
     }
+    // The code of a game, for the page around it to hand over. Only that page can ask.
+    if (at === '/game') { r.writeHead(now.game ? 200 : 404, { ...headers, 'Content-Type': 'application/json' }); r.end(now.game ? made : ''); return; }
     r.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
-    r.end(at === '/' ? shell : made);
+    r.end(at === '/' ? shell : at === '/play' ? (frame ||= games.waiting()) : now.game ? '' : made);
   });
   // The next one up if another yap dev has this one.
   for (let port = FIRST; ; port++) {

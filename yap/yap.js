@@ -12,11 +12,12 @@ const help = (name) => `${name} ${VERSION}. Runs JBBJabber.
 
   ${name} new todo                 start a web page in a new folder
   ${name} dev                      show it in your browser, and follow along as you save
+  ${name} dev game.jbbj            the same for a game, which goes on while you change it
   ${name} page                     turn it into one HTML file, main.html
   ${name} page --still             the same with only HTML and CSS, for pages with nothing to press
   ${name} run hello.jbbj [input]   run a program and show what it shills
 
-dev and page use ${MAIN} in this folder, or the file you name: ${name} page todo.jbbj out.html`;
+page works for games too. dev and page use ${MAIN} in this folder, or the file you name: ${name} page todo.jbbj out.html`;
 
 // A program and the files next to it, which is where fork "name" looks for name.jbbj.
 function load(file) {
@@ -30,6 +31,8 @@ function load(file) {
   return { code, modules };
 }
 const words = (error, trail) => [error, ...(trail && trail.length ? [showTrail(trail)] : [])].join('\n');
+// What a page or a game is called: after its file, or its folder when the file is main.jbbj.
+const titleOf = (file) => { const name = path.basename(file, '.jbbj'); return name === 'main' ? path.basename(path.dirname(path.resolve(file))) || name : name; };
 const theMain = (file, name) => {
   if (!file && !fs.existsSync(MAIN)) throw new Stop(`There's no ${MAIN} in this folder. Name a file, or start a page with: ${name} new todo`);
   return file || MAIN;
@@ -41,6 +44,7 @@ function run([file, input = ''], name, say) {
   if (r.output) say(r.output);
   if (!r.error) return;
   if (/^rugged: (there's no 'web' to trust|nothing called "(rejabber|pieces|dates)" to fork)/.test(r.error)) throw new Stop(`${file} makes a web page. To see it: ${name} dev ${file}`, 1);
+  if (/^rugged: '(every_frame|draw_frame)' was never real|^rugged: nothing called "jbbjodot" to fork/.test(r.error)) throw new Stop(`${file} is a game. To play it: ${name} dev ${file}`, 1);
   throw new Stop(words(r.error, r.trail), 1);
 }
 
@@ -48,9 +52,10 @@ function page(args, name, say) {
   const isStill = args.includes('--still'), [given, out] = args.filter((a) => a !== '--still');
   const file = theMain(given, name), to = out || `${file.replace(/\.jbbj$/, '')}.html`, { html, still } = require('../rejabber/html.js');
   if (path.resolve(to) === path.resolve(file)) throw new Stop("That would write the page over your program. Give the page a name of its own.");
-  const { code, modules } = load(file);
+  const { code, modules } = load(file), games = require('../jodot/page.js'), game = games.isGame(code, modules);
+  if (game && isStill) throw new Stop(`${file} is a game, so it can't be a page that stays still.`);
   let made;
-  try { made = (isStill ? still : html)(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
+  try { made = game ? games.html(code, modules, { title: titleOf(file) }) : (isStill ? still : html)(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
     if (!e.trail) throw e;
     throw new Stop(words(e.message, e.trail), 1);
   }
@@ -70,7 +75,7 @@ function make([folder], name, say) {
 async function dev(args, name, say) {
   const open = !args.includes('--no-open'), file = theMain(args.find((a) => a !== '--no-open'), name);
   load(file); // so a wrong name is an error right away
-  return require('./dev.js').dev({ file, open, say, load, words });
+  return require('./dev.js').dev({ file, open, say, load, words, title: titleOf(file) });
 }
 
 // Gives the exit code, or for dev, something to stop it with.

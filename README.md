@@ -51,7 +51,7 @@ npm run build
 | `tests/cases.json` | The language tests as plain data, shared by every version |
 | `js/` | Interpreter, compiler to JavaScript and WebAssembly, and the `jbbj` command |
 | `motoko/` | The same language for the Internet Computer |
-| `jodot/` | JBBJodot, a 2D game engine and editor. The engine, renderer and font are jbbj |
+| `jodot/` | [JBBJodot](jodot/README.md), a 2D game engine and editor. The engine, renderer and font are jbbj. Games can be changed while they play |
 | `torch/` | [JBBJTorch](torch/README.md), neural nets that learn in the browser |
 | `clay/` | [JBBJclay](clay/README.md): build 3D models and save them for Godot |
 | `self/` | [JBBJabber written in JBBJabber](self/README.md), one part at a time, so it can run without Node |
