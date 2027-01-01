@@ -57,6 +57,8 @@ function check(rounds = 40, seed = 5) {
   blocks(test, roll);
   const [, code, output] = read('README.md').split(/```\n/).map((s) => s.trim()).filter((s, i) => i % 2 || !i);
   const r = start(code, { modules, compiler });
+  const guide = read('README.md').split('```\n');
+  test('the block in the guide', start(read('check-block.jbbj'), { modules: { ...modules, block: read('block.jbbj') }, compiler }).output, guide[guide.findIndex((x) => x.startsWith('Version'))].trim());
   test('the example in the guide', [r.output, r.error], [output, null]);
   return { passed, failed };
 }
@@ -81,6 +83,24 @@ function blocks(test, roll) {
   const time = (t) => { const d = new Date(t * 1000), at = (o) => d.toLocaleString('en-US', { timeZone: 'UTC', ...o }); return `${at({ dateStyle: 'long' })}, ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`; };
   for (const [height, , hex] of BLOCKS) test(`block ${height}`, ask(hex), [...parts(hex), time(parts(hex)[3])]);
   for (let i = 0; i < 200; i++) { const hex = Buffer.from(Uint8Array.from({ length: 80 }, () => roll(256))).toString('hex'); test('a made-up header', ask(hex), [...parts(hex), time(parts(hex)[3])]); }
+  // The check itself, against one written here. compact: the rules of Bitcoin Core's SetCompact.
+  const twice = (hex) => { const h = (b) => crypto.createHash('sha256').update(b).digest(); return h(h(Buffer.from(hex, 'hex'))).reverse().toString('hex'); };
+  const compact = (bits) => { const size = bits >>> 24, word = BigInt(bits & 0x7fffff); const n = size <= 3 ? word >> BigInt(8 * (3 - size)) : word << BigInt(8 * (size - 3)); return bits & 0x800000 || n === 0n || n > 0xffffn << 208n ? null : n; };
+  let see = null;
+  const s = start('fork "block"\nkeep(jb () allin h = header(arg()); allin t = target(h); allin n = bearish; ape t != rekt jb rotate n = tries(h) bj; give([block_hash(h), t, is_worked(h), n]) bj)', { modules: all, compiler, liquidity: 1e13, natives: { arg: [0, () => given], give: [1, ([v]) => { got = v; return null; }], keep: [1, ([v]) => { see = v; return null; }] } });
+  const look = (hex) => { given = hex; const e = s.callAgain(see, []).error; return e || got.map(String); };
+  const want = (hex) => { const hash = twice(hex), most = compact(parts(hex)[4]), ok = most !== null && BigInt(`0x${hash}`) <= most; return [hash, String(most), String(ok), most === null ? 'false' : String(2n ** 256n / (most + 1n))]; };
+  let caught = 0;
+  for (const [height, hash, hex] of BLOCKS) {
+    test(`block ${height} is real`, [look(hex), look(hex)[0], look(hex)[2], show(hex).includes('so the work is real')], [want(hex), hash, 'true', true]);
+    for (let at = 0; at < 80; at++) { const b = Buffer.from(hex, 'hex'); b[at] ^= 1 << roll(8); const bad = b.toString('hex'); test(`block ${height} with byte ${at} changed`, look(bad), want(bad)); if (look(bad)[2] === 'false') caught++; }
+  }
+  test('every changed byte is caught', caught, 400);
+  // Targets of every size, and ones that aren't allowed.
+  const first = Buffer.from(BLOCKS[0][2], 'hex');
+  for (const bits of [0x1d00ffff, 0x1d010000, 0x1e0000ff, 0x1c7fffff, 0x1c800000, 0x1d800001, 0, 0x01000000, 0x017f0000, 0x01007fff, 0x0200ff00, 0x03123456, 0x04123456, 0x20000001, 0xff123456, 0x1d000000, ...Array.from({ length: 100 }, () => (roll(34) * 2 ** 24) + roll(2 ** 24))]) { first.writeUInt32LE(bits, 72); test(`target ${bits.toString(16)}`, look(first.toString('hex')), want(first.toString('hex'))); }
+  test('a changed one, in words', show(`02${BLOCKS[0][2].slice(2)}`).split('\n').at(-1), "It isn't, so this is not a real block. Something in it was changed.");
+  test('a made-up target, in words', show(BLOCKS[0][2].replace('ffff001d', 'ffff0020')).split('\n').at(-1), "Not a real block. Its target is one Bitcoin doesn't allow.");
   test('the first block, when none is given', show('').split('\n')[1], 'Block before  none, this is the first one');
   test('spaces and capitals are fine', show(` ${BLOCKS[1][2].toUpperCase().replace(/.{20}/g, '$& ')}\n`), show(BLOCKS[1][2]));
   for (const [bad, why] of [[BLOCKS[0][2].slice(1), 'a header is 160 letters and numbers, and this is 159'], [`${BLOCKS[0][2]}00`, 'a header is 160 letters and numbers, and this is 162'], ['gm', "'g' can't be in a header. It's only 0 to 9 and a to f"], [`${BLOCKS[0][2].slice(0, -1)}é`, "'é' can't be in a header. It's only 0 to 9 and a to f"]]) test(`not a header: ${bad.slice(0, 9)}`, show(bad), `That isn't a block header: ${why}.`);

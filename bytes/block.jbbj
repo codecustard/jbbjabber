@@ -1,5 +1,7 @@
-nfa A Bitcoin block's header: 80 bytes that sum up the entire block. This takes one apart.
+nfa A Bitcoin block's header: 80 bytes that sum up the entire block. This takes one apart,
+nfa and checks the work that went into it.
 fork "bytes"
+fork "sha256"
 
 nfa Bitcoin writes numbers with the smallest byte first.
 jb number(data: bytes)
@@ -23,6 +25,41 @@ launch jb header(text: str): Header
   allin raw = from_hex(text)
   allin r = Reader(raw)
   cashout Header(raw, number(take(r, 4)), shown(take(r, 32)), shown(take(r, 32)), number(take(r, 4)), number(take(r, 4)), number(take(r, 4)))
+bj
+
+nfa A block's name: its header hashed twice.
+jb hashed(h: Header): bytes cashout sha256(sha256(h.raw)) bj
+launch jb block_hash(h: Header): str cashout shown(hashed(h)) bj
+
+nfa What the hash has to come in under. It's packed in 4 bytes: the last is how many bytes
+nfa long the number is, and the other 3 are how it starts. Gives rekt if it makes no sense or
+nfa is easier than Bitcoin allows.
+allin EASIEST = 65535 << 208
+launch jb target(h: Header)
+  allin size = h.bits >> 24
+  allin start = h.bits & 16777215
+  ape start == 0 or start >> 23 == 1 or size > 32 jb cashout rekt bj
+  allin n = 0
+  ape size > 3 jb rotate n = start << 8 * (size - 3) bj fade jb rotate n = start >> 8 * (3 - size) bj
+  ape n == 0 or n > EASIEST jb cashout rekt bj
+  cashout n
+bj
+
+nfa Did someone really do the work? Nobody can pick a hash, so a low one only comes from
+nfa trying a lot of them.
+launch jb is_worked(h: Header): bool
+  allin most = target(h)
+  cashout most != rekt and number(hashed(h)) <= most
+bj
+nfa How many tries that takes, on average.
+launch jb tries(h: Header) cashout (1 << 256) // (target(h) + 1) bj
+
+nfa A target the way hashes are shown, so the two can be compared by eye.
+launch jb target_text(h: Header): str
+  allin n = target(h)
+  allin out = bytes(32)
+  airdrop i in 32 jb rotate out[31 - i] = n >> 8 * i & 255 bj
+  cashout hex(out)
 bj
 
 nfa Seconds since 1970 as a date, in London's winter time like all of Bitcoin.

@@ -3,6 +3,16 @@ nfa   node js/cli.js run bytes/check-block.jbbj 0100000000...
 nfa Without one, it checks the first block there ever was.
 fork "block" as b
 
+jb with_commas(n)
+  allin cs = chars(str(n))
+  allin out = ""
+  airdrop i in len(cs) jb
+    ape i > 0 and (len(cs) - i) % 3 == 0 jb rotate out += "," bj
+    rotate out += cs[i]
+  bj
+  cashout out
+bj
+
 allin FIRST_BLOCK = "0100000000000000000000000000000000000000000000000000000000000000000000003ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7c"
 allin given = join(filter(chars(input()), jb (c) cashout c != " " and c != "\n" bj), "")
 ape given == "" jb rotate given = FIRST_BLOCK bj
@@ -17,7 +27,18 @@ shill $"Version       {h.version}"
 shill $"Block before  {before}"
 shill $"Contents      {h.contents}"
 shill $"Time          {b.time_text(h.time)}"
-shill $"Target        {h.bits}"
 shill $"Nonce         {h.nonce}"
 shill ""
-shill "Is it real? I can't tell yet."
+shill $"Hash          {b.block_hash(h)}"
+ape b.target(h) == rekt jb
+  shill ""
+  shill "Not a real block. Its target is one Bitcoin doesn't allow."
+  cashout
+bj
+shill $"Has to be     {b.target_text(h)} or less"
+shill ""
+ape b.is_worked(h) jb
+  shill $"It is, so the work is real. Finding it takes about {with_commas(b.tries(h))} tries."
+bj fade jb
+  shill "It isn't, so this is not a real block. Something in it was changed."
+bj

@@ -213,8 +213,8 @@ Nothing here handles real keys or money. Anything that writes to a chain uses a 
 | C4 | Provable lists | Merkle tree | Ready | S | |
 | C5 | A toy chain | Bitcoin | Ready | M | In one page, for learning |
 | C6 | Smart contract language | Move, Solidity | Waits: L3 | XL | |
-| C7 | Checking Bitcoin's block headers | Bitcoin Core, a small part | Ready | S | One real header, pasted in: hash its 80 bytes twice and compare with its target. Changing one byte has to fail |
-| C8 | **Goal: a Bitcoin header node** | Bitcoin Core, headers only | Waits: C7, R5, R8, R9 | L | A chain of headers from a file, with the difficulty right. Then from real nodes, treating whatever they send as hostile. It stops there: no transactions, wallet, keys or mining, and nobody should rely on it |
+| C7 | Checking Bitcoin's block headers | Bitcoin Core, a small part | Have | | `bytes/check-block.jbbj`. One header, pasted in: what it says, its hash, and if the work is real |
+| C8 | **Goal: a Bitcoin header node** | Bitcoin Core, headers only | Ready for the first part, then waits for R5, R8, R9 | L | A chain of headers, each pointing to the one before, with the difficulty right. Then from real nodes, treating whatever they send as hostile. It stops there: no transactions, wallet, keys or mining, and nobody should rely on it |
 
 ## P. The people
 

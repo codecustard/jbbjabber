@@ -51,8 +51,35 @@ a474219e5e9503c84d59500bb1bda3d9ade81e52d9fa1c234278770892a6dd74
 | `bytes.jbbj` | `hex`, `from_hex`, `text`, and a `Reader` that goes through bytes from the front: `next`, `take`, `next_number`, `next_signed` |
 | `sha256.jbbj` | `sha256(data)` and `sha256_hex(data)`: 32 bytes that stand for any others |
 | `numbers.jbbj` | `pack_numbers(list)` and `unpack_numbers(data)` |
+| `block.jbbj` | Takes a Bitcoin block's header apart and checks its work |
+| `check-block.jbbj` | A program that does that and says it in words |
 
 SHA-256 takes about 0.08 s for a megabyte in the fast lane, and about 1 s without it. It's for checking that something is what it should be. Don't use it to keep passwords: that needs a slow one.
+
+## Checking a real Bitcoin block
+
+```
+node js/cli.js run bytes/check-block.jbbj
+```
+
+```
+Version       1
+Block before  none, this is the first one
+Contents      4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b
+Time          January 3, 2009, 18:15 UTC
+Nonce         2083236893
+
+Hash          000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f
+Has to be     00000000ffff0000000000000000000000000000000000000000000000000000 or less
+
+It is, so the work is real. Finding it takes about 4,295,032,833 tries.
+```
+
+That's the first block ever. For another, paste its header after the command: 160 letters and numbers. Most block explorers have it, such as `https://blockstream.info/api/block/`, then the block's hash, then `/header`.
+
+Contents is the hash of every transaction in the block. The nonce is the number that was changed over and over until the hash came out low enough. Change any part of the header and the hash is a different one, and no longer low enough.
+
+**What it doesn't tell you:** if the block is part of the chain. That takes every header before it. It only reads and checks, so don't rely on it for anything that matters.
 
 ## A packed file of numbers
 
