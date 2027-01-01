@@ -54,11 +54,38 @@ function check(rounds = 40, seed = 5) {
     ['only shifted, below zero', 'jb f(w: wholes, n: whole): whole allin s: whole = 0; airdrop z in 1 jb rotate s = w[0] >> n bj; cashout s bj\nshill [f(wholes([-5]), 0), f(wholes([-5]), 1), f(wholes([-5]), 63), f(wholes([-5]), 200)]', '[-5, -3, -1, -1]'],
     ['below zero', 'jb f(w: wholes, n: whole): whole allin s: whole = 0; airdrop z in 1 jb rotate s = (w[0] >> 1) * 1000 + (w[1] >> n) bj; cashout s bj\nshill f(wholes([-5, -2000000000]), 40)\nshill f(wholes([-5, -2000000000]), 0)', '-3001\n-2000003000'],
   ]) for (const how of [{}, { compiler, fast: false }, { compiler }]) test(name, start(code, how).output, want);
+  blocks(test, roll);
   const [, code, output] = read('README.md').split(/```\n/).map((s) => s.trim()).filter((s, i) => i % 2 || !i);
   const r = start(code, { modules, compiler });
   test('the example in the guide', [r.output, r.error], [output, null]);
   return { passed, failed };
 }
+// Real blocks: height, hash and header, the same from blockstream.info and mempool.space.
+const BLOCKS = [
+  [0, '000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f', '0100000000000000000000000000000000000000000000000000000000000000000000003ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a29ab5f49ffff001d1dac2b7c'],
+  [125552, '00000000000000001e8d6829a8a21adc5d38d0a473b144b6765798e61f98bd1d', '0100000081cd02ab7e569e8bcd9317e2fe99f2de44d49ab2b8851ba4a308000000000000e320b6c2fffc8d750423db8b1eb942ae710e951ed797f7affc8892b0f1fc122bc7f5d74df2b9441a42a14695'],
+  [500000, '00000000000000000024fb37364cbf81fd49cc2d51c09c75c35433c3a1945d04', '000000201929eb850a74427d0440cf6b518308837566cd6d0662790000000000000000001f6231ed3de07345b607ec2a39b2d01bec2fe10dfb7f516ba4958a42691c95316d0a385a459600185599fc5c'],
+  [700000, '0000000000000000000590fc0f3eba193a278534220b2b37e9849e1a770ca959', '04e0ff3feb36c62f0471cee034811019e43b14f459b50e00cea30a000000000000000000659cecf4a06ed500031b741384e87d40ce5c16c3ec8c09b09ffe4b863c218d1f282d3c61e4480f17d767c2ab'],
+  [840000, '0000000000000000000320283a032748cef8227873ff4872689bf23f1cda83a5', '00e05f2aab948491071265ad552351d0ad625745668da54b0172010000000000000000004f89a5d73bd4d4887f25981fe81892ccafda10c27f52d6f3dd28183a7c411b03b7072366194203177d9863ea'],
+];
+// What a header says, worked out by Node.
+function parts(hex) {
+  const b = Buffer.from(hex, 'hex'), back = (x) => Buffer.from(x).reverse().toString('hex');
+  return [b.readUInt32LE(0), back(b.subarray(4, 36)), back(b.subarray(36, 68)), b.readUInt32LE(68), b.readUInt32LE(72), b.readUInt32LE(76)];
+}
+function blocks(test, roll) {
+  const program = read('check-block.jbbj'), all = { ...modules, block: read('block.jbbj') }, show = (input) => { const r = start(program, { modules: all, compiler, input }); return r.error || r.output; };
+  let given = '', got = null, f = null;
+  const r = start('fork "block"\nkeep(jb () allin h = header(arg()); give([h.version, h.before, h.contents, h.time, h.bits, h.nonce, time_text(h.time)]) bj)', { modules: all, compiler, liquidity: 1e12, natives: { arg: [0, () => given], give: [1, ([v]) => { got = v; return null; }], keep: [1, ([v]) => { f = v; return null; }] } });
+  const ask = (hex) => { given = hex; const e = r.callAgain(f, []).error; return e || got; };
+  const time = (t) => { const d = new Date(t * 1000), at = (o) => d.toLocaleString('en-US', { timeZone: 'UTC', ...o }); return `${at({ dateStyle: 'long' })}, ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`; };
+  for (const [height, , hex] of BLOCKS) test(`block ${height}`, ask(hex), [...parts(hex), time(parts(hex)[3])]);
+  for (let i = 0; i < 200; i++) { const hex = Buffer.from(Uint8Array.from({ length: 80 }, () => roll(256))).toString('hex'); test('a made-up header', ask(hex), [...parts(hex), time(parts(hex)[3])]); }
+  test('the first block, when none is given', show('').split('\n')[1], 'Block before  none, this is the first one');
+  test('spaces and capitals are fine', show(` ${BLOCKS[1][2].toUpperCase().replace(/.{20}/g, '$& ')}\n`), show(BLOCKS[1][2]));
+  for (const [bad, why] of [[BLOCKS[0][2].slice(1), 'a header is 160 letters and numbers, and this is 159'], [`${BLOCKS[0][2]}00`, 'a header is 160 letters and numbers, and this is 162'], ['gm', "'g' can't be in a header. It's only 0 to 9 and a to f"], [`${BLOCKS[0][2].slice(0, -1)}é`, "'é' can't be in a header. It's only 0 to 9 and a to f"]]) test(`not a header: ${bad.slice(0, 9)}`, show(bad), `That isn't a block header: ${why}.`);
+}
+
 // Often text, so whole letters turn up, and nearly whole ones.
 const SOME = [...Buffer.from('gé🚀\ud7ff\ue000'), 192, 224, 237, 160, 240, 144, 244, 143, 191, 128];
 const pickText = (roll) => SOME[roll(SOME.length)];

@@ -1,0 +1,42 @@
+nfa A Bitcoin block's header: 80 bytes that sum up the entire block. This takes one apart.
+fork "bytes"
+
+nfa Bitcoin writes numbers with the smallest byte first.
+jb number(data: bytes)
+  allin n = 0
+  airdrop i in len(data) jb rotate n = n | data[i] << 8 * i bj
+  cashout n
+bj
+nfa And it shows hashes back to front, so the zeros come first.
+jb shown(hash: bytes): str cashout hex(reverse(hash)) bj
+
+nfa What's wrong with a header someone typed in, or rekt if it can be read.
+launch jb problem(text: str)
+  allin cs = chars(text)
+  airdrop c in cs jb ape find("0123456789abcdefABCDEF", c) == rekt jb cashout $"'{c}' can't be in a header. It's only 0 to 9 and a to f" bj bj
+  ape len(cs) != 160 jb cashout $"a header is 160 letters and numbers, and this is {len(cs)}" bj
+  cashout rekt
+bj
+
+launch mint Header(raw: bytes, version, before: str, contents: str, time, bits, nonce)
+launch jb header(text: str): Header
+  allin raw = from_hex(text)
+  allin r = Reader(raw)
+  cashout Header(raw, number(take(r, 4)), shown(take(r, 32)), shown(take(r, 32)), number(take(r, 4)), number(take(r, 4)), number(take(r, 4)))
+bj
+
+nfa Seconds since 1970 as a date, in London's winter time like all of Bitcoin.
+allin MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+launch jb time_text(seconds): str
+  nfa Counts years from March 1, so a leap day comes last.
+  allin day = seconds // 86400 + 719468
+  allin d = day % 146097
+  allin y = (d - d // 1460 + d // 36524 - d // 146096) // 365
+  allin left = d - (365 * y + y // 4 - y // 100)
+  allin m = (5 * left + 2) // 153
+  allin year = y + day // 146097 * 400
+  ape m > 9 jb rotate year += 1 bj
+  allin minute = str(seconds // 60 % 60)
+  ape len(minute) < 2 jb rotate minute = "0" + minute bj
+  cashout $"{MONTHS[(m + 2) % 12]} {left - (153 * m + 2) // 5 + 1}, {year}, {seconds // 3600 % 24}:{minute} UTC"
+bj
