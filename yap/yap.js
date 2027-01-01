@@ -13,6 +13,7 @@ const help = (name) => `${name} ${VERSION}. Runs JBBJabber.
   ${name} new todo                 start a web page in a new folder
   ${name} dev                      show it in your browser, and follow along as you save
   ${name} dev game.jbbj            the same for a game, which goes on while you change it
+  ${name} dev game.jbbj --page mine.html   a game that your own page draws
   ${name} page                     turn it into one HTML file, main.html
   ${name} page --still             the same with only HTML and CSS, for pages with nothing to press
   ${name} run hello.jbbj [input]   run a program and show what it shills
@@ -48,14 +49,30 @@ function run([file, input = ''], name, say) {
   throw new Stop(words(r.error, r.trail), 1);
 }
 
+// Takes --page mine.html out of args. Gives the file, or null.
+function ownPage(args) {
+  const i = args.indexOf('--page');
+  if (i < 0) return null;
+  const [, file] = args.splice(i, 2);
+  if (!file || file.startsWith('--')) throw new Stop('Which page? Like this: --page mine.html');
+  readPage(file);
+  return file;
+}
+const readPage = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { throw new Stop(`rugged: can't read ${file}`); } };
+const notGame = (file) => new Stop(`${file} isn't a game, so a page can't draw it. A game has every_frame in it.`);
+
 function page(args, name, say) {
+  const mine = ownPage(args);
   const isStill = args.includes('--still'), [given, out] = args.filter((a) => a !== '--still');
   const file = theMain(given, name), to = out || `${file.replace(/\.jbbj$/, '')}.html`, { html, still } = require('../rejabber/html.js');
+  if (mine && path.resolve(to) === path.resolve(mine)) throw new Stop(`That would write over ${mine}. Give the finished one a name of its own.`);
   if (path.resolve(to) === path.resolve(file)) throw new Stop("That would write the page over your program. Give the page a name of its own.");
   const { code, modules } = load(file), games = require('../jodot/page.js'), game = games.isGame(code, modules);
   if (game && isStill) throw new Stop(`${file} is a game, so it can't be a page that stays still.`);
+  if (mine && !game) throw notGame(file);
   let made;
-  try { made = game ? games.html(code, modules, { title: titleOf(file) }) : (isStill ? still : html)(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
+  try { made = mine ? games.own(readPage(mine), mine, code, modules, titleOf(file)) : game ? games.html(code, modules, { title: titleOf(file) }) : (isStill ? still : html)(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
+    if (e instanceof games.Missing) throw new Stop(e.message, 1);
     if (!e.trail) throw e;
     throw new Stop(words(e.message, e.trail), 1);
   }
@@ -73,9 +90,10 @@ function make([folder], name, say) {
 }
 
 async function dev(args, name, say) {
-  const open = !args.includes('--no-open'), file = theMain(args.find((a) => a !== '--no-open'), name);
-  load(file); // so a wrong name is an error right away
-  return require('./dev.js').dev({ file, open, say, load, words, title: titleOf(file) });
+  const mine = ownPage(args), open = !args.includes('--no-open'), file = theMain(args.find((a) => a !== '--no-open'), name);
+  const { code, modules } = load(file); // so a wrong name is an error right away
+  if (mine && !require('../jodot/page.js').isGame(code, modules)) throw notGame(file);
+  return require('./dev.js').dev({ file, open, say, load, words, title: titleOf(file), mine });
 }
 
 // Gives the exit code, or for dev, something to stop it with.

@@ -12,21 +12,49 @@ function openBrowser(url) {
   p.unref();
 }
 
-async function dev({ file, open, say, load, words, title }) {
+async function dev({ file, open, say, load, words, title, mine = null }) {
   const folder = path.dirname(path.resolve(file)), shell = read('yap/dev.html'), listeners = new Set();
-  let made = '', frame = null, now = {}, seen = null, n = 0;
+  let made = '', frame = null, now = {}, seen = null, n = 0, own = '', owns = 0;
+
+  // A page of your own. Making it again only matters if something in it changed.
+  const told = new Set();
+  function buildOwn() {
+    let text;
+    try { text = fs.readFileSync(mine, 'utf8'); } catch { return false; } // being saved right now
+    const t = performance.now();
+    try {
+      const next = games.ownWaiting(text, mine, (to) => { if (!told.has(to)) { told.add(to); say(`The page loads ${to} from somewhere else. That works here, but the finished page has to have its own copy.`); } });
+      const was = now.missing;
+      delete now.missing;
+      if (next === own) return Boolean(was);
+      own = next;
+      now = { ...now, own: ++owns };
+      say(`your page made in ${Math.round(performance.now() - t)} ms`);
+    } catch (e) {
+      if (!(e instanceof games.Missing)) throw e;
+      if (now.missing === e.message) return false;
+      now = { ...now, missing: e.message };
+      say(e.message);
+    }
+    return true;
+  }
+  const tell = () => { for (const r of listeners) r.write(`data: ${JSON.stringify(now)}\n\n`); };
 
   function build() {
+    const fresh = Boolean(mine) && buildOwn();
+    if (!buildCode() && fresh) tell();
+  }
+  function buildCode() {
     let from;
-    try { from = load(file); } catch { return; } // being saved right now, or gone
+    try { from = load(file); } catch { return false; } // being saved right now, or gone
     const key = JSON.stringify(from);
-    if (key === seen) return;
+    if (key === seen) return false;
     seen = key;
     const t = performance.now();
     try {
       if (games.isGame(from.code, from.modules)) {
         made = JSON.stringify({ name: title, ...games.ready(from.code, from.modules) });
-        now = { game: ++n };
+        now = { game: ++n, own: now.own, missing: now.missing };
         say(`game updated in ${Math.round(performance.now() - t)} ms`);
       } else {
         made = html(from.code, from.modules, { title: path.basename(file, '.jbbj') }, STEPS);
@@ -35,10 +63,11 @@ async function dev({ file, open, say, load, words, title }) {
       }
     } catch (e) {
       if (!e.trail) throw e;
-      now = { page: now.page, game: now.game, error: words(e.message, e.trail) };
+      now = { page: now.page, game: now.game, own: now.own, missing: now.missing, error: words(e.message, e.trail) };
       say(now.error);
     }
-    for (const r of listeners) r.write(`data: ${JSON.stringify(now)}\n\n`);
+    tell();
+    return true;
   }
 
   const server = http.createServer((q, r) => {
@@ -58,7 +87,7 @@ async function dev({ file, open, say, load, words, title }) {
     // The code of a game, for the page around it to hand over. Only that page can ask.
     if (at === '/game') { r.writeHead(now.game ? 200 : 404, { ...headers, 'Content-Type': 'application/json' }); r.end(now.game ? made : ''); return; }
     r.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
-    r.end(at === '/' ? shell : at === '/play' ? (frame ||= games.waiting()) : now.game ? '' : made);
+    r.end(at === '/' ? shell : at === '/play' ? own || (frame ||= games.waiting()) : now.game ? '' : made);
   });
   // The next one up if another yap dev has this one.
   for (let port = FIRST; ; port++) {
@@ -75,8 +104,9 @@ async function dev({ file, open, say, load, words, title }) {
   build();
   // Watching the folder also catches editors that save by swapping the file for a new one.
   let timer = null;
-  const watcher = fs.watch(folder, () => { clearTimeout(timer); timer = setTimeout(build, 30); });
+  const folders = new Set([folder, ...(mine ? [path.dirname(path.resolve(mine))] : [])]);
+  const watchers = [...folders].map((f) => fs.watch(f, () => { clearTimeout(timer); timer = setTimeout(build, 30); }));
   if (open) openBrowser(url);
-  return { url, stop() { clearTimeout(timer); watcher.close(); for (const r of listeners) r.end(); server.close(); server.closeAllConnections(); } };
+  return { url, stop() { clearTimeout(timer); for (const w of watchers) w.close(); for (const r of listeners) r.end(); server.close(); server.closeAllConnections(); } };
 }
 module.exports = { dev };

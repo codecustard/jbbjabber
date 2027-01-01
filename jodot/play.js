@@ -179,6 +179,7 @@
         return r;
       },
     });
+    const begun = tape.loads.length; // how many of them it asked for while starting
     if (session.inner) {
       game.hot = {
         ...hot.watch(session, {
@@ -192,7 +193,10 @@
           later = was.later.map((x) => ({ at: x.at, f: move(x.f, 'after') }));
           hums = was.hums; game.ticks = was.ticks;
         },
-        hear(h) { host = h; },
+        hear(h) { host = h; loads = null; },
+        // Everything about this game as text, and back, for the same code started the same way.
+        text: () => JSON.stringify({ seed: tape.seed, loads: tape.loads.slice(0, begun), ...hot.freeze(game.hot, later.map((x) => x.f)), times: later.map((x) => x.at), hums: [...hums], ticks: game.ticks }),
+        read(t) { const fs = hot.thaw(game.hot, t); later = t.times.map((at, i) => ({ at, f: fs[i] })); hums = new Set(t.hums); game.ticks = t.ticks; },
       };
     }
     return game;
@@ -220,6 +224,15 @@
     return { game, error: game.first.error ? game.first : null, why: null };
   }
 
+  // A game from what game.hot.text() gave, with the same code. null if it can't be.
+  function revive(text, { host = {}, ...given }) {
+    const t = JSON.parse(text), game = play({ ...given, seed: t.seed, loads: t.loads, host: { gpu: host.gpu } });
+    if (game.first.error) return null;
+    try { game.hot.read(t); } catch (e) { if (!(e instanceof given.hot.Misfit)) throw e; return null; }
+    game.hot.hear(host);
+    return game;
+  }
+
   // Goes through a recording's inputs in order, one a tick.
   function inputs(tape) {
     let at = 0, tick = 0;
@@ -243,7 +256,7 @@
     };
   }
 
-  const api = { play, swap, inputs, robot, hash, BUTTONS, RATE };
+  const api = { play, swap, revive, inputs, robot, hash, BUTTONS, RATE };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jodot = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -45,6 +45,47 @@ For itch.io, call it `index.html`, which is the name it looks for: `yap page gam
 
 If your game is called `main.jbbj`, it takes its name from the folder. Saves go by that name, so keep it the same between versions.
 
-## Your own page around a game
+## Your own page
 
-`swap` in [`play.js`](play.js) puts new code in a running game, and [`screen.js`](screen.js) shows how a page uses it. What moves everything across is [`js/hot.js`](../js/hot.js). Programs that don't ask for it run exactly as before.
+JBBJodot's screen is 320 by 240. If you want a full-size picture, or 3D, let your own page draw it and keep the rules in JBBJabber:
+
+```
+yap dev game.jbbj --page mine.html
+yap page game.jbbj index.html --page mine.html
+```
+
+[`three/`](three) has a small 3D one: a box to drive around and jump with, drawn by three.js. Try `yap dev box.jbbj --page box.html` in that folder.
+
+Your page finds `game` waiting for it:
+
+```
+<canvas id="c"></canvas>
+<script>
+const pen = document.getElementById('c').getContext('2d');
+game.keyboard();
+game.play(() => {
+  pen.clearRect(0, 0, 300, 150);
+  pen.fillRect(game.state.box.x, 60, 20, 20);
+});
+</script>
+```
+
+| | |
+|---|---|
+| `game.play(draw)` | Runs the game, and calls `draw(seconds)` for every picture |
+| `game.state.box` | What `box` holds in `game.jbbj` right now: numbers, text, lists and objects. Any top level name works. It makes a copy each time, so read a big one once a picture. Functions come out as `undefined` |
+| `game.keyboard()` | Arrows, WASD and space |
+| `game.press("left")`, `game.release("left")` | For your own buttons. There's left, right, up, down and action |
+| `game.tap("action")` | Down and up again |
+| `game.point(x, y, down)` | What `pointer()` gives the rules, kept to a quarter. Any scale you like |
+| `game.on("swap", f)`, `game.on("start", f)` | New code is in and everything stayed, or the game began again. Clear your effects here |
+| `game.again()` | Starts over |
+| `game.tick()`, `game.going`, `game.px` | For a page with a loop of its own: one turn, a 60th of a second. `tick({ held, fresh, x, y, down })` takes the input straight, one bit a button. `px` is JBBJodot's screen, and it's a new one after a swap, so don't keep it |
+
+Sound and saves work by themselves.
+
+**While you work,** changing the rules puts them in the running game, and changing the page loads only the page again. The game carries on from where it was. If a page breaks while it loads, the last one stays.
+
+**The finished file has everything in it.** Scripts, modules, styles, pictures, sounds and fonts next to your page are put inside, and it can't load anything from elsewhere. If your page does, `yap page` says which file to save. What it can't see is a file name inside your script: use an `<img>` or `<audio>` on the page, and hide it if you need to. three.js comes as one file, `three.module.min.js`. It's MIT, so keep its notice in your page, like [`box.html`](three/box.html) does at the end.
+
+Programs that don't use any of this run exactly as before.

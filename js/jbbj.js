@@ -1072,13 +1072,16 @@
     };
     for (let i = 0; i < 15; i++) next();
     // 0 to size - 1, all equally likely: throws away the few that would favor some.
-    return (size) => {
+    const roll = (size) => {
       const big = size > 4294967296, all = big ? 9007199254740992 : 4294967296, fair = all - (all % size);
       for (;;) {
         const r = big ? (next() >>> 11) * 4294967296 + next() : next();
         if (r < fair) return r % size;
       }
     };
+    // Where it's at, to carry on from there somewhere else.
+    roll.at = (to) => { if (to) [a, b, c, d] = to; return [a, b, c, d]; };
+    return roll;
   }
 
   // Something minted: its type and its fields. Each field is stored under "$" + name.
@@ -1964,7 +1967,7 @@
       const { labels } = linked;
       const live = () => linked.files.flatMap((f) => (f.globals ? [...f.globals].map(([name, slot]) => ({ file: f, name, get: () => slot.v, set: (v) => { slot.v = v; } })) : []));
       const me = {
-        labels, Coin, Dec, Module, fit, decimal, typeOf,
+        labels, Coin, Dec, Module, fit, decimal, typeOf, packed: packedList,
         slots: () => (R.slots ? R.slots.map(([id, name, get, set]) => ({ file: linked.files[id], name, get, set })) : live()).filter((s) => s.get() !== undefined),
         // Variables a function remembers from where it was made. v: what the variable holds,
         // which for a known decimal is a plain number. out and in turn that into a value and back.

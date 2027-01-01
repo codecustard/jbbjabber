@@ -38,27 +38,51 @@ function note(words, stays) {
 // Saves live here, because the game's frame can't keep anything.
 const slot = (name) => `yap:${name}`;
 const kept = (name) => { try { return JSON.parse(localStorage.getItem(slot(name))) || {}; } catch { return {}; } };
-let game = null; // its name and code
+let stuck = false; // your own page has a mistake that stopped it loading
+let giving = null, wrong = '', sent = null; // what's wrong with the files, and the code the page on show has
+let game = null, owned = 0; // its name and code, and which version of your own page is on show
 async function play(d) {
   let got;
   try { got = await (await fetch('/game', { cache: 'no-store' })).json(); } catch { shown = 0; return; }
   if (d.game !== shown) return; // a newer one is on its way
   const { name, ...program } = got;
   game = { name, program };
+  if (d.own && d.own !== owned) return showOwn(d);
+  if (playing && page === playing) sent = program;
   if (playing && page === playing) return playing.contentWindow.postMessage({ put: program }, '*');
   if (playing && next === playing) return; // it takes the newest when it's ready
   show('/play', 'Your game');
   playing = next;
 }
+// Your own page around the game. The game is written down first, so the new page carries on
+// from there. It's given to the page whole, because the page starts using it right away.
+async function showOwn(d) {
+  owned = d.own;
+  let from = null;
+  if (playing && page === playing) from = await new Promise((done) => { const t = setTimeout(done, 1000, null); written = (text) => { clearTimeout(t); done(text); }; page.contentWindow.postMessage({ text: true }, '*'); });
+  let html;
+  try { html = await (await fetch('/play', { cache: 'no-store' })).text(); } catch { owned = 0; return; }
+  if (owned !== d.own) return; // a newer one is on its way
+  giving = game.program;
+  const boot = JSON.stringify({ program: game.program, name: game.name, kept: kept(game.name), from }).replace(/</g, '\\u003c');
+  show(null, 'Your game', html.replace('/*the game*/null', () => boot));
+  playing = next;
+}
+let written = () => {};
+function catchUp() {
+  if (!page || page !== playing || sent === game.program) return;
+  sent = game.program;
+  page.contentWindow.postMessage({ put: sent }, '*');
+}
 // A frame that can't reach anything of this page's. It says when it's ready, and takes over then.
-function show(src, title) {
+function show(src, title, whole) {
   if (next) next.remove();
   next = document.createElement('iframe');
   next.className = 'next';
   next.title = title;
   next.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads');
   next.allow = 'autoplay; fullscreen; clipboard-write';
-  next.src = src;
+  if (whole) next.srcdoc = whole; else next.src = src;
   document.body.prepend(next);
 }
 // Keys pressed before the game has been clicked still belong to it.
@@ -70,8 +94,14 @@ for (const kind of ['keydown', 'keyup']) addEventListener(kind, (e) => {
 const changes = new EventSource('/changes');
 changes.onmessage = (e) => {
   const d = JSON.parse(e.data);
+  wrong = d.error || d.missing || '';
   if (d.error) { if (next) { next.remove(); next = null; } shown = 0; return said(d.error); }
-  if (d.game) { if (d.game === shown) return said(''); shown = d.game; return play(d); }
+  if (d.missing) { shown = 0; return said(d.missing); }
+  if (d.game) {
+    if (d.game !== shown) { shown = d.game; return play(d); }
+    if (d.own && d.own !== owned) return showOwn(d);
+    return said('');
+  }
   if (!d.page || d.page === shown) return said('');
   shown = d.page;
   show(`/page?${d.page}`, 'Your page');
@@ -87,9 +117,18 @@ addEventListener('message', (e) => {
       page = next; next = null;
       page.className = '';
       if (navigator.userActivation?.hasBeenActive) page.focus();
-      return said(say.hidden || say.className ? '' : say.textContent);
+      stuck = false;
+      sent = owned ? giving : game.program;
+      catchUp(); // it may have changed while this one was loading
+      return said(wrong);
     }
     if (Array.isArray(d.save)) { try { localStorage.setItem(slot(game.name), JSON.stringify({ ...kept(game.name), [d.save[0]]: d.save[1] })); } catch {} return; }
+    if (typeof d.text === 'string' || d.text === null) return written(d.text);
+    // Your own page broke while loading, so the last one stays.
+    if (d.page && from === next) { next.remove(); next = null; playing = page; owned = 0; stuck = true; catchUp(); }
+    if (d.page && wrong) return; // that one comes first
+    if (d.page) d.trail = d.line ? `in your page, line ${d.line}` : 'in your page';
+    if (stuck && d.note === '') return; // what's wrong with the page matters more
     if (typeof d.note === 'string') return d.note ? note(`Started over: ${d.note}`.slice(0, 400), true) : note('Updated');
     if (d.note === null) return said('');
     if (typeof d.error === 'string') said([d.error, d.trail].filter(Boolean).join('\n').slice(0, 4000));

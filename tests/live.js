@@ -1,6 +1,6 @@
 // Putting new code in a game that's still going: js/hot.js, and swap in jodot/play.js.
 const fs = require('fs'), path = require('path');
-const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), hot = require('../js/hot.js'), { play, swap, robot } = require('../jodot/play.js');
+const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), hot = require('../js/hot.js'), { play, swap, revive, robot } = require('../jodot/play.js');
 const at = (...p) => path.join(__dirname, '..', ...p), read = (f) => fs.readFileSync(at(f), 'utf8');
 const LIBRARY = { render: read('jodot/render.jbbj'), jbbjodot: read('jodot/jbbjodot.jbbj'), jbbjtorch: read('torch/jbbjtorch.jbbj'), jbbj3d: read('clay/jbbj3d.jbbj'), jbbjclay: read('clay/jbbjclay.jbbj') };
 
@@ -124,6 +124,53 @@ function check() {
       one.tick(a(i)); two.tick(b(i));
     }
     test(`${name}, swapped three times`, why === null && one.hash() === two.hash(), { why, one: one.hash(), two: two.hash() });
+  }
+
+  // Written down as text and put back in a new one, in the middle of every sample game.
+  for (const [how, c] of [['compiled', compiler], ['not compiled', null]]) {
+    const given = { jbbj, compiler: c, hot, modules: LIBRARY }, moved = (name, code, ticks) => {
+      const one = play({ ...given, code, seed: 9 }), a = robot(3), b = robot(3);
+      let two = play({ ...given, code, seed: 9 }), out = ['', ''];
+      if (one.first.error) { test(`${name}, as text, ${how}`, false, one.first.error); return; }
+      for (let i = 0; i < ticks; i++) {
+        if (i && i % Math.ceil(ticks / 4) === 0) { two.hot.text(); const t = two.hot.text(); two = revive(t, { ...given, code }); if (!two || two.hot.text() !== t) { test(`${name}, as text, ${how}`, false, two && [t.slice(0, 200), two.hot.text().slice(0, 200)]); return; } }
+        out[0] += JSON.stringify(one.tick(a(i))); out[1] += JSON.stringify(two.tick(b(i)));
+      }
+      test(`${name}, as text, ${how}`, out[0] === out[1] && one.hash() === two.hash(), [one.hash(), two.hash()]);
+    };
+    for (const [name, file, ticks] of [['bags', 'jodot/bags.jbbj', 300], ['moon', 'jodot/moon.jbbj', 300], ['pong', 'jodot/pong.jbbj', 300], ['night', 'jodot/night.jbbj', 40], ['tiny', 'jodot/tiny.jbbj', 300], ['spin', 'jodot/spin.jbbj', 20], ['pixels', 'jodot/pixels.jbbj', 120], ['digits', 'jodot/digits.jbbj', 40]]) moved(name, read(file), c ? ticks : 12);
+    moved('all sorts', `mint P(x, y = rekt)
+allin big = 123456789012345678901234567890
+allin none = -0.0
+allin all = [1, 2.0, 2.5, "a\\"b", bullish, rekt, big, none, floor, {"k": [1]}, P(1), bytes([1, 2]), decimals([1, none])]
+allin me = P(1)
+rotate me.y = me
+allin fs = []
+allin luck = load("luck")
+jb pair() allin n = 1.0; push(fs, jb () rotate n += 0.5; cashout n bj); push(fs, jb () cashout n bj) bj
+pair()
+jb ring() push(all, "rang") bj
+every_frame(jb (dt)
+  ape len(fs) < 9 jb pair() bj
+  airdrop f in fs jb f() bj
+  rotate big += 1; rotate me = P(big, me); rotate me.y = rekt
+  push(all, P(me, all))
+  ape len(all) > 30 jb rotate all = slice(all, 10, len(all)) bj
+  ape coinflip(1, 4) == 1 jb after(0.05, ring) bj
+  ape coinflip(1, 9) == 1 jb after(0.1, jb () rotate none = none * 1 bj) bj
+  shill $"{len(all)} {same(all[1], all[2])} {big} {none} {map(fs, jb (f) cashout f() bj)} {me} {luck} {1 / 3.0} {coinflip(1, 1000)}"
+bj)`, 40);
+    const LOOK = (c2) => `mint Me(x, color)\nallin me = Me(5, "${c2}")\nevery_frame(jb (dt) rotate me.x += 1; shill me bj)`;
+    let g = play({ ...given, code: LOOK('red'), seed: 1 });
+    g.tick();
+    g = revive(g.hot.text(), { ...given, code: LOOK('red') });
+    test(`new looks after moving, ${how}`, swap(g, { ...given, code: LOOK('blue') }).game.tick().output === 'Me{x: 7, color: "blue"}', null);
+    const LOADS = 'allin a = load("a")\nallin xs = []\nape a == 7 jb push(xs, [1]) bj\nevery_frame(jb (dt) shill $"{a} {len(xs)} {load("b")}" bj)';
+    g = play({ ...given, code: LOADS, seed: 1, host: { load: (k) => ({ a: 7, b: 8 })[k] } });
+    g.tick();
+    g = revive(g.hot.text(), { ...given, code: LOADS, host: { load: (k) => ({ a: 1, b: 9 })[k] } });
+    test(`saves it began with, and new ones, ${how}`, g && g.tick().output === '7 1 9', g && g.tick().output);
+    test(`text for other code, ${how}`, revive(g.hot.text(), { ...given, code: 'allin x = [[], []]\nevery_frame(jb (dt) x bj)' }) === null, null);
   }
   return { passed, failed };
 }

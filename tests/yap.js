@@ -49,6 +49,14 @@ async function check(program) {
   test('page, a game needs nothing else', /(src|href)="(?!data:)/.test(fs.readFileSync(at('race/index.html'), 'utf8')), false);
   test('page --still, a game', yap(['page', '--still'], at('race')), [2, '', "main.jbbj is a game, so it can't be a page that stays still."]);
   test('run, a game', yap(['run', 'main.jbbj'], at('race')), [1, '', `main.jbbj is a game. To play it: ${name} dev main.jbbj`]);
+  fs.writeFileSync(at('race/mine.html'), '<head></head><img src="a.svg"><script>game.play(() => {})</script>');
+  test('page --page, a file missing', yap(['page', '--page', 'mine.html'], at('race')), [1, '', "The page needs a.svg, and it isn't there."]);
+  fs.writeFileSync(at('race/a.svg'), '<svg/>');
+  test('page --page', [yap(['page', '--page', 'mine.html'], at('race')), fs.readFileSync(at('race/main.html'), 'utf8') === games.own(fs.readFileSync(at('race/mine.html'), 'utf8'), at('race/mine.html'), GAME, art, 'race')], [[0, 'main.html is ready. Open it in a browser.', ''], true]);
+  test('page --page, not over itself', [yap(['page', 'main.jbbj', './mine.html', '--page', 'mine.html'], at('race'))[0], fs.readFileSync(at('race/mine.html'), 'utf8').startsWith('<head></head>')], [2, true]);
+  test('page --page, no such page', yap(['page', '--page', 'gone.html'], at('race')), [2, '', "rugged: can't read gone.html"]);
+  test('page --page, no name', yap(['dev', '--page'], at('race'))[0], 2);
+  test('page --page, not a game', yap(['page', 'hello.jbbj', '--page', 'race/mine.html']), [2, '', "hello.jbbj isn't a game, so a page can't draw it. A game has every_frame in it."]);
   fs.writeFileSync(at('race/bad.jbbj'), 'allin y = [1][4]\nevery_frame(jb (dt) clear("red") bj)\n');
   test('page, a game with a mistake', [yap(['page', 'bad.jbbj'], at('race')), fs.existsSync(at('race/bad.html'))], [[1, '', "rugged: index 4 but there's only 1 (line 1)"], false]);
   for (const [what, want, code, files = {}] of [['a page', false, 'fork "rejabber" trust web\npage("a", jb () cashout 1 bj)'], ['only words', false, 'nfa every_frame(x)\nshill "every_frame(" bj'], ['no fork', true, 'draw_frame(jb () clear("red") bj)'], ['through another file', true, 'fork "a"', { a: 'fork "b"', b: 'fork "a"\nfork "jbbjodot"' }], ['neither', false, 'fork "a"', { a: 'fork "a"' }]])
@@ -127,6 +135,28 @@ async function check(program) {
       fs.writeFileSync(at('race/main.jbbj'), GAME.replace('x += 1', 'x += 2'));
       await until('the next code', () => said.at(-1).game === 2);
       test('dev, new code for a game', JSON.parse((await get('game'))[1]).code.includes('x += 2'), true);
+    } finally { if (live) live.destroy(); p.kill(); }
+  }
+  {
+    const p = spawn(command, [...first, 'dev', '--page', 'mine.html', '--no-open'], { cwd: at('race') }), said = [];
+    let out = '', live = null;
+    p.stdout.on('data', (d) => { out += d; });
+    try {
+      const url = await until("your own page's address", () => (/http:\/\/localhost:\d+\//.exec(out) || [])[0]);
+      const get = (to) => new Promise((ok, no) => { http.request(url + to, { family: 4 }, (r) => { let s = ''; r.setEncoding('utf8'); r.on('data', (d) => { s += d; }); r.on('end', () => ok(s)); }).on('error', no).end(); });
+      live = http.request(`${url}changes`, { family: 4 }, (r) => { r.setEncoding('utf8'); r.on('data', (d) => { for (const m of d.matchAll(/data: (.*)\n\n/g)) said.push(JSON.parse(m[1])); }); });
+      live.on('error', () => {}); live.end();
+      await until('your own page', () => said.find((x) => x.game && x.own));
+      test('dev --page', (await get('play')) === games.ownWaiting(fs.readFileSync(at('race/mine.html'), 'utf8'), at('race/mine.html'), () => {}) && (await get('play')).includes(games.WAIT), true);
+      fs.writeFileSync(at('race/a.svg'), '<svg>new</svg>');
+      await until('a page with a new picture', () => said.at(-1).own === 2);
+      test('dev --page, a picture changed', [said.at(-1).game, (await get('play')).includes('%3Esvg'.replace('%3Esvg', 'new'))], [1, true]);
+      fs.rmSync(at('race/a.svg'));
+      await until('what is missing', () => said.at(-1).missing);
+      test('dev --page, a picture missing', said.at(-1), { game: 1, own: 2, missing: "The page needs a.svg, and it isn't there." });
+      fs.writeFileSync(at('race/a.svg'), '<svg>new</svg>');
+      await until('it back', () => !said.at(-1).missing);
+      test('dev --page, and back', said.at(-1), { game: 1, own: 2 });
     } finally { if (live) live.destroy(); p.kill(); }
   }
   await new Promise((ok) => setTimeout(ok, 200)); // Windows holds on to a folder until they're gone

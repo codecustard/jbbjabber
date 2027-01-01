@@ -1,0 +1,31 @@
+nfa The rules for box.html, which draws them in 3D. Arrows to drive, space to jump.
+nfa x and z are on the ground, and y is up.
+mint Box(x: decimal = 0.0, y: decimal = 0.0, z: decimal = 0.0, up: decimal = 0.0, turn: decimal = 0.0)
+
+allin SPEED = 5
+allin JUMP = 7
+allin box: Box = Box()
+allin jumps = 0
+
+every_frame(jb (dt)
+  ape key("left") jb rotate box.x -= SPEED * dt bj
+  ape key("right") jb rotate box.x += SPEED * dt bj
+  ape key("up") jb rotate box.z -= SPEED * dt bj
+  ape key("down") jb rotate box.z += SPEED * dt bj
+  rotate box.x = max(-4.5, min(box.x, 4.5))
+  rotate box.z = max(-4.5, min(box.z, 4.5))
+
+  ape pressed("action") and box.y == 0 jb
+    rotate box.up = JUMP
+    rotate jumps += 1
+    sound({"wave": "sine", "from": 260, "to": 620, "secs": 0.18})
+  bj
+  rotate box.y += box.up * dt
+  rotate box.up -= 20 * dt
+  rotate box.turn += box.up * dt
+  ape box.y <= 0 jb
+    rotate box.y = 0.0
+    rotate box.up = 0.0
+    rotate box.turn = 0.0
+  bj
+bj)

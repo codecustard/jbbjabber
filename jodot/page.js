@@ -1,11 +1,11 @@
 // Turns a JBBJodot game into one HTML file with only the game on it. It needs nothing else,
 // so it opens from a folder, and it's what itch.io wants. The browser is told to refuse
 // anything it didn't come with.
-const crypto = require('crypto'), { read } = require('../yap/files.js');
-const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), hot = require('../js/hot.js'), { play } = require('./play.js'), { slim, head } = require('../rejabber/make.js');
+const crypto = require('crypto'), path = require('path'), { read } = require('../yap/files.js');
+const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), hot = require('../js/hot.js'), { play } = require('./play.js'), { slim, head } = require('../rejabber/make.js'), { inside, asText, Missing } = require('./inside.js');
 
 const LIBRARY = Object.fromEntries(['jodot/render', 'jodot/jbbjodot', 'torch/jbbjtorch', 'clay/jbbj3d', 'clay/jbbjclay'].map((f) => [f.split('/')[1], read(`${f}.jbbj`)]));
-const SCRIPTS = ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'js/hot.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/play.js', 'jodot/screen.js'].map(read);
+const SCRIPTS = ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'js/hot.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/play.js', 'jodot/run.js', 'jodot/screen.js'].map(read);
 const CSS = `html,body{height:100%;margin:0;background:#000;color:#fffdf5;overflow:hidden;font:16px/1.5 system-ui,sans-serif}
 main{position:fixed;inset:0;display:grid;place-items:center;touch-action:none}
 canvas{display:block;width:min(100vw,100vh*4/3);width:min(100vw,100dvh*4/3);aspect-ratio:4/3;image-rendering:pixelated;touch-action:none;outline:0}
@@ -15,10 +15,6 @@ canvas{display:block;width:min(100vw,100vh*4/3);width:min(100vw,100dvh*4/3);aspe
 .pads .action{background:#e10600b3}.pads svg{width:24px;display:block;margin:auto}
 @media(pointer:coarse){.pads{display:flex}}
 @media(pointer:coarse) and (orientation:portrait){main.touch{place-items:start center;padding-top:max(0px,env(safe-area-inset-top),(100dvh - 75vw - 130px)/2)}}
-.card{position:fixed;inset:auto 0 0;max-height:70%;overflow:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px 20px;background:#16150f;touch-action:auto}
-.card[hidden]{display:none}.card strong{flex:1 1 100%}
-.card pre,.card textarea{flex:1 1 100%;box-sizing:border-box;margin:0;padding:10px;max-height:200px;overflow:auto;border:0;background:#000;color:inherit;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.card button,.card a{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#ffd60a;color:#0b0b0f;font:700 16px/44px system-ui,sans-serif;text-decoration:none}
 :focus-visible{outline:3px solid #2f6bff;outline-offset:2px}canvas:focus-visible{outline:0}
 noscript p{margin:24px}`;
 const hash = (s) => crypto.createHash('sha256').update(s).digest('base64');
@@ -77,4 +73,34 @@ addEventListener('message', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && game) { game.again(); tell({ note: null }); } });
 tell({ hello: true });`, {});
-module.exports = { html, waiting, ready, isGame, LIBRARY };
+// The same two for a page of your own, which draws the game itself. file is where it is, and
+// text what's in it. outside(address): told about anything that loads from somewhere else.
+const OWN = [...SCRIPTS.slice(0, -1), read('jodot/own.js')].join('\n');
+const script = (js) => `<script src="${asText(js, 'text/javascript')}"></script>`;
+const json = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
+function own(text, file, code, modules, title) {
+  const away = [], policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'unsafe-inline' data:; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src data: blob:; base-uri 'none'; form-action 'none'";
+  const first = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">${script(OWN)}<script>window.game = ownPage({ name: ${json(title)}, program: ${json(ready(code, modules))} }).game</script>`;
+  const made = inside(text, path.dirname(file), first, (to) => away.push(to));
+  if (away.length) throw new Missing(`The page loads ${away[0]} from somewhere else. Save that file next to your page, and use its name instead.`);
+  return made;
+}
+// For yap dev. What's in WAIT comes from the page around it: the code, saves, and where the game was.
+const WAIT = '/*the game*/null';
+const ownWaiting = (text, file, outside) => inside(text, path.dirname(file), `<meta charset="utf-8">${script(`${OWN}
+function begin(boot) {
+  const tell = (x) => parent.postMessage(x, '*');
+  const own = ownPage({ ...boot, save: (k, v) => tell({ save: [k, v] }), failed: tell, noted: (why) => tell({ note: why || '' }) });
+  addEventListener('message', (e) => {
+    if (e.source !== parent) return;
+    if (e.data.put) own.put(e.data.put);
+    else if (e.data.text) tell({ text: own.text() });
+    else if (e.data.key) document.body.dispatchEvent(new KeyboardEvent(e.data.key[0], { code: e.data.key[1], bubbles: true }));
+  });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey) { own.game.again(); tell({ note: null }); } });
+  addEventListener('error', (e) => tell({ page: true, error: e.message, line: e.lineno, trail: '' }));
+  addEventListener('unhandledrejection', (e) => tell({ page: true, error: String(e.reason && e.reason.message || e.reason), trail: '' }));
+  addEventListener('load', () => tell({ playing: true }));
+  window.game = own.game;
+}`)}<script>begin(${WAIT})</script>`, outside);
+module.exports = { html, waiting, own, ownWaiting, WAIT, Missing, ready, isGame, LIBRARY };

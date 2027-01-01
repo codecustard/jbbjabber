@@ -270,7 +270,89 @@
     if (r.error) throw new Misfit(r.error.replace(/^rugged: /, '').replace(/ \(line [^)]*\)$/, ''));
   }
 
-  const api = { label, watch, carry, Misfit };
+  // ---- moving house ----
+  //
+  // Writes a program down as text, and puts it back in the same code started somewhere else.
+  // For when the page around it has to load again. Something that was there when the program
+  // began is written as its place in began, because the other one has it too.
+
+  const toText = (v) => { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+  const KINDS = { Int32Array, Float64Array, Uint8Array };
+  class Seat { constructor(id) { this.id = id; } }
+
+  // more: other functions the host wants kept, as a list.
+  function freeze({ inner, roots, began }, more = []) {
+    const { Dec, Module, Coin } = inner, place = new Map([...began.seen.keys()].map((v, i) => [v, i])), ids = new Map(), nodes = [], cells = [], undo = [], todo = [];
+    const number = (v) => (Object.is(v, -0) ? { z: 1 } : v);
+    const write = (v) => {
+      if (typeof v === 'number') return number(v);
+      if (typeof v === 'bigint') return { i: String(v) };
+      if (v === null || typeof v !== 'object') return v;
+      if (v instanceof Dec) return { d: number(v.v) };
+      if (v instanceof Module) return { m: v.name };
+      if (!kindOf(v, inner) && inner.typeOf(v) === 'jb' && !labelOf(v)) return { b: v.name };
+      if (!ids.has(v)) { ids.set(v, nodes.length); nodes.push(null); todo.push(v); }
+      return { n: ids.get(v) };
+    };
+    // Two functions can share a variable. The first to come by leaves a Seat in it, and the
+    // next one finds that. They're all put back at the end.
+    const cell = (c, l, name) => {
+      const v = c.v;
+      if (v instanceof Seat) return v.id;
+      const id = cells.length;
+      undo.push([c, v]);
+      cells.push([l.n, name, write(c.out(v))]);
+      c.v = new Seat(id);
+      return id;
+    };
+    const typeAt = new Map(inner.labels.filter((l) => l.def.mint).map((l) => [l.def.type, l.n]));
+    try {
+      const at = [...roots].map(([k, r]) => [k, write(r.get())]), rest = more.map(write);
+      while (todo.length) {
+        const v = todo.pop(), kind = kindOf(v, inner), b = place.has(v) ? place.get(v) : -1;
+        nodes[ids.get(v)] = kind === 'list' ? ['l', b, v.map(write)]
+          : kind === 'bag' ? ['m', b, [...v].map(([k, y]) => [k, write(y)])]
+          : kind === 'coin' ? ['c', b, typeAt.get(v.type), v.type.fields.map((k) => write(v.v[`$${k}`]))]
+          : kind in KINDS ? ['p', b, kind, toText(v), v.length]
+          : ['f', b, labelOf(v).n, Object.fromEntries(Object.entries(inner.cells(v)).map(([k, c]) => [k, cell(c, labelOf(v), k)]))];
+      }
+      return { began: place.size, at, rest, nodes, cells, dice: inner.dice().at() };
+    } finally { for (const [c, v] of undo) c.v = v; }
+  }
+
+  // w: watch of the same code, just begun the same way. Gives back more.
+  function thaw({ inner, roots, began }, f) {
+    const old = [...began.seen.keys()], { labels } = inner, made = [], cells = [];
+    if (old.length !== f.began) misfit('it began differently this time');
+    const types = (n) => labels[n].def.type;
+    f.nodes.forEach(([k, b, x, y], i) => {
+      if (b >= 0) made[i] = old[b];
+      else if (k === 'l') made[i] = [];
+      else if (k === 'm') made[i] = new Map();
+      else if (k === 'c') made[i] = new inner.Coin(types(x), {});
+      else if (k === 'p') made[i] = inner.packed(KINDS[x], f.nodes[i][4]);
+      else if (labels[x].top) made[i] = roots.get(`${labels[x].file ?? ''} ${labels[x].name}`).get();
+      if (k === 'f' && b >= 0) { const own = inner.cells(made[i]); for (const name in y) cells[y[name]] ||= own[name]; }
+    });
+    f.cells.forEach(([n, name], i) => { cells[i] ||= inner.cell(labels[n], name); });
+    f.nodes.forEach(([k, b, x, y], i) => { if (k === 'f' && !made[i]) made[i] = inner.make(labels[x], Object.fromEntries(Object.entries(y).map(([name, c]) => [name, cells[c]]))); });
+    const number = (v) => (typeof v === 'number' ? v : -0);
+    const read = (v) => (v === null || typeof v !== 'object' ? v : 'n' in v ? made[v.n] : 'd' in v ? new inner.Dec(number(v.d)) : 'i' in v ? BigInt(v.i) : 'b' in v ? inner.native(v.b)
+      : 'm' in v ? [...roots.values()].map((r) => r.get()).find((m) => m instanceof inner.Module && m.name === v.m) : -0);
+    f.nodes.forEach(([k, , x, y], i) => {
+      const to = made[i];
+      if (k === 'l') { to.length = 0; for (const v of x) to.push(read(v)); }
+      else if (k === 'm') { to.clear(); for (const [key, v] of x) to.set(key, read(v)); }
+      else if (k === 'c') types(x).fields.forEach((key, j) => { to.v[`$${key}`] = read(y[j]); });
+      else if (k === 'p') { const s = atob(y), bytes = new Uint8Array(to.buffer, to.byteOffset, to.byteLength); for (let j = 0; j < s.length; j++) bytes[j] = s.charCodeAt(j); }
+    });
+    f.cells.forEach(([, , v], i) => { cells[i].v = cells[i].in(read(v)); });
+    for (const [key, v] of f.at) roots.get(key).set(read(v));
+    inner.dice().at(f.dice);
+    return f.rest.map(read);
+  }
+
+  const api = { label, watch, carry, freeze, thaw, Misfit };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jbbjHot = api;
 })(typeof self !== 'undefined' ? self : this);
