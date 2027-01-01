@@ -1,0 +1,124 @@
+[
+ {
+  "parents": [],
+  "who": "Ann <ann@example.com>",
+  "when": 1798765432,
+  "zone": -480,
+  "why": "odd bytes",
+  "folder": "86e41feb64a87525611a0a44f218edab78a8482168357b8779e03764b85aef66"
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798769032,
+  "zone": -480,
+  "why": "change them",
+  "folder": "0c1b32c777b4ed28891f41e6de29d09bc2d04150c6e246faba57d500e05ccb1b",
+  "files": {
+   "empty": [
+    "text",
+    false,
+    "9564398481b0d5bb9329f482c65ed05df1ca048ab763684169c64e4a74ce68ad"
+   ],
+   "just a line": [
+    "text",
+    false,
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   ],
+   "looks like a save": [
+    "text",
+    false,
+    "7e1ce28cbea7f7cfcf8ce7676856c0383c3adb6bea4f0fec47723a3f612b554d"
+   ],
+   "mark": [
+    "text",
+    false,
+    "98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4"
+   ],
+   "no end": [
+    "text",
+    false,
+    "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2"
+   ],
+   "not utf-8": [
+    "data",
+    false,
+    "e4688624e5f1ad0629505e6768e3bb36244f2f3e33e751215afa820334a76ed3"
+   ],
+   "windows": [
+    "text",
+    false,
+    "09908e5976ef56a1d49699e026f6925c1435ea0a07e73002d0f1e5abe78e8634"
+   ],
+   "zero": [
+    "text",
+    false,
+    "4672e793aa91bc47d8de823fb8c8d65b395f26917956bdf88eb6f8ebcc5e382a"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798772632,
+  "zone": -480,
+  "why": "first",
+  "folder": "e1964e0e44d59b2832f2a3b5c50213e88f94bf6fac54e15277e78d20e6bc5b8f",
+  "files": {
+   "notes.txt": [
+    "text",
+    false,
+    "b6285c57e8797db5d4c51c80d6f11938afda9b11c6a003549709189e9b4b92a2"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798776232,
+  "zone": -480,
+  "why": "Change a line, add one\n\nAnd say more about it.",
+  "folder": "8bc905522460ee091f94efc6b1ee8d033e95b20e33b53fffd27945044e036e89",
+  "files": {
+   "notes.txt": [
+    "text",
+    false,
+    "55579eb26e766aa80ad93a8ebc4ac22c329397411a516b0034ec3e7403ed5a9c"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798779832,
+  "zone": -480,
+  "why": "move it",
+  "folder": "c76ef6af9e45d9bb7ec0eb34c1fd5c34c0f711ff4ca76f39b1752499307b1d94",
+  "files": {
+   "docs/notes.txt": [
+    "text",
+    false,
+    "55579eb26e766aa80ad93a8ebc4ac22c329397411a516b0034ec3e7403ed5a9c"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798783432,
+  "zone": -480,
+  "why": "nothing left",
+  "folder": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "files": {}
+ }
+]

@@ -42,7 +42,7 @@ Checked against version 0.12, December 31, 2026.
 | L12 | Machine code | LLVM | Waits: L5 | XL | |
 | L13 | Compile to other languages | Haxe | Part: JavaScript and WebAssembly | L | C, for functions that only use numbers |
 | L14 | Motoko version | | Have | | `motoko/`. The whole language, 0.12. A change to the rules has to go in both |
-| L15 | Small gaps: a position while looping over a list, `any` and `all`, `\r` in a text | | Ready | S | Found while building hodl |
+| L15 | Small gaps: a position while looping over a list, `any` and `all`, joining two lists, `\r` in a text | | Ready | S | Found while building hodl |
 
 ## T. The developer's desk
 

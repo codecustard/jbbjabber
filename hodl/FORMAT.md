@@ -1,37 +1,78 @@
-# The history file, version 1
+# The history format, version 2
 
-A project's history is one file, `.hodl/history`. It's only ever added to. Everything else in `.hodl/` is scratch: throw it away and hodl makes it again.
+A history is a small list and some blocks. The list says which blocks there are. Each file of a block is named by its SHA-256, so it can be kept anywhere and checked when it comes back.
 
-`examples/` has small histories, and next to each one a `.json` with what's in it. A reader that gets those right reads this format.
-
-## Chunks
-
-The file starts with the 15 bytes `hodl history 1` and a new line. After that it's chunks, with nothing between them:
+In a project, that's:
 
 | | |
 |---|---|
-| kind | 1 byte. 1 a save, 2 a save that starts fresh, 3 data, 4 data that isn't squeezed |
-| size | how many bytes the body is |
-| raw size | how many it is unpacked, at most 2^30 |
-| hash | only for data: the SHA-256 of the unpacked bytes, 32 bytes |
+| `.hodl/history` | the list |
+| `.hodl/blocks/` | the blocks, each file named by its hash |
+| `.hodl/open` | the newest block, while saves are still being added to it |
+
+Everything else in `.hodl/` is scratch. Throw it away and hodl makes it again.
+
+`examples/2/` has small histories, and next to each one a `.json` with what's in it. A reader that gets those right reads this format. [Version 1](FORMAT-1.md) was one file. hodl turns those into version 2 when it opens them, and `examples/1/` keeps some to test that.
+
+## The list
+
+```
+hodl history 2
+saves 1 823 185430 0baae94a…
+saves 824 1177 101493 e16b8c9b…
+open 1178 1190 46361 9ad6a03d…
+hash 38bcbda9…
+```
+
+UTF-8, each line ending in `\n`. A line is the kind of block, its first and last save, its size in bytes, and the names of its files in order. A block is its files put together.
+
+| | |
+|---|---|
+| `saves` | a full block. It never changes again |
+| `open` | the newest block, at most one, last, in one file |
+| `dropped` | saves whose files were left out. Only first. Who, when, why and the folder's hash are still there |
+| `copy` | one save with every file in full. Only right after `dropped`, because there has to be something to start from |
+
+Every save is in one block, in order, starting from 1. The last line is the SHA-256 of every line before it. **That hash stands for the entire history.**
+
+Files are 250,000 bytes at most when hodl writes them. A reader takes any size. hodl starts a new block when the text in one passes 1 MB, or the block passes one file.
+
+**The open block** is the first `size` bytes of `.hodl/open`, if those have the right hash. If they don't, it's in `blocks/` under that hash like any other. Anything in `open` after that is a save that never finished. Adding a save puts more on the end of `open`, and then swaps in a new list.
+
+**A file that isn't there is not damage.** Pictures or old saves can live somewhere else. Say what's missing, and do everything that doesn't need it. A file that's there with the wrong hash is damage.
+
+## A block
+
+One or more pieces, with nothing between them:
+
+| | |
+|---|---|
+| size | how many bytes the squeezed piece is |
+| raw size | how many it is unpacked |
 | body | |
-| check | the first 4 bytes of the SHA-256 of everything in this chunk before it |
 
 Sizes are written 7 bits a byte, smallest first, with 128 added to every byte but the last. They take 6 bytes at most.
 
-Data comes right before the save that first needs it, and is in the file once. **The history ends at the last good save.** If a chunk after it is cut off or its check is wrong, that save never finished: ignore it, and cut it off before adding another. A kind you don't know means a newer version: stop, and say so.
+A body is a [Zstandard](https://www.rfc-editor.org/rfc/rfc8878) frame without its first four bytes, which are always `28 b5 2f fd`. The first piece is squeezed on its own. Each one after is squeezed against everything unpacked before it in this block, as a raw dictionary: just earlier bytes, no dictionary header. Windows are at most 8 MB.
 
-## Squeezing
+Put together, the unpacked pieces are records. A record is `save 120` and a new line, then 120 bytes, then a new line. There are two kinds:
 
-A body is a [Zstandard](https://www.rfc-editor.org/rfc/rfc8878) frame without its first four bytes, which are always `28 b5 2f fd`. Any level will do. Windows are at most 8 MB.
+- `save`: one save. A block has exactly the ones the list says.
+- `media`: where a file that isn't text is kept. It comes before the first save that needs it, in that block or an earlier one.
 
-- Kinds 2 and 3 are squeezed on their own.
-- Kind 1 is squeezed against the text of every save since the last fresh start, that one included, joined with nothing between. It's a raw dictionary: just earlier bytes, no dictionary header.
-- The first save starts fresh. So does the next one after that text passes 1 MB. That's a choice of the writer's, so a reader goes by the kind.
+```
+9b1c…           the SHA-256 of the file
+48213           how big it is
+47100           how big it is the way it's kept
+zstd            or plain
+50ecfc01…       the names of its files, one a line
+```
+
+`zstd` is a frame without its first four bytes, squeezed on its own.
 
 ## A save
 
-UTF-8 lines with `\n` between them. In a path, a link or a name, `\` is written `\\` and a new line `\n`.
+The same as in version 1. UTF-8 lines with `\n` between them. In a path, a link or a name, `\` is written `\\` and a new line `\n`.
 
 ```
 save
@@ -49,7 +90,7 @@ end
 
 In this order:
 
-- `from`: which save it comes after, as how many saves back. The first save has none. In version 1 it's always `from 1`. More than one is kept for combining, later.
+- `from`: which save it comes after, as how many saves back. The first save has none. For now it's always `from 1`. More than one is kept for combining, later.
 - `who`.
 - `when`: seconds since 1970, and how many minutes the clock was ahead of UTC.
 - `why`: how many lines, then the lines.
@@ -68,7 +109,7 @@ In this order:
 
 - `end`, with nothing after it.
 
-`new` also replaces a file that's there. A line you don't know means the history is damaged.
+`new` also replaces a file that's there. A line you don't know means the history is damaged. In a `copy`, every file is `new`. In `dropped`, nothing comes between `folder` and `end`.
 
 **A text** is any file that's valid UTF-8 with no zero byte in it, no more than 20 MB, and no line over 900,000 characters. Everything else is data. A text is its bytes split at every `\n`, so joining the lines gives the exact bytes back: `\r` stays on its line, and a file that ends in a new line has an empty last line. An empty file is one empty line.
 
@@ -89,4 +130,4 @@ After putting a save together, work this out and compare. If it's different, the
 
 ## Reading one from a stranger
 
-Its names decide where files get written. Refuse any that start with `/`, have an empty part, `.`, `..`, or a zero byte, or go inside `.git` or `.hodl`, in any spelling your computer takes for the same name. Never write through a link. Stop unpacking at the size the chunk says. Two names that are one file on your computer can't both be written, so stop before writing either.
+Its names decide where files get written. Refuse any that start with `/`, have an empty part, `.`, `..`, or a zero byte, or go inside `.git` or `.hodl`, in any spelling your computer takes for the same name. Never write through a link. Stop unpacking at the size a piece says. Two names that are one file on your computer can't both be written, so stop before writing either.

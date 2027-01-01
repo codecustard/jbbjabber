@@ -1,0 +1,62 @@
+[
+ {
+  "parents": [],
+  "who": "Ann <ann@example.com>",
+  "when": 1798765432,
+  "zone": -480,
+  "why": "first",
+  "folder": "e1964e0e44d59b2832f2a3b5c50213e88f94bf6fac54e15277e78d20e6bc5b8f",
+  "files": {
+   "notes.txt": [
+    "text",
+    false,
+    "b6285c57e8797db5d4c51c80d6f11938afda9b11c6a003549709189e9b4b92a2"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798769032,
+  "zone": -480,
+  "why": "Change a line, add one\n\nAnd say more about it.",
+  "folder": "8bc905522460ee091f94efc6b1ee8d033e95b20e33b53fffd27945044e036e89",
+  "files": {
+   "notes.txt": [
+    "text",
+    false,
+    "55579eb26e766aa80ad93a8ebc4ac22c329397411a516b0034ec3e7403ed5a9c"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798772632,
+  "zone": -480,
+  "why": "move it",
+  "folder": "c76ef6af9e45d9bb7ec0eb34c1fd5c34c0f711ff4ca76f39b1752499307b1d94",
+  "files": {
+   "docs/notes.txt": [
+    "text",
+    false,
+    "55579eb26e766aa80ad93a8ebc4ac22c329397411a516b0034ec3e7403ed5a9c"
+   ]
+  }
+ },
+ {
+  "parents": [
+   1
+  ],
+  "who": "Ann <ann@example.com>",
+  "when": 1798776232,
+  "zone": -480,
+  "why": "nothing left",
+  "folder": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "files": {}
+ }
+]

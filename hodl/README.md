@@ -32,7 +32,7 @@ This is new, and it's on your computer only: no sharing, no combining two people
 ## What it promises
 
 - **`back` never writes over work that isn't in the history.** It says which files, and stops.
-- **A save counts once it's been read back.** It's put together again from the file and compared, byte for byte, before it says `Save 12`.
+- **A save counts once it's been read back.** It's read back from the disk, put together again and compared before it says `Save 12`.
 - **Stopping it halfway is fine,** and so is a full disk. The history is as it was before that save. A `back` that was cut off finishes the next time you `save` or `back`.
 - **A history from someone else can't reach outside its folder.** Names that try are refused, and nothing in it is ever run.
 
@@ -44,28 +44,32 @@ Names in `.hodlskip` or `.gitignore`, with the same rules as Git's. A file that'
 
 ## How it works
 
-Each save keeps only what changed: which lines went, and which came in. It's squeezed against the saves before it. [FORMAT.md](FORMAT.md) has all of it on one page, with example files, so anything can read a history without us.
+Each save keeps only what changed: which lines went, and which came in. Saves go into blocks, squeezed together. A small list, `.hodl/history`, says which blocks there are. Each one is named by its hash, so it can be kept anywhere and checked when it comes back. If a picture or some old saves are kept somewhere else, hodl says so and does the rest.
+
+[FORMAT.md](FORMAT.md) has all of it on one page, with example histories, so anything can read one without us. Histories from the first version are moved to this one when you open them.
 
 On Express, 3,931 saves of a real project:
 
 | | hodl | Git |
 |---|---|---|
-| The whole history | 3.1 MB | 5.4 MB, at its tightest |
-| save | 0.3 s | 0.2 s |
-| changes | 0.25 s | 0.05 s |
-| history | 0.35 s | 0.05 s |
-| back, to about 900 saves ago | 1.3 s | 0.02 s |
-| check everything | 2.7 s | 0.8 s |
+| The whole history | 3.0 MB | 5.4 MB, at its tightest |
+| save | 0.23 s | 0.12 s |
+| changes | 0.18 s | 0.05 s |
+| history | 0.20 s | 0.05 s |
+| back, to anywhere | 0.30 s | 0.03 s |
+| check everything | 2.0 s | 1.2 s |
 
-Git is faster, most of all at going back, because it can jump to a save and hodl plays them forward from the first.
+hodl needs about 0.16 s of that just to start. To be quick at going back, it also keeps a whole copy of your folder every 128 saves, in `.hodl/copies`: 2.3 MB here, and 32 MB at most. You can delete those.
 
 ## The files
 
 | | |
 |---|---|
 | `compare.jbbj` | The changes between two texts |
-| `history.jbbj` | A save: written down, read back, and shown |
+| `history.jbbj` | A save and the list: written down, read back, and shown |
 | `skip.jbbj` | What to leave out |
-| `store.js` | The history file, squeezing and hashing |
+| `store.js` | The blocks |
+| `disk.js` | Hashing, and writing so a crash loses nothing |
 | `folder.js` | Looking at your files, and putting them back |
 | `hodl.js` | The commands |
+| `old.js`, `upgrade.js` | Histories from the first version |

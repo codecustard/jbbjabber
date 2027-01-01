@@ -1,6 +1,6 @@
 // The commands.
 const fs = require('fs'), path = require('path'), os = require('os');
-const { Store, FIRST, no, trip } = require('./store.js'), { Folder, folderHash, forThinking, known, isSame, checkPaths } = require('./folder.js');
+const { no, trip } = require('./disk.js'), { Store } = require('./store.js'), { upgrade } = require('./upgrade.js'), { Folder, folderHash, forThinking, known, isSame, checkPaths } = require('./folder.js');
 const think = require('./think.js'), { read } = require('../yap/files.js');
 
 const HELP = `hodl ${JSON.parse(read('package.json')).version}. Keeps every version of a folder.
@@ -48,21 +48,29 @@ function whoami(given) {
 
 // A folder with its history open.
 class Work {
-  constructor(from) { this.folder = new Folder(findRoot(from)); this.store = new Store(path.join(this.folder.own, 'history')); this.count = this.store.saves.length; }
+  constructor(from) { this.folder = new Folder(findRoot(from)); this.store = new Store(this.folder.own); this.count = this.store.count; }
   lines(i) { return this.store.text(i).split('\n'); }
   about(i) { return think.about(this.lines(i)); }
 
   // Every file as it was at save n, as JBBJabber has them. each(i, files, touched) after every save.
-  files(n, each) {
-    const files = new Map();
-    for (let i = 0; i < n; i++) { const touched = think.replay(files, this.lines(i)); if (each) each(i, files, touched); }
+  files(n, each, at = null) {
+    const files = new Map(), first = this.store.from, put = (i, lines) => { const touched = think.replay(files, lines); if (each) each(i, files, touched); };
+    if (n && n < first) no(`The files of save ${n} were left out of this history. It starts at save ${first}.`);
+    if (at) put(at[0] - 1, at[1]);
+    for (let i = at ? at[0] : first - 1; i < n; i++) put(i, this.lines(i));
     return files;
   }
   // The same, as { kind, run, hash, bytes }, and checked against the save's own hash.
   version(n) {
-    const out = new Map([...this.files(n)].map(([p, f]) => [p, known(f)]));
-    if (n && folderHash(out) !== this.about(n - 1).get('folder')) no(`This history is damaged: save ${n} doesn't come out the way it was.`);
-    return out;
+    const step = this.folder.step(), from = this.folder.copyBefore(n), all = (files) => new Map([...files].map(([p, f]) => [p, known(f)]));
+    // Goes past places where there should be a copy? Then there is one from now on.
+    const passing = (i, files) => { if ((i + 1) % step === 0 && !(from && from[0] === i + 1)) { const about = this.about(i); if (folderHash(all(files)) === about.get('folder')) this.folder.keepCopy(i + 1, think.written(about, new Map(), files, about.get('folder')).join('\n')); } };
+    const right = (files) => { const out = all(files); return !n || folderHash(out) === this.about(n - 1).get('folder') ? out : null; };
+    let out = null;
+    if (from) try { out = right(this.files(n, passing, from)); } catch (e) { if (!e.plain || e.missing) throw e; }
+    // It could be the copy that's wrong, so once more without any.
+    if (from && !out) fs.rmSync(path.join(this.folder.own, 'copies'), { recursive: true, force: true });
+    return out || right(this.files(n, passing)) || no(`This history is damaged: save ${n} doesn't come out the way it was.`);
   }
   last() {
     if (this.known) return this.known;
@@ -93,10 +101,12 @@ class Work {
     const [old, next] = this.sides(d), folder = folderHash(d.now.files), when = new Date();
     const info = new Map([['parents', this.count ? [1] : []], ['who', who], ['when', Math.floor(when / 1000)], ['zone', -when.getTimezoneOffset() || 0], ['why', why]]);
     const data = d.paths.map((p) => d.now.files.get(p)).filter((f) => f && f.kind === 'data').map((f) => [f.hash, f.bytes]);
-    const before = this.count, size = this.store.add(think.written(info, old, next, folder).join('\n'), data);
+    const before = this.count;
+    this.store.add(think.written(info, old, next, folder).join('\n'), data);
     trip('after');
     // Read it back from the disk and rebuild it, before saying it worked.
-    this.count = this.store.saves.length;
+    this.store = new Store(this.folder.own);
+    this.count = this.store.count;
     const n = this.count, wrong = (what) => no(`Save ${n} didn't come out right (${what}). Your files are fine. Please report this.`);
     if (n !== before + 1) wrong("it isn't there");
     think.replay(old, this.lines(n - 1));
@@ -107,7 +117,8 @@ class Work {
     for (const [p, f] of all) { const now = d.now.files.get(p); f.when = now.when; }
     // Only there to be quick next time, so it's fine without.
     try { this.folder.keep(n, all); } catch { /* the next hodl makes it again */ }
-    return { n, size, paths: d.paths };
+    if (n % this.folder.step() === 0) this.version(n);
+    return { n, paths: d.paths };
   }
 
   // Makes the files that are picked the way they were at save n.
@@ -117,10 +128,13 @@ class Work {
     for (const p of new Set([...now.keys(), ...target.keys()])) if (pick(p) && !isSame(now.get(p), target.get(p))) change.set(p, target.get(p) || null);
     if (!change.size) return [];
     // Could anything be lost? Not if every file that's about to change is in the history.
-    const risky = [...change.keys()].filter((p) => now.has(p) && !isSame(now.get(p), last.files.get(p)));
+    let risky = [...change.keys()].filter((p) => now.has(p) && !isSame(now.get(p), last.files.get(p)));
+    // Most often they're the way they were put the last time. Only a guess, so it's compared.
+    const at = risky.length ? this.folder.wasPut() : null;
+    if (at && at.save >= this.store.from && at.save <= this.count) try { if (folderHash(at.files) === this.about(at.save - 1).get('folder')) risky = risky.filter((p) => !isSame(at.files.get(p), now.get(p))); } catch { /* then the long way */ }
     if (risky.length) {
       const found = new Set();
-      this.files(this.count, (i, files, touched) => { for (const p of touched) if (risky.includes(p) && files.has(p) && isSame(known(files.get(p)), now.get(p))) found.add(p); });
+      try { this.files(this.count, (i, files, touched) => { for (const p of touched) if (risky.includes(p) && files.has(p) && isSame(known(files.get(p)), now.get(p))) found.add(p); }); } catch (e) { if (!e.missing) throw e; } // not here means not known to be saved
       const lost = risky.filter((p) => !found.has(p));
       if (lost.length) no(`These have changes that aren't saved, and going back would lose them:\n${lost.slice(0, 10).map((p) => `  ${tame(p)}`).join('\n')}${lost.length > 10 ? `\n  and ${lost.length - 10} more` : ''}\nSave first: hodl save "why"`);
     }
@@ -128,13 +142,18 @@ class Work {
     const hidden = [...change].filter(([p, to]) => to && !now.has(p) && !this.folder.through(p) && fs.lstatSync(this.folder.at(p), { throwIfNoEntry: false })?.isDirectory() === false).map(([p]) => p);
     if (hidden.length) no(`This would write over ${tame(hidden[0])}, which hodl skips, so it isn't saved. Move it away first.`);
     this.folder.swap('doing', JSON.stringify({ to: n, change: [...change.keys()], was: [...change.keys()].map((p) => (now.has(p) ? [p, now.get(p).kind, now.get(p).hash] : null)).filter(Boolean) }));
-    return this.finish(change, now);
+    const done = this.finish(change, now);
+    this.folder.nowPut(n, target);
+    return done;
   }
   finish(change, was) {
-    for (const f of change.values()) if (f && !f.bytes) f.bytes = this.store.bytesOf(f.hash);
+    // A picture that's kept somewhere else doesn't stop the rest.
+    const absent = [];
+    for (const [p, f] of change) if (f && !f.bytes) try { f.bytes = this.store.bytesOf(f.hash); } catch (e) { if (!e.missing) throw e; absent.push(`  ${tame(p)}: ${e.message}`); change.delete(p); }
     const left = this.folder.put(change, was);
     fs.rmSync(path.join(this.folder.own, 'doing'), { force: true });
     if (left.length) no(`These were left alone, because they changed while hodl was working, or a file it skips is in the way:\n${left.map((p) => `  ${tame(p)}`).join('\n')}`);
+    if (absent.length) no(`Everything else is done, but these were left as they are, because they aren't here:\n${absent.join('\n')}`);
     return [...change.keys()];
   }
   // hodl was stopped in the middle of going back. Every file is either the old one or the new
@@ -147,14 +166,29 @@ class Work {
     this.finish(new Map(doing.change.map((p) => [p, target.get(p) || null])), new Map(doing.was.map(([p, kind, hash]) => [p, { kind, hash }])));
   }
 
+  // Rebuilds everything there is to rebuild. What isn't here is said, and isn't damage.
   check(say) {
-    let files = 0;
-    const now = new Map();
-    this.files(this.count, (i, all, touched) => {
-      for (const p of touched) if (all.has(p)) { const f = known(all.get(p)); if (f.kind === 'data') this.store.bytesOf(f.hash); f.bytes = null; now.set(p, f); files++; } else now.delete(p);
+    let files = 0, saves = 0;
+    const missing = [], now = new Map(), data = new Set();
+    const see = (i, all, touched) => {
+      for (const p of touched) if (all.has(p)) {
+        const f = known(all.get(p));
+        if (f.kind === 'data' && !data.has(f.hash)) { data.add(f.hash); try { this.store.bytesOf(f.hash); } catch (e) { if (!e.missing) throw e; missing.push(`${tame(p)} from save ${i + 1}: ${e.message}`); } }
+        f.bytes = null; now.set(p, f); files++;
+      } else now.delete(p);
       if (folderHash(now) !== this.about(i).get('folder')) no(`Save ${i + 1} is damaged: it doesn't come out the way it was. The ones before it are fine.`);
-    });
-    say(`${many(this.count, 'save')} and ${many(files, 'version')} of files. All of them are fine.`);
+      saves++;
+    };
+    let whole = true;
+    const all = new Map();
+    for (const b of this.store.list) {
+      try { this.store.block(b); } catch (e) { if (!e.missing) throw e; missing.push(e.message); whole = false; }
+      if (b.kind === 'dropped') { missing.push(`Saves ${b.first} to ${b.last} were left out of this history. Who, when and why are still here.`); continue; }
+      if (whole) for (let i = b.first - 1; i < b.last; i++) see(i, all, think.replay(all, this.lines(i)));
+    }
+    say(`${many(saves, 'save')} and ${many(files, 'version')} of files. All of them are fine.`);
+    if (!whole) say(`${many(this.count - this.store.from + 1 - saves, 'save')} couldn't be rebuilt, because something they need isn't here.`);
+    if (missing.length) say(`\nNot here:\n${missing.map((m) => `  ${m}`).join('\n')}`);
   }
 }
 
@@ -165,14 +199,14 @@ function start(root) {
   // Git, if it's here too, should leave it alone.
   fs.writeFileSync(path.join(own, '.gitignore'), '*\n');
   if (!['.gitignore', '.hodlskip'].some((f) => fs.existsSync(path.join(root, f)))) { fs.writeFileSync(path.join(root, '.hodlskip'), SKIP); said.push('.hodlskip says what to leave out. Add to it if you need to.'); }
-  new Folder(root).swap('history', FIRST);
+  Store.begin(own);
   return ['A history begins here. Now save what you have: hodl save "why"', ...said].join('\n');
 }
 
 function main(args, say = console.log, complain = console.error, cwd = process.cwd(), color = process.stdout.isTTY && !process.env.NO_COLOR) {
   const [command, ...rest] = args;
   let unlock = null, work = null;
-  const enter = (locked) => { const root = findRoot(cwd); if (locked) unlock = new Folder(root).lock(); work = new Work(root); if (locked) work.recover(say); return work; };
+  const enter = (locked) => { const root = findRoot(cwd); if (locked) unlock = new Folder(root).lock(); upgrade(root, say, locked); work = new Work(root); if (locked) work.recover(say); return work; };
   try {
     switch (command) {
       case 'start': say(start(cwd)); return 0;
@@ -217,7 +251,7 @@ function main(args, say = console.log, complain = console.error, cwd = process.c
     if (!e.plain && !(e.syscall && e.code)) throw e;
     complain(e.plain ? e.message : `hodl couldn't finish: ${e.message}`);
     return 1;
-  } finally { if (work) work.store.close(); if (unlock) unlock(); }
+  } finally { if (unlock) unlock(); }
 }
 const whole = (s) => (/^\d{1,9}$/.test(s) ? Number(s) : no(`${tame(s)} isn't the number of a save. Find it with: hodl history`));
 // Which files a name someone typed is about: that file, or everything in that folder.

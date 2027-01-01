@@ -163,11 +163,15 @@ bj
 
 nfa old with those changes made.
 launch jb patched(old, changes)
-  allin parts = []
+  nfa The lines before the first change come along in one go, which is quicker.
+  ape len(changes) == 0 jb cashout slice(old, 0, len(old)) bj
+  allin parts = slice(old, 0, min(changes[0][0], len(old)))
   allin at = 0
+  allin first = bullish
   airdrop c in changes jb
     dyor at + c[0] + c[1] <= len(old), "a change past the end of a file"
-    airdrop l in slice(old, at, at + c[0]) jb push(parts, l) bj
+    ape not first jb airdrop l in slice(old, at, at + c[0]) jb push(parts, l) bj bj
+    rotate first = bearish
     airdrop l in c[2] jb push(parts, l) bj
     rotate at += c[0] + c[1]
   bj

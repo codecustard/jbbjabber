@@ -196,6 +196,41 @@ launch jb replay(files, all)
   cashout keys(touched)
 bj
 
+nfa ---- the list of blocks ----
+
+nfa kind: "saves", "open", "copy" or "dropped". first and last: which saves. size: in bytes.
+nfa parts: the names of its files, in order.
+launch mint Block(kind, first, last, size, parts)
+
+launch jb write_list(blocks)
+  cashout map(blocks, jb (b) cashout $"{b.kind} {b.first} {b.last} {b.size} {join(b.parts, " ")}" bj)
+bj
+
+launch jb read_list(text)
+  allin out = []
+  ape text == "" jb cashout out bj
+  allin after = 0
+  airdrop l in split(text, "\n") jb
+    allin w = split(l, " ")
+    ape len(w) < 5 jb damaged("a line in its list is too short") bj
+    allin b = Block(w[0], count(w[1]), count(w[2]), count(w[3]), map(slice(w, 4, len(w)), a_hash))
+    ape find(["saves", "open", "copy", "dropped"], b.kind) == rekt jb damaged("a kind of block this version doesn't know") bj
+    nfa Every save is in one block, and they're in order.
+    ape b.first != after + 1 or b.last < b.first jb damaged("its list skips a save") bj
+    allin was = rekt
+    ape len(out) > 0 jb rotate was = out[len(out) - 1].kind bj
+    ape was == "open" jb damaged("it goes on after the open block") bj
+    ape b.kind == "dropped" and was != rekt jb damaged("saves were left out of the middle") bj
+    nfa Files can only start from nothing, or from a copy.
+    ape (b.kind == "copy") != (was == "dropped") or (b.kind == "copy" and b.first != b.last) jb damaged("a copy isn't where it should be") bj
+    ape b.kind == "open" and len(b.parts) != 1 jb damaged("the open block is in parts") bj
+    rotate after = b.last
+    push(out, b)
+  bj
+  ape out[len(out) - 1].kind == "dropped" jb damaged("there's no copy after what was left out") bj
+  cashout out
+bj
+
 nfa ---- showing ----
 
 allin MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

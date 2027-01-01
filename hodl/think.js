@@ -1,8 +1,8 @@
 // Runs the JBBJabber part: hands it text and lists, and gives back what it cashes out.
-const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { read } = require('../yap/files.js'), { no } = require('./store.js');
+const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), { read } = require('../yap/files.js'), { no } = require('./disk.js');
 const MODULES = Object.fromEntries(['compare', 'skip', 'history'].map((n) => [n, read(`hodl/${n}.jbbj`)]));
-const NAMES = { written: 4, replay: 2, about: 1, change_lines: 3, history_lines: 2, time_text: 2, rules: 2, skipped: 3, compare: 2, patched: 2, File: 3 };
-const MAIN = `fork "history"\nfork "skip"\nfork "compare"\n${Object.entries(NAMES).map(([n, k]) => { const a = ['a', 'b', 'c', 'd'].slice(0, k).join(', '); return `take("${n}", jb (${a}) give(${n}(${a})) bj)`; }).join('\n')}`;
+const NAMES = { written: 4, replay: 2, about: 1, change_lines: 3, history_lines: 2, time_text: 2, rules: 2, skipped: 3, compare: 2, patched: 2, File: 3, Block: 5, read_list: 1, write_list: 1 };
+const MAIN = `fork "history"\nfork "skip"\nfork "compare"\n${Object.entries(NAMES).map(([n, k]) => { const a = ['a', 'b', 'c', 'd', 'e'].slice(0, k).join(', '); return `take("${n}", jb (${a}) give(${n}(${a})) bj)`; }).join('\n')}`;
 
 const calls = {}, think = {};
 let got = null;

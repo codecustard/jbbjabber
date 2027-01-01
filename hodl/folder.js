@@ -1,8 +1,9 @@
 // The folder a history is about: what's in it now, and putting it back the way it was.
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const { sha, no, trip } = require('./store.js'), think = require('./think.js');
+const { sha, no, swap, trip } = require('./disk.js'), think = require('./think.js');
 
 const LONGEST = 900000, BIGGEST = 20e6; // a line, and a text, that JBBJabber takes. Past that it's data
+const STEP = 128, ROOM = 32e6; // saves between whole copies, and bytes they may take together
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const WINDOWS = process.platform === 'win32', FOLDS = WINDOWS || process.platform === 'darwin'; // names there can differ only in capitals and still be one file
 
@@ -53,7 +54,7 @@ function checkPaths(paths) {
 }
 
 class Folder {
-  constructor(root) { this.root = root; this.own = path.join(root, '.hodl'); }
+  constructor(root) { this.root = root; this.own = path.join(root, '.hodl'); this.room = ROOM; }
   at(p) { return path.join(this.root, p); }
 
   // Everything in the folder, except what's skipped. was: what's known from the last save, so
@@ -140,10 +141,48 @@ class Folder {
     for (const f of fs.readdirSync(this.own)) if (/^(last-|new-)/.test(f) && f !== name) fs.rmSync(path.join(this.own, f), { force: true });
   }
   // Writes a file of our own so that it's the old one or the new one, never half of each.
-  swap(name, text) {
-    const to = path.join(this.own, name), from = path.join(this.own, `new-${process.pid}-${name}`), h = fs.openSync(from, 'w');
-    try { fs.writeFileSync(h, text); fs.fsyncSync(h); } finally { fs.closeSync(h); }
-    fs.renameSync(from, to);
+  swap(name, text) { swap(path.join(this.own, name), text); }
+
+  // What save the folder was last put back to, and which files that has: a guess, so whoever
+  // uses it checks it against that save's own hash.
+  wasPut() { try { const a = JSON.parse(fs.readFileSync(path.join(this.own, 'at'), 'utf8')); return { save: a.save, files: new Map(a.files.map(([p, kind, run, hash]) => [p, { kind, run, hash }])) }; } catch { return null; } }
+  nowPut(save, files) { try { fs.writeFileSync(path.join(this.own, 'at'), JSON.stringify({ save, files: [...files].map(([p, f]) => [p, f.kind, f.run, f.hash]) })); } catch { /* only there to be quick */ } }
+
+  // ---- whole copies, so going back is quick ----
+  //
+  // One every so often, as a save in which every file is new. They can be thrown away too.
+
+  // How far apart they are. It doubles when they take too much room.
+  step() { try { const n = Number(fs.readFileSync(path.join(this.own, 'copies', 'step'), 'utf8')); return n >= 1 ? n : STEP; } catch { return STEP; } }
+  // The lines of the last one at or before save n, as [which save, lines].
+  copyBefore(n) {
+    const at = path.join(this.own, 'copies');
+    let all;
+    try { all = fs.readdirSync(at).filter((f) => /^\d{1,9}$/.test(f)).map(Number).filter((k) => k <= n).sort((a, b) => b - a); } catch { return null; }
+    for (const k of all) {
+      try {
+        const b = fs.readFileSync(path.join(at, String(k))), raw = zlib.zstdDecompressSync(b.subarray(32));
+        if (sha(raw).equals(b.subarray(0, 32))) return [k, raw.toString('utf8').split('\n')];
+      } catch { /* the same as the wrong bytes */ }
+      fs.rmSync(path.join(at, String(k)), { force: true });
+    }
+    return null;
+  }
+  keepCopy(n, text) {
+    try {
+      const at = path.join(this.own, 'copies'), raw = Buffer.from(text), b = Buffer.concat([sha(raw), zlib.zstdCompressSync(raw)]);
+      if (n % this.step() || b.length > this.room / 4 || fs.existsSync(path.join(at, String(n)))) return;
+      fs.mkdirSync(at, { recursive: true });
+      const temp = path.join(at, `new-${process.pid}`);
+      fs.writeFileSync(temp, b); fs.renameSync(temp, path.join(at, String(n)));
+      let all = fs.readdirSync(at).filter((f) => /^\d{1,9}$/.test(f)).map((f) => [f, fs.statSync(path.join(at, f)).size]);
+      while (all.length > 1 && all.reduce((sum, [, size]) => sum + size, 0) > this.room) {
+        const step = this.step() * 2;
+        fs.writeFileSync(path.join(at, 'step'), String(step));
+        for (const [f] of all) if (Number(f) % step) fs.rmSync(path.join(at, f), { force: true });
+        all = all.filter(([f]) => !(Number(f) % step));
+      }
+    } catch { /* only there to be quick */ }
   }
 
   // ---- putting files back ----

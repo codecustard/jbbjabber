@@ -1,7 +1,7 @@
 // Makes the download: Node with our files inside, as one program that needs nothing else.
 // node yap/pack.js out   (Node 26 or later, and it packs the Node you run it with)
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
-const FILES = ['package.json', 'yap/yap.js', 'yap/dev.js', 'yap/dev.html', 'yap/starter.jbbj', 'js/jbbj.js', 'js/shader.js', 'js/compile.js', 'js/wasm.js', 'rejabber/html.js', 'rejabber/make.js', 'rejabber/still.js', 'rejabber/allow.js', 'rejabber/bridge.js', 'rejabber/rejabber.jbbj', 'rejabber/pieces.jbbj', 'rejabber/dates.jbbj', 'hodl/hodl.js', 'hodl/store.js', 'hodl/folder.js', 'hodl/think.js', 'hodl/compare.jbbj', 'hodl/history.jbbj', 'hodl/skip.jbbj'];
+const FILES = ['package.json', 'yap/yap.js', 'yap/dev.js', 'yap/dev.html', 'yap/starter.jbbj', 'js/jbbj.js', 'js/shader.js', 'js/compile.js', 'js/wasm.js', 'rejabber/html.js', 'rejabber/make.js', 'rejabber/still.js', 'rejabber/allow.js', 'rejabber/bridge.js', 'rejabber/rejabber.jbbj', 'rejabber/pieces.jbbj', 'rejabber/dates.jbbj', 'hodl/hodl.js', 'hodl/disk.js', 'hodl/old.js', 'hodl/upgrade.js', 'hodl/store.js', 'hodl/folder.js', 'hodl/think.js', 'hodl/compare.jbbj', 'hodl/history.jbbj', 'hodl/skip.jbbj'];
 
 // Loads our files from inside the program. Only our own names work, so a folder you run it in
 // can't slip in code of its own.
