@@ -127,7 +127,7 @@ addEventListener('message', (e) => {
     // Your own page broke while loading, so the last one stays.
     if (d.page && from === next) { next.remove(); next = null; playing = page; owned = 0; stuck = true; catchUp(); }
     if (d.page && wrong) return; // that one comes first
-    if (d.page) d.trail = d.line ? `in your page, line ${d.line}` : 'in your page';
+    if (d.page) d.trail = d.line ? `in ${d.file || 'your page'}, line ${d.line}` : 'in your page';
     if (stuck && d.note === '') return; // what's wrong with the page matters more
     if (typeof d.note === 'string') return d.note ? note(`Started over: ${d.note}`.slice(0, 400), true) : note('Updated');
     if (d.note === null) return said('');

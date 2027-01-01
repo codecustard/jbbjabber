@@ -2,7 +2,7 @@
 // so it opens from a folder, and it's what itch.io wants. The browser is told to refuse
 // anything it didn't come with.
 const crypto = require('crypto'), path = require('path'), { read } = require('../yap/files.js');
-const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), hot = require('../js/hot.js'), { play } = require('./play.js'), { slim, head } = require('../rejabber/make.js'), { inside, asText, Missing } = require('./inside.js');
+const jbbj = require('../js/jbbj.js'), compiler = require('../js/compile.js'), hot = require('../js/hot.js'), { play } = require('./play.js'), { slim, head } = require('../rejabber/make.js'), { inside, asScript, Missing } = require('./inside.js');
 
 const LIBRARY = Object.fromEntries(['jodot/render', 'jodot/jbbjodot', 'torch/jbbjtorch', 'clay/jbbj3d', 'clay/jbbjclay'].map((f) => [f.split('/')[1], read(`${f}.jbbj`)]));
 const SCRIPTS = ['js/shader.js', 'js/jbbj.js', 'js/wasm.js', 'js/compile.js', 'js/hot.js', 'jodot/gpu.js', 'jodot/sound.js', 'jodot/glb.js', 'jodot/play.js', 'jodot/run.js', 'jodot/screen.js'].map(read);
@@ -76,10 +76,10 @@ tell({ hello: true });`, {});
 // The same two for a page of your own, which draws the game itself. file is where it is, and
 // text what's in it. outside(address): told about anything that loads from somewhere else.
 const OWN = [...SCRIPTS.slice(0, -1), read('jodot/own.js')].join('\n');
-const script = (js) => `<script src="${asText(js, 'text/javascript')}"></script>`;
+const script = (js) => asScript(js, 'engine.js');
 const json = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
 function own(text, file, code, modules, title) {
-  const away = [], policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'unsafe-inline' data:; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src data: blob:; base-uri 'none'; form-action 'none'";
+  const away = [], policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src data: blob:; base-uri 'none'; form-action 'none'";
   const first = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">${script(OWN)}<script>window.game = ownPage({ name: ${json(title)}, program: ${json(ready(code, modules))} }).game</script>`;
   const made = inside(text, path.dirname(file), first, (to) => away.push(to));
   if (away.length) throw new Missing(`The page loads ${away[0]} from somewhere else. Save that file next to your page, and use its name instead.`);
@@ -98,7 +98,7 @@ function begin(boot) {
     else if (e.data.key) document.body.dispatchEvent(new KeyboardEvent(e.data.key[0], { code: e.data.key[1], bubbles: true }));
   });
   addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey) { own.game.again(); tell({ note: null }); } });
-  addEventListener('error', (e) => tell({ page: true, error: e.message, line: e.lineno, trail: '' }));
+  addEventListener('error', (e) => tell({ page: true, error: e.message, line: e.lineno, file: /^[\\w.-]+$/.test(e.filename) ? e.filename : '', trail: '' }));
   addEventListener('unhandledrejection', (e) => tell({ page: true, error: String(e.reason && e.reason.message || e.reason), trail: '' }));
   addEventListener('load', () => tell({ playing: true }));
   window.game = own.game;

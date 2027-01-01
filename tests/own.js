@@ -1,7 +1,7 @@
 // Games on a page of their own: jodot/inside.js puts everything in one file, and jodot/own.js
 // is the page's way in. That one runs here on a stand-in for a browser.
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
-const { inside, Missing, asText } = require('../jodot/inside.js'), games = require('../jodot/page.js');
+const { inside, Missing, asText, asScript } = require('../jodot/inside.js'), games = require('../jodot/page.js');
 const here = (...p) => path.join(__dirname, '..', ...p), read = (...p) => fs.readFileSync(here(...p), 'utf8');
 
 // A window with only what these scripts use. turn(ms) is one screen refresh.
@@ -32,19 +32,28 @@ function check() {
     put('lib/a.js', 'import { b } from "./b.js";\nexport * from \'../c.js\';\nimport(\'./b.js\');\nexport const a = b;');
     put('lib/b.js', 'import { a } from "./a.js"; export const b = 1;');
     put('c.js', 'export const c = "from ./x.js";');
-    put('plain.js', HARD); put('pic.png', Buffer.from([1, 2, 255])); put('look.css', 'p{background:url(pic.png)}@import "more.css";'); put('more.css', 'b{color:red}');
+    put('plain.js', HARD); put('pic.png', Buffer.from([1, 2, 255])); put('look.css', '@import "more.css";p{background:url(pic.png)}\n/* two\nlines */');  put('more.css', 'b{color:red}');
     const PAGE = '<!DOCTYPE html>\n<html>\n<head lang="en">\n<link rel="stylesheet" href="look.css">\n<link rel="preconnect" href="https://x.example">\n<style>i{background:url("pic.png")}</style>\n<script type="importmap">\n{ "imports": { "a": "./lib/a.js" } }\n</script>\n<script src="plain.js"></script>\n<!-- <script src="nope.js"></script> -->\n</head>\n<body>\n<img alt="a" src=\'pic.png\'>\n<script type="module">\nimport { a } from "a";\nimport "./c.js";\nhere();\n</script>\n<a href="https://fine.example">a link</a>\n</body>\n</html>';
     const away = [], made = inside(PAGE, dir, '<FIRST>', (to) => away.push(to)), line = (s, x) => s.slice(0, s.indexOf(x)).split('\n').length;
     test('nothing from outside', away, []);
     test('lines stay where they are', [line(made, 'here()'), made.split('\n').length], [line(PAGE, 'here()'), PAGE.split('\n').length]);
     test('ours comes first', made.indexOf('<FIRST>'), made.indexOf('<head lang="en">') + '<head lang="en">'.length);
-    const map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(made)[1]).imports, text = (k) => decodeURIComponent(map[k].split(',').slice(1).join(','));
+    const map = JSON.parse(/const t=(\{.*?\}),i=\{/.exec(made)[1]), text = (k) => map[k].split('\n//# sourceURL=')[0];
     const names = Object.keys(map).sort(), [b, c] = ['b.js', 'c.js'].map((f) => names.find((n) => n.endsWith(f)));
-    test('one importmap, with every module once', [names.length, made.split('importmap').length], [3, 2]);
+    test('one importmap, with every module once', [names.length, made.split('importmap').length, text('a') !== map.a && map.a.endsWith('=a.js')], [3, 2, true]);
     test('modules find each other', [text('a'), text(b), text(c)], [`import { b } from "${b}";\nexport * from '${c}';\nimport('${b}');\nexport const a = b;`, 'import { a } from "a"; export const b = 1;', 'export const c = "from ./x.js";']);
     test('in the page too', made.includes(`import "${c}";`), true);
     test('pictures', made.split('data:image/png;base64,AQL/').length >= 3, true);
-    test('a style with a picture in it', decodeURIComponent(made).includes('p{background:url("data:image/png;base64,AQL/")}'), true);
+    test('styles, and the ones they import', made.includes('<style>b{color:red}p{background:url("data:image/png;base64,AQL/")} /* two lines */</style>'), true);
+    // claude.ai and others refuse these.
+    test('no script, style or module has an address', /<(script|link)[^>]*\s(src|href)=/.test(made.replace(/<!--[^]*?-->/g, '')), false);
+    const ran = [], page = { document: { createElement: () => ({}), head: { append: (s) => ran.push(s.textContent) } } };
+    vm.runInNewContext(/<script>(.*?)<\/script>/.exec(asScript(HARD, 'a b.js'))[1], page);
+    test('a script comes out as it went in', ran, [`${HARD}\n//# sourceURL=a_b.js`]);
+    test('in order, where it was', [made.indexOf('sourceURL=plain.js') > made.indexOf('<style>'), made.indexOf('sourceURL=plain.js') < made.indexOf('<body>')], [true, true]);
+    test('defer, and modules in files', [inside('<script defer src="plain.js"></script>', dir, '', () => {}).includes('DOMContentLoaded'), /<script type="module">import "inside:0:b.js"<\/script>/.test(inside('<script type="module" src="./lib/b.js"></script>', dir, '', () => {}))], [true, true]);
+    put('round.css', '@import url(round.css) print;\na{content:"x"}'); put('wide.css', '@import "more.css" (min-width:9px);');
+    test('styles in a circle, and only for some screens', [inside('<link rel=stylesheet href=round.css>', dir, '', () => {}), inside('<link rel="stylesheet" href="wide.css" media="screen">', dir, '', () => {})], ['<!DOCTYPE html><style>@media print{} a{content:"x"}</style>', '<!DOCTYPE html><style media="screen">@media (min-width:9px){b{color:red}}</style>']);
     test('links and comments stay', [made.includes('href="https://fine.example"'), made.includes('<!-- <script src="nope.js"></script> -->'), made.includes('preconnect')], [true, true, false]);
     for (const [what, html, to] of [['a script', '<script src="https://x.example/a.js"></script>', 'https://x.example/a.js'], ['a style', '<link rel=stylesheet href="//x.example/a.css">', '//x.example/a.css'], ['an importmap', '<script type="importmap">{"imports":{"three":"https://x.example/t.js"}}</script>', 'https://x.example/t.js'], ['an import', '<script type="module">import "https://x.example/t.js"</script>', 'https://x.example/t.js'], ['a font', '<style>@import url(https://x.example/f);</style>', 'https://x.example/f']]) {
       const out = [];
