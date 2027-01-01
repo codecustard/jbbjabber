@@ -103,10 +103,11 @@
         } else {
           const two = c + (cs[i + 1] || '');
           if (two === '//') { const op = cs[i + 2] === '=' ? '//=' : '//'; add('sym', op); i += op.length; continue; }
-          if (['==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%='].includes(two)) { add('sym', two); i += 2; continue; }
+          if ((two === '<<' || two === '>>') && cs[i + 2] === '=') { add('sym', two + '='); i += 3; continue; }
+          if (['==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '<<', '>>', '&=', '|=', '^='].includes(two)) { add('sym', two); i += 2; continue; }
           if ('([{'.includes(c)) nest.push('paren');
           else if (')]}'.includes(c)) { if (inParen()) nest.pop(); }
-          else if (!'+-*/%<>=,:.'.includes(c)) bad(`no idea what '${c}' is`);
+          else if (!'+-*/%<>=,:.&|^~'.includes(c)) bad(`no idea what '${c}' is`);
           add('sym', c); i++;
         }
       }
@@ -116,11 +117,12 @@
     return out;
   }
 
-  const TYPES = new Set(['num', 'str', 'bool', 'list', 'bag', 'jb', 'fork', 'wholes', 'decimals', 'whole', 'decimal']);
+  const TYPES = new Set(['num', 'str', 'bool', 'list', 'bag', 'jb', 'fork', 'wholes', 'decimals', 'bytes', 'whole', 'decimal']);
   // What a hint can say, besides the name of something minted, and how errors put it.
   const HINTS = {
     whole: 'a whole number', decimal: 'a decimal', num: 'a num', str: 'a str', bool: 'bullish or bearish',
     list: 'a list', bag: 'a bag', wholes: 'a wholes list', decimals: 'a decimals list',
+    bytes: 'a bytes list',
   };
 
   // ---- parser: expressions are { e: kind, line, ... }, statements { s: kind, line, ... } ----
@@ -164,11 +166,17 @@
     const expr = () => nested(or);
     const unary = () => {
       const l = line();
+      // ~x turns every bit around, the same as x ^ -1.
+      if (accept('sym', '~')) return bin('^', nested(unary), { e: 'lit', v: -1, line: l }, l);
       return accept('sym', '-') ? { e: 'neg', a: nested(unary), line: l } : postfix();
     };
     const product = binary(unary, { k: 'sym', v: ['*', '/', '//', '%'] }, bin);
     const sum = binary(product, { k: 'sym', v: ['+', '-'] }, bin);
-    const compare = binary(sum, { k: 'sym', v: ['==', '!=', '<', '<=', '>', '>='], once: true }, bin);
+    const shift = binary(sum, { k: 'sym', v: ['<<', '>>'] }, bin);
+    const both = binary(shift, { k: 'sym', v: ['&'] }, bin);
+    const differ = binary(both, { k: 'sym', v: ['^'] }, bin);
+    const either = binary(differ, { k: 'sym', v: ['|'] }, bin);
+    const compare = binary(either, { k: 'sym', v: ['==', '!=', '<', '<=', '>', '>='], once: true }, bin);
     const not = () => {
       const l = line();
       return accept('kw', 'not') ? { e: 'not', a: nested(not), line: l } : compare();
@@ -294,7 +302,7 @@
         next();
         const target = postfix();
         let op = null;
-        if (cur().k === 'sym' && ['+=', '-=', '*=', '/=', '//=', '%='].includes(cur().v)) { op = cur().v.slice(0, -1); next(); }
+        if (cur().k === 'sym' && ['+=', '-=', '*=', '/=', '//=', '%=', '&=', '|=', '^=', '<<=', '>>='].includes(cur().v)) { op = cur().v.slice(0, -1); next(); }
         else expect('sym', '=');
         const x = expr();
         if (target.e !== 'name' && target.e !== 'index') failAt('can only rotate a name or an index', l);
@@ -428,7 +436,7 @@
   //
   // Resolves the hints and marks the tree. x.t is an expression's type and var.t a
   // variable's, or null when only running it will tell:
-  //   'decimal', 'bool', 'wholes', 'decimals', or the type a mint makes
+  //   'decimal', 'bool', 'wholes', 'decimals', 'bytes', or the type a mint makes
   //   'whole'   a whole number that is, or came from, a hinted whole. Never past
   //             9007199254740991: maths that would go past it is an error
   //   'small'   a whole number that fits, but with no hint behind it, so maths
@@ -437,9 +445,10 @@
   const isWhole = (t) => t === 'whole' || t === 'small';
   const isNumber = (t) => isWhole(t) || t === 'decimal';
   const known = (hint) => (typeof hint === 'string' && ['num', 'str', 'list', 'bag'].includes(hint) ? null : hint);
-  const MATHS = new Set(['+', '-', '*', '/', '//', '%']);
+  const BITS = new Set(['&', '|', '^', '<<', '>>']); // whole numbers only
+  const MATHS = new Set(['+', '-', '*', '/', '//', '%', ...BITS]);
   const mathType = (op, a, b) => (op === '/' ? 'decimal' : !isNumber(a) || !isNumber(b) ? null
-    : op !== '//' && (a === 'decimal' || b === 'decimal') ? 'decimal' : a === 'whole' || b === 'whole' ? 'whole' : null);
+    : BITS.has(op) && (a === 'decimal' || b === 'decimal') ? null : op !== '//' && (a === 'decimal' || b === 'decimal') ? 'decimal' : a === 'whole' || b === 'whole' ? 'whole' : null);
 
   // natives: builtin name -> argument count.
   // deep: look further, for the compiler. See guess.
@@ -526,7 +535,7 @@
           if (st && st.s === 'allin') x.global = st;
           if (st) return st.s === 'allin' ? st.v.t : null;
           if (a === 'decimals') return 'decimal';
-          if (a === 'wholes') return 'small';
+          if (a === 'wholes' || a === 'bytes') return 'small';
           if (a && a.fields && x.i.e === 'lit' && a.hints) return known(a.hints[a.fields.indexOf(x.i.v)] || null);
           return null;
         }
@@ -539,7 +548,7 @@
           x.native = isNative(x.f, sc) && natives.get(n) === ts.length;
           if (x.native) {
             if (n === 'len') return 'small';
-            if (n === 'wholes' || n === 'decimals') return n;
+            if (n === 'wholes' || n === 'decimals' || n === 'bytes') return n;
             if (['sqrt', 'sin', 'cos', 'exp', 'log', 'atan2', 'random'].includes(n)) return 'decimal';
             if (n === 'abs') return isNumber(ts[0]) ? ts[0] : null;
             if ((n === 'min' || n === 'max') && isNumber(ts[0]) && ts[0] === ts[1]) return ts[0];
@@ -595,7 +604,7 @@
           case 'airdrop': {
             const t = type(st.xs, sc);
             st.v = st.v || { hint: null };
-            join(st.v, isWhole(t) ? t : t === 'decimals' ? 'decimal' : t === 'wholes' ? 'small' : null);
+            join(st.v, isWhole(t) ? t : t === 'decimals' ? 'decimal' : t === 'wholes' || t === 'bytes' ? 'small' : null);
             block(st.body, { name: st.name, v: st.v, next: sc }, false);
             break;
           }
@@ -674,7 +683,7 @@
         if (x === null || typeof x !== 'object') return;
         if (Array.isArray(x)) { x.forEach(note); return; }
         if (x.e === 'bin' && x.t === 'whole' || x.s === 'rotate' && x.op && x.t === 'whole') x.strict = true;
-        if (x.s === 'airdrop') x.sure = isWhole(x.xs.t) || x.xs.t === 'wholes' || x.xs.t === 'decimals';
+        if (x.s === 'airdrop') x.sure = isWhole(x.xs.t) || x.xs.t === 'wholes' || x.xs.t === 'decimals' || x.xs.t === 'bytes';
         for (const k in x) if (!['t', 'v', 'hint', 'direct', 'home', 'global', 'vars', 'type', 'hints', 'returns'].includes(k) || (k === 'v' && Array.isArray(x[k]))) note(x[k]);
       };
       for (const f of files) {
@@ -734,6 +743,7 @@
         if (op === '/') return 'decimal'; // or an error, whatever a and b are
         if (strict) return 'small';
         if (op === '//') return a === 'small' && b === 'small' ? 'small' : 'int'; // the same
+        if (BITS.has(op)) return a === 'decimal' || b === 'decimal' || !whole(a) || !whole(b) ? null : op === '>>' && a === 'small' ? 'small' : 'int';
         // Minus and the rest only work on numbers, so one decimal is enough to know.
         if (a === 'decimal' || b === 'decimal') return op !== '+' || number(a) && number(b) ? 'decimal' : null;
         if (!whole(a) || !whole(b)) return null;
@@ -777,7 +787,7 @@
             look(x.i, sc);
             if (a === undefined) return undefined;
             if (a === 'decimals') return 'decimal';
-            if (a === 'wholes') return 'small';
+            if (a === 'wholes' || a === 'bytes') return 'small';
             return a && a.fields && x.i.e === 'lit' && a.hints ? plain(known(a.hints[a.fields.indexOf(x.i.v)] || null)) : null;
           }
           case 'list': x.xs.forEach((y) => look(y, sc)); return null;
@@ -788,7 +798,7 @@
             look(x.f, sc, Boolean(x.direct));
             if (x.native) {
               if (['len', 'coinflip', 'ord', 'rgb'].includes(n)) return 'small';
-              if (n === 'wholes' || n === 'decimals') return n;
+              if (n === 'wholes' || n === 'decimals' || n === 'bytes') return n;
               if (['sqrt', 'sin', 'cos', 'exp', 'log', 'atan2', 'random', 'red', 'green', 'blue'].includes(n)) return 'decimal';
               if (n === 'floor' || n === 'round') return a === undefined || a === 'small' ? a : 'int';
               if (n === 'abs') return a === undefined || number(a) ? a : null;
@@ -851,7 +861,7 @@
             case 'hodl': look(st.cond, sc); code(st.body, sc, false); break;
             case 'airdrop': {
               const t = look(st.xs, sc);
-              put(st.v, t === undefined ? undefined : whole(t) || t === 'wholes' ? 'small' : t === 'decimals' ? 'decimal' : null);
+              put(st.v, t === undefined ? undefined : whole(t) || t === 'wholes' || t === 'bytes' ? 'small' : t === 'decimals' ? 'decimal' : null);
               code(st.body, { name: st.name, v: st.v, next: sc }, false);
               break;
             }
@@ -918,8 +928,8 @@
   }
   const decimal = (v) => (Number.isInteger(v) ? new Dec(v) : v);
   const isDec = (v) => v instanceof Dec || (typeof v === 'number' && !Number.isInteger(v));
-  // Packed lists: Int32Array for wholes, Float64Array for decimals.
-  const isPacked = (v) => v instanceof Int32Array || v instanceof Float64Array;
+  // Packed lists: Int32Array for wholes, Float64Array for decimals, Uint8Array for bytes.
+  const isPacked = (v) => v instanceof Int32Array || v instanceof Float64Array || v instanceof Uint8Array;
   const unpack = (v, i) => (v instanceof Float64Array ? decimal(v[i]) : v[i]);
   // Number helpers for compiled code.
   const SAFE = Number.MAX_SAFE_INTEGER;
@@ -932,6 +942,43 @@
   const eitherDec = (a, b) => a instanceof Dec || b instanceof Dec;
   const cmp = (a, b) => eitherDec(a, b) && inside(a) === inside(a) && inside(b) === inside(b);
   const made = (n) => (whole1(n) ? new Dec(n) : n);
+  // ---- bits ----
+  //
+  // A whole number is as many bits as it needs, with a negative one's going on forever as
+  // ones. JavaScript's own & and | only take 32 of them, so a bigger number is done in two
+  // halves, and one past SAFE as a BigInt.
+  const HALF = 4294967296;
+  const TWOS = Array.from({ length: 257 }, (_, i) => 2 ** i);
+  // Each gives the answer, or undefined if it isn't that simple. Written out one by one, because
+  // browsers make a shared one slow.
+  const BIT = {
+    '&': (a, b) => {
+      if (typeof a !== 'number' || typeof b !== 'number') return undefined;
+      if ((a | 0) === a && (b | 0) === b) return a & b;
+      if (!whole1(a) || !whole1(b)) return undefined;
+      const n = (Math.floor(a / HALF) & Math.floor(b / HALF)) * HALF + ((a & b) >>> 0);
+      return n >= -SAFE ? n : undefined;
+    },
+    '|': (a, b) => {
+      if (typeof a !== 'number' || typeof b !== 'number') return undefined;
+      if ((a | 0) === a && (b | 0) === b) return a | b;
+      if (!whole1(a) || !whole1(b)) return undefined;
+      const n = (Math.floor(a / HALF) | Math.floor(b / HALF)) * HALF + ((a | b) >>> 0);
+      return n >= -SAFE ? n : undefined;
+    },
+    '^': (a, b) => {
+      if (typeof a !== 'number' || typeof b !== 'number') return undefined;
+      if ((a | 0) === a && (b | 0) === b) return a ^ b;
+      if (!whole1(a) || !whole1(b)) return undefined;
+      const n = (Math.floor(a / HALF) ^ Math.floor(b / HALF)) * HALF + ((a ^ b) >>> 0);
+      return n >= -SAFE ? n : undefined;
+    },
+    '<<': (a, b) => { if (typeof a !== 'number' || typeof b !== 'number' || !whole1(a) || !(b >= 0 && b <= 53) || !whole1(b)) return undefined; const n = a * TWOS[b]; return n <= SAFE && n >= -SAFE ? n : undefined; },
+    '>>': (a, b) => (typeof a !== 'number' || typeof b !== 'number' ? undefined : (a | 0) === a && (b & 31) === b ? a >> b : whole1(a) && b >= 0 && b <= 256 && whole1(b) ? Math.floor(a / TWOS[b]) : undefined),
+  };
+  const { '&': band, '|': bor, '^': bxor, '<<': shl, '>>': shr } = BIT;
+  const bitsOf = (op, x, y) => { const a = BigInt(x), b = BigInt(y); return op === '&' ? a & b : op === '|' ? a | b : op === '^' ? a ^ b : op === '<<' ? a << b : a >> b; };
+
   // ---- the same answers everywhere ----
   //
   // + - * / and sqrt give exactly the same answer on every device, but browsers
@@ -1052,7 +1099,7 @@
   const typeOf = (v) =>
     isNum(v) ? 'num' : isStr(v) ? 'str' : typeof v === 'boolean' ? 'bool' : v === null ? 'rekt'
       : v instanceof Array ? 'list' : v instanceof Map ? 'bag' : v instanceof Coin ? v.type.name : v instanceof Module ? 'fork'
-        : v instanceof Int32Array ? 'wholes' : v instanceof Float64Array ? 'decimals' : 'jb';
+        : v instanceof Int32Array ? 'wholes' : v instanceof Float64Array ? 'decimals' : v instanceof Uint8Array ? 'bytes' : 'jb';
   const isPlain = (v) => v === null || isNum(v) || isStr(v) || typeof v === 'boolean';
   const sortedKeys = (m) => [...m.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const size = (s) => { // characters, not UTF-16 units
@@ -1161,6 +1208,12 @@
     };
     const arith = (op, x, y, line) => {
       if (op === '//') for (const v of [x, y]) if (isDec(v)) rug(`// only divides whole numbers, got ${show(v)}. Use / for decimals`, line);
+      if (BITS.has(op)) {
+        for (const v of [x, y]) if (isDec(v)) rug(`& | ^ ~ << and >> only work on whole numbers, got ${show(v)}`, line);
+        if ((op === '<<' || op === '>>') && !(y >= 0 && y <= 256)) rug(`can only shift by 0 to 256, got ${show(y)}`, line);
+        const n = BIT[op](x, y);
+        return n === undefined ? mkNum(bitsOf(op, x, y), line) : n;
+      }
       if ((op === '/' || op === '//' || op === '%') && y == 0) rug('divided by zero', line);
       if (op === '/' || isDec(x) || isDec(y)) {
         const a = Number(x), b = Number(y);
@@ -1190,6 +1243,9 @@
       if (op === '+' && isStr(b)) { const x = show(a); charge(x.length / 8, line); return mkText(x + b, line); }
       return rug(`can't do that with ${typeOf(a)} and ${typeOf(b)}`, line);
     };
+
+    // The same when a hint says the answer stays a whole number that fits.
+    const hinted = (op, a, b, line) => within(op === '<<' && b > 53 && b <= 256 && isNum(a) && a != 0 && !isDec(a) && !isDec(b) ? MAX_NUM : binary(op, a, b, line), line);
 
     const noField = (coin, k, line) => rug(`${coin.type.name} has no '${k}'${suggest(k, coin.type.fields)}`, line);
     const index = (a, i, line) => {
@@ -1224,6 +1280,7 @@
     // Checks a value before it goes in a packed list.
     const fits = (list, v, line) => {
       if (list instanceof Float64Array) return Number(asNum(v, 'a decimals list', line));
+      if (list instanceof Uint8Array) { const n = asWhole(v, 'a bytes list', line); return n >= 0 && n <= 255 ? Number(n) : rug(`${n} doesn't fit in a bytes list`, line); }
       const n = asWhole(v, 'a wholes list', line);
       return n >= -2147483648 && n <= 2147483647 ? Number(n) : rug(`${n} doesn't fit in a wholes list`, line);
     };
@@ -1301,7 +1358,7 @@
 
     function compound(x, env, line) {
       switch (x.e) {
-        case 'bin': { const a = evaluate(x.a, env); const r = binary(x.op, a, evaluate(x.b, env), line); return x.t === 'whole' ? within(r, line) : r; }
+        case 'bin': { const a = evaluate(x.a, env); const b = evaluate(x.b, env); return x.t === 'whole' ? hinted(x.op, a, b, line) : binary(x.op, a, b, line); }
         case 'call': { const f = evaluate(x.f, env); return call(f, x.args.map((a) => evaluate(a, env)), line); }
         case 'index': {
           const a = evaluate(x.a, env);
@@ -1433,8 +1490,8 @@
       if (target.e === 'name') {
         const slot = ownSlot(env, target.name, line);
         const old = slot.v, v = evaluate(x, env);
-        const now = op ? binary(op, old, v, line) : v;
-        slot.v = fit(op && t === 'whole' ? within(now, line) : now, slot.hint || null, `${target.name} needs to be`, line);
+        const now = !op ? v : t === 'whole' ? hinted(op, old, v, line) : binary(op, old, v, line);
+        slot.v = fit(now, slot.hint || null, `${target.name} needs to be`, line);
         return;
       }
       const a = evaluate(target.a, env), i = evaluate(target.i, env), v = evaluate(x, env);
@@ -1626,7 +1683,13 @@
         charge(Number(n) / 8, l);
         return packedList(Kind, Number(n));
       }
-      if (!(v instanceof Array) && !isPacked(v)) rug(`${name} needs a length or a list, got ${typeOf(v)}`, l);
+      if (Kind === Uint8Array && isStr(v)) { // text, as UTF-8
+        const all = new TextEncoder().encode(v), list = packedList(Kind, all.length);
+        charge(all.length, l);
+        list.set(all);
+        return list;
+      }
+      if (!(v instanceof Array) && !isPacked(v)) rug(`${name} needs a length${Kind === Uint8Array ? ', a list or a str' : ' or a list'}, got ${typeOf(v)}`, l);
       charge(v.length, l);
       const list = packedList(Kind, v.length);
       for (let i = 0; i < v.length; i++) list[i] = fits(list, isPacked(v) ? unpack(v, i) : v[i], l);
@@ -1634,6 +1697,7 @@
     });
     packed('wholes', Int32Array);
     packed('decimals', Float64Array);
+    packed('bytes', Uint8Array);
     // A whole number from lo to hi, both included.
     native('coinflip', 2, ([lo, hi], l) => {
       const a = asWhole(lo, 'coinflip', l), b = asWhole(hi, 'coinflip', l);
@@ -1715,6 +1779,13 @@
         if (typeof a === 'number' && typeof b === 'number' && b !== 0 && whole1(a) && whole1(b)) return a % b || 0;
         return binary('%', a, b, l);
       },
+      band(a, b, l) { const n = band(a, b); return n === undefined ? binary('&', a, b, l) : n; },
+      bor(a, b, l) { const n = bor(a, b); return n === undefined ? binary('|', a, b, l) : n; },
+      bxor(a, b, l) { const n = bxor(a, b); return n === undefined ? binary('^', a, b, l) : n; },
+      shl(a, b, l) { const n = shl(a, b); return n === undefined ? binary('<<', a, b, l) : n; },
+      shr(a, b, l) { const n = shr(a, b); return n === undefined ? binary('>>', a, b, l) : n; },
+      within,
+      shlWhole(a, b, l) { const n = shl(a, b); return n === undefined ? hinted('<<', a, b, l) : n; },
       eq: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a === b : typeof a === 'string' && typeof b === 'string' && a.length < 8 ? a === b : equal(a, b, l)),
       ne: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a !== b : typeof a === 'string' && typeof b === 'string' && a.length < 8 ? a !== b : !equal(a, b, l)),
       lt: (a, b, l) => (typeof a === 'number' && typeof b === 'number' ? a < b : cmp(a, b) ? inside(a) < inside(b) : binary('<', a, b, l)),
@@ -1738,7 +1809,7 @@
         if (typeof i === 'number') {
           // A fraction finds nothing here and gets its error from index.
           if (a instanceof Array) { const v = a[i]; if (v !== undefined) return v; }
-          else if (a instanceof Int32Array) { const v = a[i]; if (v !== undefined) return v; }
+          else if (a instanceof Int32Array || a instanceof Uint8Array) { const v = a[i]; if (v !== undefined) return v; }
           else if (a instanceof Float64Array) { const v = a[i]; if (v !== undefined) return made(v); }
         }
         if (a instanceof Map && typeof i === 'string') { const v = a.get(i); if (v !== undefined) return v; }
@@ -1748,6 +1819,7 @@
         if (typeof i === 'number' && a !== null && a[i] !== undefined) {
           if (a instanceof Array) { a[i] = v; return; }
           if (a instanceof Int32Array && typeof v === 'number' && (v | 0) === v) { a[i] = v; return; }
+          if (a instanceof Uint8Array && typeof v === 'number' && (v & 255) === v) { a[i] = v; return; }
           if (a instanceof Float64Array) { const n = inside(v); if (n === n) { a[i] = n; return; } }
         }
         put(a, i, () => v, l);
@@ -1818,7 +1890,7 @@
       lane = arena;
       const says = {
         [why.WHOLE]: () => 'number too bullish for a whole', [why.BIG]: () => 'number too bullish', [why.ZERO]: () => 'divided by zero',
-        [why.INDEX]: (a, b) => `index ${a} but there's only ${b}`, [why.FIT]: (a) => `${a} doesn't fit in a wholes list`,
+        [why.INDEX]: (a, b) => `index ${a} but there's only ${b}`, [why.FIT]: (a, b, name) => `${a} doesn't fit in a ${name} list`, [why.SHIFT]: (a) => `can only shift by 0 to 256, got ${a}`,
         [why.LENGTH]: (a, b, name) => `${name} needs a length from 0 to ${MAX.packed}`,
         [why.REKT]: (a, b, [name, hint]) => `${name} needs to cashout ${HINTS[hint]}, got rekt`,
         [why.NOFOR]: (a, b, [name, t]) => `no ${name} for ${show(t === 'i' ? a : decimal(a))}`,

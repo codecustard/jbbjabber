@@ -3,9 +3,10 @@
 // language rules (types, errors, step limit) live in the runtime it calls, R.
 (function (root) {
   const wasm = typeof module !== 'undefined' ? require('./wasm.js') : root.jbbjWasm;
-  const OPS = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '//': 'idiv', '%': 'mod', '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
+  const OPS = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '//': 'idiv', '%': 'mod', '&': 'band', '|': 'bor', '^': 'bxor', '<<': 'shl', '>>': 'shr', '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' };
 
-  const DIVIDES = new Set(['/', '//', '%']);
+  const BITS = new Set(['&', '|', '^', '<<', '>>']);
+  const DIVIDES = new Set(['/', '//', '%', ...BITS]); // the ones that can't be written as they are
 
   const MAX_CALLS = 2000; // as in jbbj.js
 
@@ -113,6 +114,7 @@
     // ta and tb, by is the tree b came from, and t is what's known about the answer.
     function calc(op, a, ta, b, tb, t, strict, l, by) {
       const slow = (p, q) => `${OPS[op]}(${box(p, ta)}, ${box(q, tb)}, ${l})`;
+      if (BITS.has(op)) return strict ? op === '<<' ? `shlWhole(${box(a, ta)}, ${box(b, tb)}, ${l})` : `within(${slow(a, b)}, ${l})` : slow(a, b);
       if (t === 'decimal' && (op === '*' || op === '-' || op === '/') && (ta === 'decimal' && !tb || tb === 'decimal' && !ta)) {
         // One side is a decimal. The other is nearly always some kind of small number.
         const p = temp(), q = temp(), x = ta ? q : p;
@@ -170,7 +172,8 @@
     const COMPARE = { '==': '===', '!=': '!==', '<': '<', '<=': '<=', '>': '>', '>=': '>=' };
     // Builtins with nothing left to check once the types are known.
     const EASY = new Set(['sin', 'cos', 'abs', 'min', 'max']);
-    const isPacked = (t) => t === 'decimals' || t === 'wholes';
+    const isPacked = (t) => t === 'decimals' || t === 'wholes' || t === 'bytes';
+    const KINDS = { w: 'Int32Array', d: 'Float64Array', y: 'Uint8Array' };
     const plain = (js) => /^\w+$/.test(js);
 
     function code(x, sc) {
@@ -188,7 +191,8 @@
         case 'bin': {
           const { a, b, op } = x;
           if (COMPARE[op] && isNumber(a.t) && isNumber(b.t)) {
-            const same = (y, z) => (z.t === 'decimal' ? num(y, sc) : code(y, sc));
+            // == rounds a big whole number before comparing it with a decimal. The others don't.
+            const same = (y, z) => (z.t === 'decimal' && '=!'.includes(op[0]) ? num(y, sc) : code(y, sc));
             return `(${same(a, b)} ${COMPARE[op]} ${same(b, a)})`;
           }
           if (!COMPARE[op]) return calc(op, code(a, sc), a.t, code(b, sc), b.t, x.t, x.strict, l, b);
@@ -249,7 +253,7 @@
       if (!asks.has(g)) {
         const ps = def.params.map((_, i) => `p${i}`), want = def.vars.map((v) => v.t);
         const test = { decimal: (p) => `(typeof ${p} === 'number' || ${p} instanceof Dec)`, small: (p) => `Number.isInteger(${p})`, bool: (p) => `typeof ${p} === 'boolean'`,
-          wholes: (p) => `${p} instanceof Int32Array`, decimals: (p) => `${p} instanceof Float64Array` };
+          wholes: (p) => `${p} instanceof Int32Array`, decimals: (p) => `${p} instanceof Float64Array`, bytes: (p) => `${p} instanceof Uint8Array` };
         const tests = ps.flatMap((p, i) => (want[i] === null || !def.vars[i].hint ? [] : [want[i].fields ? `${p} instanceof Coin && ${p}.type === ${typeRef(want[i])}` : test[want[i]](p)]));
         const slow = ps.length > 5 ? `call(${g}, [${ps.join(', ')}], line)` : `call${ps.length}(${[g, ...ps, 'line'].join(', ')})`;
         asks.set(g, `const ${g}$ask = (${[...ps, 'line'].join(', ')}) => (${tests.join(' && ')} ? ${g}$go(${[...ps.map((p, i) => (want[i] === 'decimal' ? `raw(${p})` : p)), 'line'].join(', ')}) : ${def.ret === 'decimal' ? `raw(${slow})` : slow});\n`);
@@ -273,7 +277,7 @@
     // name$do for a function that's also WebAssembly. That's used if everything it needs is
     // made and every list is in the memory it can reach. Otherwise it's name$js.
     function picks({ def, i, ret, params, outer, needs, undo, guess }, name, args) {
-      const near = (js) => `${js}.buffer === home`, isList = (t) => t === 'w' || t === 'd';
+      const near = (js) => `${js}.buffer === home`, isList = (t) => KINDS[t] !== undefined;
       const globs = [...needs].filter((x) => x.def !== def).map((x) => glob(x.name || x.def.name, x.home));
       const extra = outer.map((g) => glob(g.name, g.home)), all = [...args, ...extra], lists = all.filter((_, k) => isList(params[k]));
       const tests = ['lane !== null', ...def.defaults.flatMap((d, k) => (d ? [`${args[k]} !== undefined`] : [])), ...globs.map((g) => `${g} !== undefined`), ...lists.map(near),
@@ -281,7 +285,7 @@
       const give = all.map((js, k) => (isList(params[k]) ? `${js}.byteOffset - 8` : k >= args.length && params[k] === 'f' ? `raw(${js})` : js));
       const again = `return ${name}$js(${args.join(', ')});`;
       const saved = undo ? lists.map((js, k) => [`s${k}`, js]) : [];
-      const done = ret === 'v' ? 'null' : ret === 'b' ? 'got !== 0' : isList(ret) ? `back(${ret === 'd' ? 'Float64Array' : 'Int32Array'}, got, [${lists.join(', ')}])` : 'got';
+      const done = ret === 'v' ? 'null' : ret === 'b' ? 'got !== 0' : isList(ret) ? `back(${KINDS[ret]}, got, [${lists.join(', ')}])` : 'got';
       // With guessed types it never stops with an error of its own: that's left to the usual code.
       const failed = guess ? `redo(e); ${name}$no++; ` : `stopped(e); ${saved.map(([s, js]) => `${js}.set(${s}); `).join('')}`;
       return `${guess ? `let ${name}$no = 0;\n` : ''}const ${name}$do = (${args.join(', ')}) => {\nif (!(${tests.join(' && ')})) ${again}\n${saved.map(([s, js]) => `const ${s} = ${js}.slice();\n`).join('')}let got;\nbefore();\n` +
@@ -373,7 +377,7 @@
               inner.counter = (count && count.v) || true;
             }
             if (isInt(st.xs.t) || isPacked(st.xs.t)) {
-              const end = isInt(st.xs.t) ? xs : `${xs}.length`, item = isInt(st.xs.t) ? i : st.v.t === 'decimal' || st.xs.t === 'wholes' ? `${xs}[${i}]` : `at(${xs}, ${i})`;
+              const end = isInt(st.xs.t) ? xs : `${xs}.length`, item = isInt(st.xs.t) ? i : st.v.t === 'decimal' || st.xs.t !== 'decimals' ? `${xs}[${i}]` : `at(${xs}, ${i})`;
               out += `{ const ${xs} = ${num(st.xs, sc)};\n${sure ? `if (${end} > 0) tick(${cost} * ${end}, ${l});\n` : ''}for (let ${i} = 0; ${i} < ${end}; ${i}++) {\nlet ${x} = ${item}; ${head}${block(st.body, inner, body)}} }\n`;
               break;
             }
@@ -443,9 +447,9 @@
     function rotateInside({ target: { a, i }, op, x }, sc, l) {
       const o = bind('o'), at = bind('at'), w = bind('w');
       const slow = (k) => (op ? `setop(${o}, ${k}, ${box(w, x.t)}, ${OPS[op]}, ${l})` : `set(${o}, ${k}, ${box(w, x.t)}, ${l})`);
-      if (isPacked(a.t) && isInt(i.t) && (a.t === 'decimals' ? isNumber(x.t) && op !== '//' : isInt(x.t) && !DIVIDES.has(op))) {
+      if (isPacked(a.t) && isInt(i.t) && (a.t === 'decimals' ? isNumber(x.t) && op !== '//' && !BITS.has(op) : isInt(x.t) && !DIVIDES.has(op))) {
         const now = op ? `${o}[${at}] ${op} ${w}` : w;
-        const ok = a.t === 'decimals' ? (op ? `(d = ${now}) - d === 0` : '') : `${x.t === 'int' ? `typeof ${w} === 'number' && ` : ''}(d = ${now}, (d | 0) === d)`;
+        const ok = a.t === 'decimals' ? (op ? `(d = ${now}) - d === 0` : '') : `${x.t === 'int' ? `typeof ${w} === 'number' && ` : ''}(d = ${now}, (d ${a.t === 'bytes' ? '& 255' : '| 0'}) === d)`;
         const fast = quick(i, sc), where = fast && i.e === 'bin' ? `(u = ${fast}) <= SAFE ? u : ${code(i, sc)}` : code(i, sc);
         return `{ const ${o} = ${code(a, sc)}, ${at} = ${where}, ${w} = ${a.t === 'decimals' ? num(x, sc) : code(x, sc)};\n` +
           `if (${at} >= 0 && ${at} < ${o}.length${ok && ` && ${ok}`}) ${o}[${at}] = ${ok ? 'd' : w}; else ${slow(at)}; }\n`;
@@ -457,7 +461,7 @@
         const free = op ? `${OPS[op]}(${f}, ${box(w, x.t)}, ${l})` : box(w, x.t);
         if (sure && !hint) return `${start}${f} = ${free}; }\n`;
         if (sure && !op && (ft === 'decimal' ? isNumber(x.t) && x.t !== 'int' : ft === 'whole' ? isWhole(x.t) : x.t && ft === x.t)) return `${start}${f} = ${box(w, ft)}; }\n`;
-        if (sure && op && op !== '//' && ft === 'decimal' && isNumber(x.t) && x.t !== 'int') return `${start}if ((d = raw(${f}) ${op} ${w}) - d === 0) ${f} = made(d); else ${slow(q(k))}; }\n`;
+        if (sure && op && op !== '//' && !BITS.has(op) && ft === 'decimal' && isNumber(x.t) && x.t !== 'int') return `${start}if ((d = raw(${f}) ${op} ${w}) - d === 0) ${f} = made(d); else ${slow(q(k))}; }\n`;
         if (sure && op && ft === 'whole' && isWhole(x.t) && !DIVIDES.has(op)) return `${start}if ((d = ${f} ${op} ${w}) <= SAFE && d >= -SAFE) ${f} = d + 0; else ${slow(q(k))}; }\n`;
         if (sure) return `${start}${slow(q(k))}; }\n`;
         return `${start}let n; if (${o} instanceof Coin && ${f} !== undefined && holds(${o}.type.hint.$${k}, n = ${free})) ${f} = n; else ${slow(q(k))}; }\n`;
@@ -469,7 +473,7 @@
     const [body, vars0] = withSpare(() => (linked.prelude ? run(linked.prelude, 'null') : '') + block(file.ast, null, { top: true, main: true }));
     linked.types = types;
     const vars = [...globals];
-    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, eqn, nen, ltn, len, gtn, gen, holds, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, lane, home, before, after, stopped, redo, back, raw, asDecimal, asWhole, divide, divideWhole, modulo, remainder, toobig, toowhole } = R, types = R.types;\n` +
+    return `"use strict";\nconst { ${Object.values(OPS).join(', ')}, eqn, nen, ltn, len, gtn, gen, holds, yes, neg, get, set, setop, key, func, call, call0, call1, call2, call3, call4, call5, items, at, tick, say, cash, dyor, stray, miss, notin, theirs, untrusted, isfork, fork, module, N, Dec, Coin, asShader, sin, cos, made, fit, SAFE, enterCall, leaveCall, lane, home, before, after, stopped, redo, back, raw, asDecimal, asWhole, divide, divideWhole, modulo, remainder, toobig, toowhole, within, shlWhole } = R, types = R.types;\n` +
       `${consts.join('\n')}\n${vars.length ? `let ${vars.join(', ')};\n` : ''}${[...fixed.values(), ...asks.values()].join('')}return () => { ${vars0}tick(${1 + weigh(file.ast)}, null);\n${body}};\n`;
   }
 

@@ -7,16 +7,18 @@
 // 2. toWasm() writes that as WebAssembly.
 // 3. arena is the memory that lists of numbers live in, where both sides can reach them.
 (function (root) {
-  // Types: 'i' whole (64 bit), 'f' decimal, 'b' bool, 'w' and 'd' packed lists, 'v' nothing.
-  const KIND = { whole: 'i', small: 'i', int: 'i', decimal: 'f', bool: 'b', wholes: 'w', decimals: 'd' };
-  const TYPE = { i: 0x7e, f: 0x7c, b: 0x7f, w: 0x7f, d: 0x7f, p: 0x7f, V: 0x7b }; // p: an address, V: two decimals side by side
+  // Types: 'i' whole (64 bit), 'f' decimal, 'b' bool, 'w', 'd' and 'y' packed lists, 'v' nothing.
+  const KIND = { whole: 'i', small: 'i', int: 'i', decimal: 'f', bool: 'b', wholes: 'w', decimals: 'd', bytes: 'y' };
+  const TYPE = { i: 0x7e, f: 0x7c, b: 0x7f, w: 0x7f, d: 0x7f, y: 0x7f, p: 0x7f, V: 0x7b }; // p: an address, V: two decimals side by side
   const SAFE = Number.MAX_SAFE_INTEGER;
   // Why it stopped. NOROOM isn't an error: the call is done again in JavaScript.
-  const [NOROOM, BROKE, DEEP, WHOLE, BIG, ZERO, INDEX, FIT, LENGTH, REKT, NOFOR] = Array(11).keys();
+  const [NOROOM, BROKE, DEEP, WHOLE, BIG, ZERO, INDEX, FIT, LENGTH, REKT, NOFOR, SHIFT] = Array(12).keys();
   const SLOT = { steps: 0, limit: 1, depth: 2, heap: 3, end: 4, site: 5, a: 6, b: 7 };
+  const WIDE = { d: 3, w: 2, y: 0 }; // how far a position moves: 8, 4 or 1 bytes
   const CALLS = 64; // where the calls we're in are kept, 4 bytes each
 
-  // Is x sure to be small, because of min and max with plain numbers in them?
+  // What's the smallest and biggest x can be? For things like a plain number, something out of
+  // a packed list, min and max, and maths on those.
   function range(x) {
     if (x.e === 'lit' && !Number.isNaN(Number(x.v)) && typeof x.v !== 'boolean' && typeof x.v !== 'string') return [Number(x.v), Number(x.v)];
     if (x.e === 'neg') { const [a, b] = range(x.a); return [-b, -a]; }
@@ -24,8 +26,26 @@
       const [a, b] = x.args.map(range), f = Math[x.f.name];
       return [f(a[0], b[0]), f(a[1], b[1])];
     }
+    if (x.e === 'call' && x.native && x.f.name === 'len') return [0, 16777216];
+    if (x.e === 'index' && !x.global && (x.a.t === 'bytes' || x.a.t === 'wholes')) return x.a.t === 'bytes' ? [0, 255] : [-2147483648, 2147483647];
+    if (x.e === 'bin') return spread(x.op, x.a, x.b);
     return [-Infinity, Infinity];
   }
+  function spread(op, x, y) {
+    const any = [-Infinity, Infinity];
+    if (!['+', '-', '*', '<<', '>>', '&', '|', '^'].includes(op)) return any;
+    const [a, b] = range(x), [c, d] = range(y);
+    if (op === '&' && (c >= 0 || a >= 0)) return [0, Math.min(a >= 0 ? b : Infinity, c >= 0 ? d : Infinity)];
+    if (![a, b, c, d].every((v) => Number.isSafeInteger(v))) return any;
+    if (op === '+') return [a + c, b + d];
+    if (op === '-') return [a - d, b - c];
+    if (op === '<<' || op === '>>') return c === d && c >= 0 && c < 64 ? (op === '<<' ? [a * 2 ** c, b * 2 ** c] : [Math.floor(a / 2 ** c), Math.floor(b / 2 ** c)]) : any;
+    if (op === '*') { const all = [a * c, a * d, b * c, b * d]; return [Math.min(...all), Math.max(...all)]; }
+    // & | and ^ need no more bits than their sides do.
+    const most = 2 ** Math.ceil(Math.log2(Math.max(-a, b + 1, -c, d + 1, 1)));
+    return [a < 0 || c < 0 ? -most : 0, most - 1];
+  }
+  const settled = (x) => { const [a, b] = x.s === 'rotate' ? [-Infinity, 0] : spread(x.op, x.a, x.b); return a >= -SAFE && b <= SAFE; };
   const clamped = (x) => range(x).every((v) => Math.abs(v) < 2 ** 52);
 
   class No extends Error {}
@@ -47,7 +67,7 @@
         guess: st.def.hints.some((h) => !h) || !st.def.returns && st.def.ret !== 'rekt' }; // are some types only worked out, not said?
       walk(st.def.body, (x) => {
         if (x.global) { info.needs.add(x.global); if (x.global.fixed === undefined) { info.outer.add(x.global); if (!x.global.hint) info.guess = true; } }
-        if ((x.e === 'bin' || x.s === 'rotate' && x.target.e === 'name') && '+-*'.includes(x.op || ' ') && (x.t === 'int' || x.t === 'small') && !x.strict) info.guess = true;
+        if ((x.e === 'bin' || x.s === 'rotate' && x.target.e === 'name') && ['+', '-', '*', '&', '|', '^', '<<'].includes(x.op) && (x.t === 'int' || x.t === 'small') && !x.strict && !settled(x)) info.guess = true;
         // A decimal that's rounded can be too big a whole number for here, unless it's clamped first.
         if (x.e === 'call' && x.native && (x.f.name === 'floor' || x.f.name === 'round') && x.args[0].t === 'decimal' && !clamped(x.args[0])) info.guess = true;
         if (x.direct) { info.calls.add(x.direct.def); info.needs.add(x.direct); }
@@ -167,6 +187,7 @@
       if (!'if'.includes(a.t) || !'if'.includes(b.t)) no('maths needs numbers', l);
       const t = op === '/' || a.t === 'f' || b.t === 'f' ? 'f' : 'i';
       if (op === '//' && t === 'f') no('// only divides whole numbers', l);
+      if (BITS[op]) return t === 'f' ? no('bits are for whole numbers', l) : bits(op, a, b, l);
       // If a decimal got too big, adding to it or multiplying it can't hide that (times
       // zero gives a non-number), so one check at the end will do. Only when the line is the same
       // and nothing in between could stop the program for another reason.
@@ -192,11 +213,30 @@
       return seq([...before, ...pr, unless(inRange(r), fail(WHOLE, l))], r);
     }
 
+    const BITS = { '&': 'and64', '|': 'or64', '^': 'xor64', '<<': 'shl', '>>': 'sar' };
+    function bits(op, a, b, l) {
+      const [pa, x] = once(a), [pb, y] = once(b), before = [...pa, ...pb];
+      if (op !== '<<' && op !== '>>') {
+        const r = bin(BITS[op], x, y);
+        // Only two negative numbers can come out past SAFE, and only by one.
+        if (op === '&' && [x, y].some((v) => v.op === 'const' && v.v >= 0)) return seq(before, r);
+        const [pr, n] = once(r);
+        return seq([...before, ...pr, unless(inRange(n), fail(WHOLE, l))], n);
+      }
+      if (y.op !== 'const' || y.v > 256 || y.v < 0) before.push(unless(bin('leu', y, int(256), 'b'), fail(SHIFT, l, y)));
+      // The machine only looks at 6 bits of how far to shift. Past 63 is the same as 63.
+      const [pf, far] = y.op === 'const' ? [[], int(Math.min(63, y.v))] : once({ op: 'pick', c: bin('lt', y, int(63), 'b'), a: y, b: int(63), t: 'i' });
+      before.push(...pf);
+      if (op === '>>') return seq(before, bin('sar', x, far));
+      const most = y.op === 'const' ? int(Math.floor(SAFE / 2 ** y.v)) : bin('shr', int(SAFE), far), twice = y.op === 'const' ? int(2 * most.v) : bin('mul', most, int(2));
+      return seq([...before, unless(bin('leu', bin('add', x, most), twice, 'b'), fail(WHOLE, l))], bin('shl', x, far));
+    }
+
     // A list and a position. Gives what to run first, the check, and how to read or write there.
     let known = new Map(); // places in the loop we're in that were checked before it started
     function spot(a, i, sc, l) {
       const kept = known.get(i);
-      if (kept) return { before: [], check: [], read: (t) => ({ op: 'loadp', n: kept.p, off: 0, t }), write: (x, t) => ({ op: 'storep', n: kept.p, off: 0, x, t, list: kept.list.n }) };
+      if (kept) return { before: [], check: [], read: (t) => ({ op: 'loadp', n: kept.p, off: 0, t, small: kept.list.t === 'y' }), write: (x, t) => ({ op: 'storep', n: kept.p, off: 0, x, t, list: kept.list.n }) };
       const [pa, xs] = once(expr(a, sc)), fast = quick(i, sc), [pi, at] = once(fast || expr(i, sc));
       if (at.t !== 'i') no('a position has to be whole', l);
       return {
@@ -246,7 +286,7 @@
         return part(x) && stay.length + by.length < 7 ? { stay, by, used } : null;
       };
       for (const x of spots) {
-        const list = x.a.e === 'name' && settled(x.a), at = list && 'wd'.includes(list.t) && place(x.i);
+        const list = x.a.e === 'name' && settled(x.a), at = list && 'wdy'.includes(list.t) && place(x.i);
         if (!at) continue;
         const key = JSON.stringify([list.n, at.stay, at.by]);
         if (!places.has(key)) {
@@ -330,7 +370,7 @@
         case 'index': {
           if (x.global) return reach(x.global, l);
           const t = kind(x.a.t, l);
-          if (t !== 'w' && t !== 'd') no('only packed lists so far', l);
+          if (!'wdy'.includes(t)) no('only packed lists so far', l);
           const { before, check, read } = spot(x.a, x.i, sc, l);
           return seq([...before, ...check], read(t === 'd' ? 'f' : 'i'));
         }
@@ -363,14 +403,14 @@
             const [r, m] = once(n);
             return seq([...p, ...q, ...r, unless(bin('le', { op: 'abs', a: m, t: 'f' }, { op: 'const', t: 'f', v: 9007199254740991 }, 'b'), fail(WHOLE, l))], { op: 'toI', a: m, t: 'i' });
           }
-          if (name === 'len') return { op: 'len', a: 'wd'.includes(args[0].t) ? args[0] : no('only packed lists so far', l), t: 'i' };
+          if (name === 'len') return { op: 'len', a: 'wdy'.includes(args[0].t) ? args[0] : no('only packed lists so far', l), t: 'i' };
           if (name === 'abs' && 'if'.includes(args[0].t)) {
             if (args[0].t === 'f') return { op: 'abs', a: args[0], t: 'f' };
             const [p, y] = once(args[0]);
             return seq(p, { op: 'pick', c: bin('lt', y, int(0), 'b'), a: bin('sub', int(0), y), b: y, t: 'i' });
           }
-          if ((name === 'decimals' || name === 'wholes') && args[0].t === 'i') {
-            const [p, n] = once(args[0]), t = name === 'decimals' ? 'd' : 'w';
+          if ((name === 'decimals' || name === 'wholes' || name === 'bytes') && args[0].t === 'i') {
+            const [p, n] = once(args[0]), t = KIND[name];
             return seq([...p, unless(bin('leu', n, int(16777216), 'b'), fail(LENGTH, l, undefined, undefined, name)), tick(bin('shr', n, int(3)), l)], { op: 'make', n, t, site: 0 });
           }
           return no(`can't call ${name || 'that'} yet`, l);
@@ -394,7 +434,7 @@
           case 'rotate': {
             if (s.target.e === 'index') {
               const { a, i } = s.target, t = kind(a.t, l), { before, check, read, write } = spot(a, i, sc, l);
-              if (t !== 'w' && t !== 'd') no('only packed lists so far', l);
+              if (!'wdy'.includes(t)) no('only packed lists so far', l);
               const [pw, w] = once(expr(s.x, sc));
               let v = w;
               if (t === 'd') {
@@ -402,10 +442,11 @@
                 if (v.t !== 'f') no('a decimals list needs a number', l);
                 out.push(...before, ...pw, ...check, write(v, t));
               } else {
+                const top = t === 'y' ? 255 : 4294967295, low = t === 'y' ? 0 : 2147483648;
                 if (w.t !== 'i') no('a wholes list needs a whole number', l);
                 const [pv, y] = once(s.op ? maths(s.op, read('i'), w, l) : w);
                 if (y.t !== 'i') no('a wholes list needs a whole number', l);
-                out.push(...before, ...pw, ...check, ...pv, unless(bin('leu', bin('add', y, int(2147483648)), int(4294967295), 'b'), fail(FIT, l, y)), write(y, t));
+                out.push(...before, ...pw, ...check, ...pv, unless(bin('leu', bin('add', y, int(low)), int(top), 'b'), fail(FIT, l, y, undefined, a.t)), write(y, t));
               }
               break;
             }
@@ -423,7 +464,7 @@
           case 'hodl': out.push({ op: 'loop', c: as(expr(s.cond, sc), 'b', l), body: [tick(int(1 + weigh(s.cond) + weigh(s.body)), l), ...block(s.body, sc, true)], step: [] }); break;
           case 'airdrop': {
             const xs = expr(s.xs, sc), [p, over] = once(xs.t === 'i' && s.xs.e === 'name' ? { ...xs, moves: true } : xs), i = local('i'), x = local(kind(s.v.t, l));
-            const end = over.t === 'i' ? over : 'wd'.includes(over.t) ? { op: 'len', a: over, t: 'i' } : no(`can't airdrop to that yet`, l);
+            const end = over.t === 'i' ? over : 'wdy'.includes(over.t) ? { op: 'len', a: over, t: 'i' } : no(`can't airdrop to that yet`, l);
             const cost = 1 + weigh(s.body), once1 = steady(s.body), count = s.xs.e === 'name' && find(sc, s.xs.name);
             const inner = { name: s.name, v: s.v, n: x, next: sc, ...(over.t === 'i' && { counter: (count && count.v) || true }) };
             out.push(...p);
@@ -437,7 +478,7 @@
             if (!plan) { out.push(loop([])); break; }
             // Two versions of the loop. The quick one is for when every place it goes was
             // checked first. The other checks as it goes, and gives any error at the right time.
-            const each = (at) => (at.list.t === 'd' ? 3 : 2), and = (a, b) => ({ op: 'and', a, b, t: 'b' });
+            const each = (at) => WIDE[at.list.t], and = (a, b) => ({ op: 'and', a, b, t: 'b' });
             const small = bin('eq', bin('shr', [...plan.atoms, end].reduce((a, b) => bin('or64', a, b)), int(30)), int(0), 'b');
             const ok = plan.places.map((at) => bin('lt', bin('add', at.base, bin('mul', at.by, bin('sub', end, int(1)))), { op: 'len', a: at.list, t: 'i' }, 'b'));
             const slow = loop([]), was = known;
@@ -461,7 +502,7 @@
   // ---- WebAssembly ----
 
   const OPS = {
-    i: { add: 0x7c, sub: 0x7d, mul: 0x7e, div: 0x7f, rem: 0x81, or64: 0x84, shr: 0x88, eq: 0x51, ne: 0x52, lt: 0x53, ltu: 0x54, geu: 0x5a, shl: 0x86, gt: 0x55, le: 0x57, leu: 0x58, ge: 0x59 },
+    i: { add: 0x7c, sub: 0x7d, mul: 0x7e, div: 0x7f, rem: 0x81, and64: 0x83, or64: 0x84, xor64: 0x85, shr: 0x88, sar: 0x87, eq: 0x51, ne: 0x52, lt: 0x53, ltu: 0x54, geu: 0x5a, shl: 0x86, gt: 0x55, le: 0x57, leu: 0x58, ge: 0x59 },
     f: { add: 0xa0, sub: 0xa1, mul: 0xa2, div: 0xa3, eq: 0x61, ne: 0x62, lt: 0x63, gt: 0x64, le: 0x65, ge: 0x66, min: 0xa4, max: 0xa5 },
     V: { add: [0xfd, 0xf0, 1], sub: [0xfd, 0xf1, 1], mul: [0xfd, 0xf2, 1], div: [0xfd, 0xf3, 1] },
   };
@@ -499,7 +540,7 @@
         case 'fine': return [...[x.a, x.b].flatMap((y) => [...expr(y), ...expr(y), ...OPS.V.sub, 0xfd, 0x0c, ...Array(16).fill(0), 0xfd, 0x47]), 0xfd, 0x4e, 0xfd, 0xc3, 1];
         case 'wide': return [0x20, ...u(x.n), 0xad];
         case 'addr': return [...expr(x.a), ...expr(x.i), 0xa7, ...i32(x.size), 0x74, 0x6a, ...i32(8), 0x6a];
-        case 'loadp': return [0x20, ...u(x.n), ...(x.t === 'V' ? [0xfd, 0, 3] : x.t === 'f' ? [0x2b, 3] : [0x34, 2]), x.off];
+        case 'loadp': return [0x20, ...u(x.n), ...(x.t === 'V' ? [0xfd, 0, 3] : x.t === 'f' ? [0x2b, 3] : x.small ? [0x31, 0] : [0x34, 2]), x.off];
         case 'abs': return [...expr(x.a), 0x99];
         case 'and': case 'or': {
           const a = expr(x.a); deep++; const b = expr(x.b); deep--;
@@ -507,14 +548,15 @@
         }
         case 'pick': return [...expr(x.a), ...expr(x.b), ...expr(x.c), 0x1b];
         case 'len': return [...expr(x.a), 0x29, 3, 0];
-        case 'load': return [...place(x), ...(x.t === 'f' ? [0x2b, 3, 8] : [0x34, 2, 8])];
-        case 'make': return [...expr(x.n), ...i64(x.t === 'd' ? 8 : 4), 0x10, MAKE];
+        case 'load': return [...place(x, x.a.t), ...(x.t === 'f' ? [0x2b, 3, 8] : x.a.t === 'y' ? [0x31, 0, 8] : [0x34, 2, 8])];
+        case 'make': return [...expr(x.n), ...i64(1 << WIDE[x.t]), 0x10, MAKE];
         case 'math': return [...x.args.flatMap(expr), ...(x.f === 'sqrt' ? [0x9f] : [0x10, MATHS.indexOf(x.f)])];
         case 'call': return [...x.args.flatMap(expr), ...enter(x.site), 0x10, ...u(ids.get(x.def)), ...leave];
         default: return [...expr(x.a), ...expr(x.b), ...[OPS[x.a.t][x.op]].flat()];
       }
     }
-    const place = (x) => [...expr(x.a), ...expr(x.i), 0xa7, ...i32((x.t === 'f' || x.t === 'd') ? 3 : 2), 0x74, 0x6a];
+    const STORE = { d: [0x39, 3], w: [0x3e, 2], y: [0x3c, 0] };
+    const place = (x, t) => [...expr(x.a), ...expr(x.i), 0xa7, ...i32(WIDE[t]), 0x74, 0x6a];
     const stop = (site) => [...i32(site), 0x44, ...f64(0), 0x44, ...f64(0), 0x10, FAIL];
     // Counts the call and notes which one it is, for the path in an error.
     const enter = (site) => [...gget('depth'), ...i32(maxCalls), 0x4e, 0x04, 0x40, ...stop(site), 0x0b,
@@ -542,8 +584,8 @@
           deep -= 2;
           return [0x02, 0x40, 0x03, 0x40, ...c, 0x45, 0x0d, 1, 0x02, 0x40, ...body, 0x0b, ...step, 0x0c, 0, 0x0b, 0x0b];
         }
-        case 'store': return [...place(x), ...expr(x.x), ...(x.t === 'd' ? [0x39, 3, 8] : [0x3e, 2, 8])];
-        case 'storep': return [0x20, ...u(x.n), ...expr(x.x), ...(x.t === 'V' ? [0xfd, 0x0b, 3] : x.t === 'd' ? [0x39, 3] : [0x3e, 2]), x.off];
+        case 'store': return [...place(x, x.t), ...expr(x.x), ...STORE[x.t], 8];
+        case 'storep': return [0x20, ...u(x.n), ...expr(x.x), ...(x.t === 'V' ? [0xfd, 0x0b, 3] : STORE[x.t]), x.off];
         case 'bump': return [0x20, ...u(x.n), ...expr(x.by), 0xa7, 0x6a, 0x21, ...u(x.n)];
         case 'return': return [...(x.x ? expr(x.x) : []), 0x0f];
         case 'break': return [0x0c, ...u(deep - loop.at(-1) + 1)];
@@ -648,7 +690,7 @@
     return arena;
   }
 
-  const api = { lower, toWasm, room, SLOT, why: { NOROOM, BROKE, DEEP, WHOLE, BIG, ZERO, INDEX, FIT, LENGTH, REKT, NOFOR } };
+  const api = { lower, toWasm, room, SLOT, why: { NOROOM, BROKE, DEEP, WHOLE, BIG, ZERO, INDEX, FIT, LENGTH, REKT, NOFOR, SHIFT } };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jbbjWasm = api;
 })(typeof self !== 'undefined' ? self : this);
