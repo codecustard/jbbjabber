@@ -184,7 +184,7 @@
           const v = local(sc, x.name);
           if (v) return v;
           if (isNative(sc, x)) return `N.${x.name}`;
-          const last = !natives.has(x.name) ? `miss(${q(x.name)}, ${l})` : allowed(x.name) ? `N.${x.name}` : `untrusted(${q(file.name)}, ${q(x.name)}, ${l})`;
+          const last = !natives.has(x.name) || linked.late.has(x.name) ? `miss(${q(x.name)}, ${l})` : allowed(x.name) ? `N.${x.name}` : `untrusted(${q(file.name)}, ${q(x.name)}, ${l})`;
           const js = homes(x.name).reduceRight((rest, m) => { const g = glob(x.name, m); return `(${g} !== undefined ? ${g} : ${rest})`; }, last);
           return x.t === 'decimal' ? `raw(${js})` : js;
         }

@@ -44,7 +44,7 @@ addEventListener('click', (e) => {
 
   // Turns the program into JavaScript here, which also finds its mistakes. types: which minted
   // types that code needs, by where they come in the files. used: the modules it forks.
-  function ahead(code, modules) {
+  function ahead(code, modules, warn) {
     let js = null, types = null, used = null;
     const compiler = {
       build: () => () => () => null,
@@ -57,6 +57,7 @@ addEventListener('click', (e) => {
     };
     const r = jbbj.start(code, { compiler, modules, natives: { web: [2, () => null], clock: [0, () => null] } });
     if (r.error) throw Object.assign(new Error(r.error), { line: r.line, trail: r.trail });
+    if (warn) warn(jbbj.warned(r.warnings));
     // Only text can have these in it, and there \\x3c is the same letter.
     return { js: js.replace(/<(?=\/script|!--|script)/gi, '\\x3c'), types, used };
   }
@@ -70,7 +71,7 @@ addEventListener('click', (e) => {
   function prepare(code, modules, about, sources, inside) {
     modules = Object.fromEntries(Object.entries({ ...sources.library, ...modules }).map(([k, v]) => [k, slim(v)]));
     code = slim(code);
-    const { js, types, used } = ahead(code, modules);
+    const { js, types, used } = ahead(code, modules, about.warn);
     modules = Object.fromEntries(Object.entries(modules).filter(([k]) => used.includes(k)));
     const script = [sources.shader, sources.jbbj, sources.allow, sources.bridge, `const compiled = function (R) { ${js} };`, '{', inside ? TELL : SHOW, START, ...(inside ? [TOLD] : []), '}'].join('\n');
     if (/<\/script|<!--|<script/i.test(script)) throw new Error('that would end the script early');

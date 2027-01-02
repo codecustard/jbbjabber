@@ -156,7 +156,7 @@ addEventListener('message', (e) => {
 });
 
 // ---- the code ----
-const BUILT = new Set('page state use still element title heading text column row card list link button field check form when days_since today date_text type str fixed num len input chars join split find slice upper lower ord chr push pop sort sort_by map filter reverse copy bag has dump keys same floor round abs min max sin cos sqrt exp log atan2 coinflip random seed'.split(' '));
+const BUILT = new Set('page state use still element title heading text column row card list link button field check form when days_since today date_text type str fixed num len input chars join split find slice upper lower ord chr push pop sort sort_by map filter reverse copy bag has dump keys same floor round abs min max sum all any sin cos sqrt exp log atan2 coinflip random seed'.split(' '));
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const color = (line) => line.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
   const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';

@@ -429,7 +429,100 @@
       if (!hostNames.has(n)) rug(`there's no '${n}' to trust anyone with${suggest(n, hostNames)}`, st.line);
       if (f.rights && !f.rights.has(n)) rug(`${f.name} isn't trusted with ${n}, so it can't pass it on`, st.line);
     }
-    return { main, prelude: pre, files: [...files.values()] };
+    return { main, prelude: pre, files: [...files.values()], late: LATE };
+  }
+
+  // ---- names: finds ones that don't exist, before anything runs ----
+
+  // Builtins that only some places have. Used anywhere else they get a warning, because a
+  // file can be shared between a game and something that isn't one.
+  const only = (who, names) => names.split(' ').map((n) => [n, who]);
+  const ELSEWHERE = new Map([
+    ...only('games', 'every_frame draw_frame after screen shade key pressed pointer beep sound hum give give_model save load volume set_volume muted mute'),
+    ...only('games', 'px ink opacity mix paint under camera where fill clear rect circle line pixels text tapped show_button button'), // from jodot/render.jbbj
+    ...only('web pages', 'web clock'), ...only('tests', 'check near breaks test play'),
+  ]);
+  // Newer than programs that made their own. In a file with one of those, they don't exist.
+  const LATE = new Set(['sum', 'all', 'any']);
+  const hides = (name, own) => LATE.has(name) && own;
+
+  // A name nobody makes, launches or builds in can't turn up later, so using it is an error
+  // wherever it is. Inside degen that error can be caught, so there it's only a warning.
+  // Gives the warnings, as { message, line, elsewhere }.
+  function spell(linked, natives) {
+    const { files, main, prelude } = linked, warnings = [];
+    let file, caught = 0;
+    const wrong = (msg, line, soft) => {
+      if (!caught && !soft) throw new Fault('rugged: ' + msg, line);
+      warnings.push({ message: msg, line, elsewhere: Boolean(soft) });
+    };
+    const launchers = () => (prelude && file !== prelude ? [...file.direct, prelude] : file.direct);
+    const has = (sc, name) => { while (sc && sc.name !== name) sc = sc.next; return Boolean(sc); };
+    const names = (sc) => { const all = []; for (; sc; sc = sc.next) all.push(sc.name); return all; };
+    const close = (name) => Math.min(3, (name.length + 1) >> 1); // fewer typos in short names
+    const mine = (name) => file.own.has(name) || file.aliases.has(name);
+
+    function look(x, sc) {
+      switch (x.e) {
+        case 'name': {
+          const { name } = x;
+          if (has(sc, name) || mine(name) || launchers().some((m) => m.launched.has(name)) || natives.has(name)) return;
+          const known = [...names(sc), ...file.own, ...launchers().flatMap((m) => [...m.launched]), ...file.aliases.keys(), ...natives.keys()];
+          if (ELSEWHERE.has(name)) wrong(`only ${ELSEWHERE.get(name)} have '${name}'`, x.line, true);
+          else wrong(`'${name}' was never real${suggest(name, known, close(name))}`, x.line);
+          return;
+        }
+        case 'index': {
+          const m = x.a.e === 'name' && x.i.e === 'lit' && typeof x.i.v === 'string' && !has(sc, x.a.name) && !file.own.has(x.a.name) && file.aliases.get(x.a.name);
+          if (m && !m.launched.has(x.i.v)) wrong(`${m.name} didn't launch '${x.i.v}'${suggest(x.i.v, m.launched)}`, x.line);
+          look(x.a, sc); look(x.i, sc);
+          return;
+        }
+        case 'bin': case 'and': case 'or': look(x.a, sc); look(x.b, sc); return;
+        case 'not': case 'neg': look(x.a, sc); return;
+        case 'list': for (const y of x.xs) look(y, sc); return;
+        case 'bag': for (const [k, v] of x.kvs) { look(k, sc); look(v, sc); } return;
+        case 'jb': func(x.def, sc); return;
+        case 'call': look(x.f, sc); for (const y of x.args) look(y, sc);
+      }
+    }
+    function func(def, sc) {
+      def.params.forEach((name, i) => {
+        if (def.defaults[i]) look(def.defaults[i], sc);
+        sc = { name, next: sc };
+      });
+      block(def.body, sc, false);
+    }
+    function block(stmts, sc, top) {
+      for (const st of stmts) {
+        switch (st.s) {
+          case 'expr': case 'shill': look(st.x, sc); break;
+          case 'cashout': if (st.x) look(st.x, sc); break;
+          case 'dyor': look(st.cond, sc); if (st.msg) look(st.msg, sc); break;
+          case 'allin': look(st.x, sc); if (!top) sc = { name: st.name, next: sc }; break;
+          case 'ape': look(st.cond, sc); block(st.yes, sc, false); block(st.no, sc, false); break;
+          case 'hodl': look(st.cond, sc); block(st.body, sc, false); break;
+          case 'airdrop': look(st.xs, sc); block(st.body, { name: st.name, next: sc }, false); break;
+          case 'degen':
+            caught++;
+            block(st.body, sc, false);
+            caught--;
+            block(st.rescue, { name: st.name, next: sc }, false);
+            break;
+          case 'def': case 'mint': if (!top) sc = { name: st.def.name, next: sc }; func(st.def, sc); break;
+          case 'rotate': {
+            look(st.x, sc);
+            const { target } = st, { name } = target;
+            if (target.e === 'index') { look(target.a, sc); look(target.i, sc); break; }
+            if (!has(sc, name) && !mine(name) && !launchers().some((m) => m.launched.has(name))) {
+              wrong(`can't rotate '${name}', you never went allin${suggest(name, [...names(sc), ...file.own], close(name))}`, st.line);
+            }
+          }
+        }
+      }
+    }
+    for (file of [main, ...files.filter((f) => f !== main)]) block(file.ast, null, true);
+    return warnings;
   }
 
   // ---- types: works out what it can before running, for both engines ----
@@ -497,7 +590,7 @@
       if (x.e === 'name' && !find(sc, x.name)) {
         name = x.name;
         const homes = [...(file.own.has(name) || file.aliases.has(name) ? [file] : []), ...others(file).filter((f) => f.launched.has(name))];
-        if (homes.length !== 1 || natives.has(name)) return null;
+        if (homes.length !== 1 || (natives.has(name) && !LATE.has(name))) return null;
         [m] = homes;
       } else if (x.e === 'index' && x.a.e === 'name' && !find(sc, x.a.name) && x.i.e === 'lit' && file.aliases.has(x.a.name)) {
         m = file.aliases.get(x.a.name);
@@ -725,7 +818,7 @@
         return names.get(name);
       };
       const source = (name) => { // the one file a name is sure to come from
-        if (natives.has(name)) return null;
+        if (natives.has(name) && !LATE.has(name)) return null;
         const homes = [...(file.own.has(name) || file.aliases.has(name) ? [file] : []), ...others(file).filter((f) => f.launched.has(name))];
         return homes.length === 1 && !homes[0].aliases.has(name) ? homes[0] : null;
       };
@@ -899,19 +992,21 @@
   }
 
   // ", did you mean 'x'?" if a known name is a small typo away.
-  function suggest(name, known) {
-    let best = null, least = Math.min(3, name.length);
+  // With close, it has to be that near, and equally near ones are all named, up to three.
+  function suggest(name, known, close = null) {
+    let best = [], least = close === null ? Math.min(3, name.length) : close;
     for (const k of known) {
-      if (Math.abs(k.length - name.length) >= least) continue;
+      if (Math.abs(k.length - name.length) >= least + (best.length && close !== null ? 1 : 0)) continue;
       let row = [...k, ''].map((_, i) => i);
       for (let i = 0; i < name.length; i++) {
         const next = [i + 1];
         for (let j = 0; j < k.length; j++) next.push(Math.min(row[j] + (name[i] === k[j] ? 0 : 1), row[j + 1] + 1, next[j] + 1));
         row = next;
       }
-      if (row[k.length] < least) { least = row[k.length]; best = k; }
+      if (row[k.length] < least) { least = row[k.length]; best = [k]; }
+      else if (close !== null && best.length && best.length < 3 && row[k.length] === least && !best.includes(k)) best.push(k);
     }
-    return best === null ? '' : `, did you mean '${best}'?`;
+    return best.length ? `, did you mean ${best.map((k) => `'${k}'`).join(', ').replace(/, (?=[^,]*$)/, ' or ')}?` : '';
   }
 
   // ---- values: number|bigint, string, boolean, null, Array, Map, Coin, Module, { def, env } or { native } ----
@@ -1332,7 +1427,7 @@
       if (slot) return slot.v;
       for (const m of others(file)) if (m.launched.has(name) && (slot = m.globals.get(name))) return slot.v;
       slot = natives.get(name);
-      if (!slot) return rug(`'${name}' was never real`, line);
+      if (!slot || hides(name, file.own.has(name) || others(file).some((m) => m.launched.has(name)))) return rug(`'${name}' was never real`, line);
       return file.rights && hostNames.has(name) && !file.rights.has(name) ? untrusted(file.name, name, line) : slot.v;
     };
     const untrusted = (who, name, line) => rug(`${who} isn't trusted with ${name}`, line);
@@ -1384,7 +1479,7 @@
     function call(f, args, line) {
       if (!isJb(f)) rug(`can't call a ${typeOf(f)}`, line);
       const { def } = f, name = def ? def.name : f.name;
-      const most = def ? def.params.length : f.arity, least = def ? def.least : most;
+      const most = def ? def.params.length : f.arity, least = def ? def.least : f.least;
       if (args.length < least || args.length > most) {
         rug(`${name} takes ${least === most ? most : `${least} to ${most}`} args, got ${args.length}`, line);
       }
@@ -1523,7 +1618,7 @@
 
     // ---- builtins ----
 
-    const native = (name, arity, run) => natives.set(name, { v: { name, arity, run } });
+    const native = (name, arity, run, least = arity) => natives.set(name, { v: { name, arity, run, least } });
     native('input', 0, () => input);
     native('cycles', 0, () => steps);
     native('type', 1, ([v]) => typeOf(v));
@@ -1678,6 +1773,31 @@
     // -0.0 is below 0.0 here, though they count as equal.
     native('min', 2, ([a, b], l) => (asNum(a, 'min', l) <= asNum(b, 'min', l) ? (a instanceof Dec && b instanceof Dec ? new Dec(Math.min(a.v, b.v)) : a) : b));
     native('max', 2, ([a, b], l) => (asNum(a, 'max', l) >= asNum(b, 'max', l) ? (a instanceof Dec && b instanceof Dec ? new Dec(Math.max(a.v, b.v)) : a) : b));
+    // Or of everything in one list.
+    const numbers = (name, v, l) => {
+      if (!(v instanceof Array) && !isPacked(v)) rug(`${name} needs a list, got ${typeOf(v)}`, l);
+      charge(v.length, l);
+      return v;
+    };
+    for (const name of ['min', 'max']) {
+      const two = natives.get(name).v.run;
+      native(name, 2, (args, l) => {
+        if (args.length === 2) return two(args, l);
+        const xs = numbers(name, args[0], l);
+        if (!xs.length) rug(`${name} needs something in the list`, l);
+        let best = asNum(unpackValue(xs, xs[0]), name, l);
+        for (let i = 1; i < xs.length; i++) best = two([best, unpackValue(xs, xs[i])], l);
+        return best;
+      }, 1);
+    }
+    native('sum', 1, ([v], l) => {
+      const xs = numbers('sum', v, l);
+      let total = v instanceof Float64Array ? new Dec(0) : 0;
+      for (let i = 0; i < xs.length; i++) total = binary('+', total, asNum(unpackValue(xs, xs[i]), 'sum', l), l);
+      return total;
+    });
+    native('all', 1, ([v], l) => { for (const x of numbers('all', v, l)) if (!asBool(x, 'all', l)) return false; return true; });
+    native('any', 1, ([v], l) => { for (const x of numbers('any', v, l)) if (asBool(x, 'any', l)) return true; return false; });
     // Packed lists: a fixed length, numbers only. From a length, or from a list.
     const packed = (name, Kind) => native(name, 1, ([v], l) => {
       if (isNum(v)) {
@@ -1933,13 +2053,14 @@
         return site ? { error: e.message.replace(/\)$/, `, from your line ${site.line})`), line: site.line, trail } : { error: e.message, line: e.line, trail };
       }
     };
-    let error = null, line = null, trail = [], linked = null, prelude = null;
+    let error = null, line = null, trail = [], linked = null, prelude = null, warnings = [];
     ({ error, line, trail } = guard(() => {
       linked = link(prog, host.modules || {}, hostNames, host.prelude);
       ({ prelude } = linked);
       const arity = new Map([...natives].map(([k, slot]) => [k, slot.v.arity]));
       if (host.hot) linked.labels = host.hot.label(linked.files);
       linked.shaders = shaders.check(linked, { rug, suggest });
+      warnings = spell(linked, arity);
       infer(linked, arity, hostNames, Boolean(host.compiler && !host.compiler.ready));
       if (host.compiler) {
         const js = host.compiler.toJS(linked, arity, hostNames, host.fast !== false);
@@ -2012,20 +2133,20 @@
       roll = dice(n);
       try { return callAgain(f, args); } finally { roll = was; }
     };
-    return { output: out.join('\n'), error, line, trail, steps, seed, callAgain, callAside, ...(host.hot && linked && linked.labels ? { inner: insides() } : {}) };
+    return { output: out.join('\n'), error, line, trail, steps, seed, warnings, callAgain, callAside, ...(host.hot && linked && linked.labels ? { inner: insides() } : {}) };
   }
 
   function start(src, { input = '', liquidity = 1000000, ...host } = {}) {
-    if (src.length > MAX.source) return { output: '', error: 'bad tokenomics: whitepaper too long', line: null, trail: [], steps: 0 };
+    if (src.length > MAX.source) return { output: '', error: 'bad tokenomics: whitepaper too long', line: null, trail: [], steps: 0, warnings: [] };
     let prog;
     try { prog = parse(lex(src)); } catch (e) {
       if (!(e instanceof Fault)) throw e;
-      return { output: '', error: e.message, line: e.line, trail: [], steps: 0 };
+      return { output: '', error: e.message, line: e.line, trail: [], steps: 0, warnings: [] };
     }
     return exec(prog, input, liquidity, host);
   }
   const run = (src, input = '', liquidity = 1000000) => {
-    const { callAgain, callAside, trail, ...r } = start(src, { input, liquidity });
+    const { callAgain, callAside, trail, warnings, ...r } = start(src, { input, liquidity });
     return r;
   };
 
@@ -2036,7 +2157,10 @@
     return lines.join('\n');
   };
 
-  const api = { run, start, showTrail, decimal, KEYWORDS, parse: (src) => parse(lex(src)) };
+  // Warnings as text, one line each.
+  const warned = (all) => all.map((w) => `careful: ${w.message} (line ${w.line})`);
+
+  const api = { run, start, showTrail, warned, decimal, KEYWORDS, ELSEWHERE, LATE, parse: (src) => parse(lex(src)) };
   if (typeof module !== 'undefined') module.exports = api;
   else root.jbbj = api;
 })(typeof self !== 'undefined' ? self : this);
