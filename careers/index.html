@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZxIY8RUChpOzFZ7mhtWG3pxqeFfOY2hTQgc1I8rP8EI='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p1/XI5NlSGVWPF+t00+u0uig5dqUFi72ZGuYPAT/qEw='; style-src 'sha256-ICDc3szOkITT7sp6CcMrPl36cKTdreLNfdEczrZU83I='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Careers at JBBJabber</title>
 <meta name="description" content="Junior JBBJabber Developer. Entry level. Ten years of JBBJabber required.">
@@ -1340,8 +1340,44 @@ int rem(int a, int b) { return a - b * (a / b); }`;
   //   Permission to use, copy, modify, and distribute this
   //   software is freely granted, provided that this notice
   //   is preserved.
+  // 2 / pi, 24 bits at a time. There's enough of it for the biggest number there is.
+  const PARTS = [10680707, 7228996, 1387004, 2578385, 16069853, 12639074, 9804092, 4427841, 16666979,
+    11263675, 12935607, 2387514, 4345298, 14681673, 3074569, 13734428, 16653803, 1880361,
+    10960616, 8533493, 3062596, 8710556, 7349940, 6258241, 3772886, 3769171, 3798172,
+    8675211, 12450088, 3874808, 9961438, 366607, 15675153, 9132554, 7151469, 3571407,
+    2607881, 12013382, 4155038, 6285869, 7677882, 13102053, 15825725, 473591, 9065106,
+    15363067, 6271263, 9264392, 5636912, 4652155, 7056368, 13614112, 10155062, 1944035];
+  const LOT = 16777216, BIT24 = 1 / LOT;
+  // The same as turn below, for numbers over a million. x times 2 / pi is worked out like by
+  // hand, in columns of 24 bits, so nothing gets rounded. Whole turns don't matter, so the
+  // columns that only hold those are left out.
+  const spins = (x) => {
+    let z = Math.abs(x), at = 0;
+    while (z >= LOT) { z *= BIT24; at++; }
+    const a = Math.floor(z), b = Math.floor(z = (z - a) * LOT), c = Math.floor(z = (z - b) * LOT), d = (z - c) * LOT;
+    const column = (s) => (s >= 0 ? a * PARTS[s] : 0) + (s >= 1 ? b * PARTS[s - 1] : 0) + (s >= 2 ? c * PARTS[s - 2] : 0) + (s >= 3 ? d * PARTS[s - 3] : 0);
+    let over = 0, left = 0, scale = BIT24 ** 7;
+    const parts = [0, 0, 0, 0, 0, 0, 0];
+    for (let i = 6; i >= 0; i--) {
+      const n = column(at + i) + over;
+      over = Math.floor(n * BIT24);
+      parts[i] = (n - over * LOT) * scale;
+      scale *= LOT;
+    }
+    let n = (column(at - 1) + over) % 4;
+    if (parts[0] >= 0.5) { n++; parts[0] -= 1; }
+    // What's left of a quarter turn, as hi + lo, and that times pi / 2.
+    for (let i = 6; i >= 0; i--) left += parts[i];
+    const hi = left;
+    let lo = parts[0] - hi;
+    for (let i = 1; i < 7; i++) lo += parts[i];
+    const p = hi * 1.5707963267948966, s = hi * 134217729, h = s - (s - hi), l = hi - h;
+    const q = ((h * 1.5707963407039642 - p) + h * -1.3909067675399456e-08 + l * 1.5707963407039642) + l * -1.3909067675399456e-08;
+    const r = q + hi * 6.123233995736766e-17 + lo * 1.5707963267948966, y = p + r, y1 = r - (y - p);
+    return x < 0 ? [-n & 3, -y, -y1] : [n & 3, y, y1];
+  };
   const turn = (x) => { // x as a number of quarter turns, plus what's left as y0 + y1
-    if (x > 1e6 || x < -1e6) x %= 6.283185307179586;
+    if (x > 1e6 || x < -1e6) return spins(x);
     const n = Math.floor(x * 0.6366197723675814 + 0.5);
     const a = x - n * 1.5707963267341256, b = n * 6.077100506303966e-11, r = a - b;
     const w = n * 2.0222662487959506e-21 - ((a - r) - b), y0 = r - w;
