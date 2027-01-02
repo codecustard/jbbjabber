@@ -67,7 +67,7 @@ page("Game", game)
 - After every press and every letter typed, the components are asked again. Change values in what a button, box or form calls, not while drawing.
 - `still(row, [id, name], id)` is `use` for long lists: it isn't asked again while its arguments are equal. Only for a component that depends on nothing but its arguments and its own state. A list or bag that was changed inside still counts as equal.
 
-`todo.jbbj` and `careers.jbbj` are bigger examples.
+`todo.jbbj`, `careers.jbbj` and `board.jbbj` (tickets in three columns) are bigger examples.
 
 **How it works:** `rejabber.jbbj` keeps a description of what's on the page. When something happens it asks the components for a new one, compares the two, and sends the browser a short list of changes. All of that is JBBJabber. `allow.js` checks the list, and `bridge.js` carries it out and reports what was pressed or typed.
 

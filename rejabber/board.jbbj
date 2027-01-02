@@ -1,0 +1,84 @@
+fork "rejabber" trust web
+fork "pieces"
+fork "dates" trust clock
+
+allin START = 2026
+allin YEARS = 10
+allin SMALL = {"size": 16, "pad": [11, 16], "phone": {"size": 16}}
+allin LIGHT = {"size": 16, "pad": [11, 16], "back": "fog", "color": "ink", "hover": {"back": "line"}, "phone": {"size": 16}}
+allin COLUMNS = ["To do", "In progress", "Done"]
+
+nfa 3647 as 3,647.
+jb commas(n)
+  ape n < 1000 jb cashout str(n) bj
+  allin rest = str(n % 1000)
+  hodl len(rest) < 3 jb rotate rest = "0" + rest bj
+  cashout $"{commas(n // 1000)},{rest}"
+bj
+
+nfa The experience tickets are due on December 27. years is how many are still inside one.
+jb experience(id, words, year, years, at)
+  cashout {"id": id, "words": words, "year": year, "years": years, "at": at, "note": rekt}
+bj
+
+jb ticket(t, tickets)
+  jb move(to) rotate t.at = to; rotate t.note = rekt bj
+  jb finish()
+    allin early = 0
+    ape t.year != rekt jb rotate early = 0 - days_since(t.year, 12, 27) bj
+    ape early > 0 jb
+      allin days = "days"
+      ape early == 1 jb rotate days = "day" bj
+      rotate t.note = $"Sent back. {commas(early)} {days} early."
+      cashout
+    bj
+    move(2)
+  bj
+  jb split()
+    allin out = filter(tickets.now, jb (x) cashout x.id != t.id bj)
+    airdrop i in t.years jb
+      allin at = 0
+      ape i == 0 jb rotate at = t.at bj
+      push(out, experience($"{t.id}.{i + 1}", $"Get year {i + 1} of experience", START + i + 1, 1, at))
+    bj
+    rotate tickets.now = out
+  bj
+  allin buttons = []
+  ape t.at == 0 jb push(buttons, button("Start", jb () move(1) bj, SMALL)) bj
+  ape t.at == 1 jb push(buttons, button("Done", finish, SMALL)) bj
+  ape t.at == 2 jb push(buttons, button("Open again", jb () move(1) bj, LIGHT)) bj
+  ape t.years > 1 and t.at != 2 jb push(buttons, button("Split", split, LIGHT)) bj
+  allin due = "No due date"
+  ape t.year != rekt jb rotate due = $"Due {date_text(t.year, 12, 27)}" bj
+  cashout card([
+    text(t.words, {"size": 23, "weight": 750, "line": 1.2}),
+    column([text(due, {"size": 16}), text("Assigned to: me", {"size": 16})], {"gap": 0, "color": "soft"}),
+    when(t.note, text(t.note, {"color": "red", "weight": 700, "size": 19, "alert": bullish})),
+    row(buttons, {"gap": 8}),
+  ], {"pad": 16, "gap": 10, "lift": 1, "round": 8})
+bj
+
+jb board()
+  allin tickets = state([experience("1", "Get ten years of experience", START + YEARS, YEARS, 1)])
+  allin words = state("")
+  allin made = state(1)
+  jb add()
+    ape words.now == "" jb cashout bj
+    rotate made.now += 1
+    push(tickets.now, {"id": str(made.now), "words": words.now, "year": rekt, "years": 0, "at": 0, "note": rekt})
+    rotate words.now = ""
+  bj
+  jb part(i)
+    allin mine = filter(tickets.now, jb (t) cashout t.at == i bj)
+    cashout card([
+      row([text(COLUMNS[i], {"weight": 750}), text(len(mine), {"color": "soft"})], {"along": "between"}),
+      list(map(mine, jb (t) cashout use(ticket, [t, tickets], t.id) bj)),
+    ], {"back": "fog", "edge": 0, "round": 10, "pad": 14, "gap": 10, "grow": 1, "wide": 380, "phone": {"wide": 4000, "pad": [10, 14]}})
+  bj
+  cashout column([
+    row([part(0), part(1), part(2)], {"wrap": bearish, "across": "start", "gap": 14, "phone": {"way": "column", "across": "stretch", "gap": 10}}),
+    form([field("New ticket", words.now, jb (v) rotate words.now = v bj), row(button("Add"))], add, {"wide": 560}),
+  ], {"wide": 1120, "center": bullish, "pad": [40, 20], "gap": 24, "phone": {"pad": [14, 14]}})
+bj
+
+page("Board", board)

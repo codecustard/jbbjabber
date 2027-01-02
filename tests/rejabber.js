@@ -127,6 +127,33 @@ function check() {
   const since = (y, m, d) => { const p = open(`${P}shill days_since(2026, 12, 27)\nshill today()`, { date: new Date(y, m - 1, d) }); return p.r.output; };
   test('days', [since(2026, 12, 27), since(2026, 12, 30), since(2027, 1, 1), since(2028, 3, 1), since(2036, 12, 27)], ['0\nDecember 27, 2026', '3\nDecember 30, 2026', '5\nJanuary 1, 2027', '430\nMarch 1, 2028', '3653\nDecember 27, 2036']);
 
+  // ---- the board ----
+  for (const comp of [undefined, compiler]) {
+    const how = comp ? ', compiled' : '', board = (...date) => open(read('board.jbbj'), { date: new Date(...date), compiler: comp });
+    // One line a column: how many, then each ticket's words, due date and note.
+    const columns = (p) => p.at.all('ul').map((u) => [u.parent.all('p')[1].textContent, ...u.all('section').map((s) => s.all('p').map((x) => x.textContent).filter((x) => x !== 'Assigned to: me').join(' / '))]);
+    const press = (p, words, n = 0) => p.press(p.at.all('button').filter((b) => b.textContent === words)[n]);
+    const TEN = 'Get ten years of experience / Due December 27, 2036';
+    let p = board(2027, 0, 2);
+    test(`board, one ticket${how}`, [p.said, columns(p)], [[], [['0'], ['1', TEN], ['0']]]);
+    press(p, 'Done');
+    test(`board, done too early${how}`, columns(p), [['0'], ['1', `${TEN} / Sent back. 3,647 days early.`], ['0']]);
+    for (const [date, note] of [[[2036, 11, 26], ' / Sent back. 1 day early.'], [[2034, 2, 31], ' / Sent back. 1,002 days early.'], [[2034, 3, 2], ' / Sent back. 1,000 days early.'], [[2034, 3, 3], ' / Sent back. 999 days early.']]) { p = board(...date); press(p, 'Done'); test(`board, done on ${date}${how}`, columns(p)[1][1], TEN + note); }
+    p = board(2036, 11, 27); press(p, 'Done');
+    test(`board, done on the day${how}`, columns(p), [['0'], ['0'], ['1', TEN]]);
+    press(p, 'Open again');
+    test(`board, opened again${how}`, columns(p), [['0'], ['1', TEN], ['0']]);
+    p = board(2028, 0, 1); press(p, 'Split');
+    const year = (n) => `Get year ${n} of experience / Due December 27, ${2026 + n}`;
+    test(`board, split${how}`, columns(p), [['9', ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(year)], ['1', year(1)], ['0']]);
+    press(p, 'Done'); press(p, 'Start'); press(p, 'Done');
+    test(`board, year 1 is over and year 2 isn't${how}`, columns(p).slice(1), [['1', `${year(2)} / Sent back. 361 days early.`], ['1', year(1)]]);
+    p = board(2027, 0, 2); p.send(); p.type(p.at.all('input')[0], 'Buy milk'); p.send();
+    test(`board, a new ticket${how}`, [columns(p)[0], p.at.all('input')[0].value], [['1', 'Buy milk / No due date'], '']);
+    press(p, 'Start'); press(p, 'Done', 1);
+    test(`board, done any day${how}`, [p.said, columns(p)[2]], [[], ['1', 'Buy milk / No due date']]);
+  }
+
   // ---- the careers page ----
   const letter = (years, date, comp) => {
     const p = open(read('careers.jbbj'), { date, compiler: comp });
