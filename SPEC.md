@@ -168,6 +168,8 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 `coinflip(lo, hi)` includes both ends. `random(lo, hi)` is a decimal from `lo` up to, but not including, `hi`. After `seed(42)` both give the same numbers every time. `atan2(y, x)` is the direction of a point, from -pi to pi. `floor` and `round` give whole numbers.
 
+`sin` and `cos` are right to the last digit or the one before it, for numbers of any size, and the same on every device. Before 0.20 they went wrong above a million.
+
 `sort(xs)`, `sort_by(xs, f)`, `map(xs, f)`, `filter(xs, f)`, `reverse(xs)` and `slice` make new lists and leave `xs` alone.
 
 - `sort` takes all numbers or all strings, smallest first. Strings go by character code, so `"B"` comes before `"a"`.

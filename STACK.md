@@ -2,7 +2,7 @@
 
 Everything it takes to learn, build, ship and run software, and where each piece stands in JBBJabber. Pick something and build it.
 
-Checked against version 0.19, January 1, 2027.
+Checked against version 0.20, January 1, 2027.
 
 ## How to pick one
 
@@ -41,7 +41,7 @@ Checked against version 0.19, January 1, 2027.
 | L11 | Exact decimals | BigDecimal | Ready | M | Money that adds up |
 | L12 | Machine code | LLVM | Waits: L5 | XL | |
 | L13 | Compile to other languages | Haxe | Part: JavaScript and WebAssembly | L | C, for functions that only use numbers |
-| L14 | Motoko version | | Have | | `motoko/`. The whole language, 0.18. A change to the rules has to go in both |
+| L14 | Motoko version | | Have | | `motoko/`. The whole language, 0.20. A change to the rules has to go in both |
 | L15 | Small gaps: a position while looping over a list, joining two lists, `\r` in a text | | Ready | S | Found while building hodl |
 
 ## T. The developer's desk

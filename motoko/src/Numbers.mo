@@ -5,6 +5,7 @@ import Nat "mo:core/Nat";
 import Nat32 "mo:core/Nat32";
 import Order "mo:core/Order";
 import Text "mo:core/Text";
+import VarArray "mo:core/VarArray";
 
 /// Decimals as text and back, the maths functions, and random numbers. All worked out here,
 /// bit for bit as in js/jbbj.js, so a program gives the same answers in both.
@@ -210,9 +211,64 @@ module {
   //   software is freely granted, provided that this notice
   //   is preserved.
 
+  // 2 / pi, 24 bits at a time. There's enough of it for the biggest number there is.
+  let slices : [Float] = [
+    10680707.0, 7228996.0, 1387004.0, 2578385.0, 16069853.0, 12639074.0, 9804092.0, 4427841.0, 16666979.0,
+    11263675.0, 12935607.0, 2387514.0, 4345298.0, 14681673.0, 3074569.0, 13734428.0, 16653803.0, 1880361.0,
+    10960616.0, 8533493.0, 3062596.0, 8710556.0, 7349940.0, 6258241.0, 3772886.0, 3769171.0, 3798172.0,
+    8675211.0, 12450088.0, 3874808.0, 9961438.0, 366607.0, 15675153.0, 9132554.0, 7151469.0, 3571407.0,
+    2607881.0, 12013382.0, 4155038.0, 6285869.0, 7677882.0, 13102053.0, 15825725.0, 473591.0, 9065106.0,
+    15363067.0, 6271263.0, 9264392.0, 5636912.0, 4652155.0, 7056368.0, 13614112.0, 10155062.0, 1944035.0
+  ];
+  // The same as turn below, for numbers over a million. x times 2 / pi is worked out like by
+  // hand, in columns of 24 bits, so nothing gets rounded. Whole turns don't matter, so the
+  // columns that only hold those are left out.
+  func spins(x : Float) : (Int, Float, Float) {
+    let lot = 16777216.0;
+    let bit24 = 1.0 / lot;
+    var z = Float.abs x;
+    var at = 0;
+    while (z >= lot) { z := z * bit24; at += 1 };
+    let a = Float.floor z;
+    z := (z - a) * lot;
+    let b = Float.floor z;
+    z := (z - b) * lot;
+    let c = Float.floor z;
+    let d = (z - c) * lot;
+    func part(i : Int) : Float { if (i < 0) 0.0 else slices[Int.abs i] };
+    func column(s : Int) : Float { a * part s + b * part(s - 1) + c * part(s - 2) + d * part(s - 3) };
+    var over = 0.0;
+    var scale = bit24 * bit24 * bit24 * bit24 * bit24 * bit24 * bit24;
+    let rest = VarArray.repeat<Float>(0.0, 7);
+    var i : Int = 6;
+    while (i >= 0) {
+      let n = column(at + i) + over;
+      over := Float.floor(n * bit24);
+      rest[Int.abs i] := (n - over * lot) * scale;
+      scale := scale * lot;
+      i -= 1;
+    };
+    var n = (column(at - 1) + over) % 4.0;
+    if (rest[0] >= 0.5) { n += 1.0; rest[0] -= 1.0 };
+    // What's left of a quarter turn, as hi + lo, and that times pi / 2.
+    var hi = 0.0;
+    i := 6;
+    while (i >= 0) { hi += rest[Int.abs i]; i -= 1 };
+    var lo = rest[0] - hi;
+    for (j in rest.keys()) if (j > 0) lo += rest[j];
+    let p = hi * 1.5707963267948966;
+    let s = hi * 134217729.0;
+    let h = s - (s - hi);
+    let l = hi - h;
+    let q = ((h * 1.5707963407039642 - p) + h * (-1.3909067675399456e-08) + l * 1.5707963407039642) + l * (-1.3909067675399456e-08);
+    let r = q + hi * 6.123233995736766e-17 + lo * 1.5707963267948966;
+    let y = p + r;
+    let y1 = r - (y - p);
+    if (x < 0.0) (-(Float.toInt n), -y, -y1) else (Float.toInt n, y, y1);
+  };
   // x as a number of quarter turns, plus what's left as two parts.
-  func turn(given : Float) : (Int, Float, Float) {
-    let x = if (given > 1.0e6 or given < -1.0e6) given % 6.283185307179586 else given;
+  func turn(x : Float) : (Int, Float, Float) {
+    if (x > 1.0e6 or x < -1.0e6) return spins x;
     let n = Float.floor(x * 0.6366197723675814 + 0.5);
     let a = x - n * 1.5707963267341256;
     let b = n * 6.077100506303966e-11;

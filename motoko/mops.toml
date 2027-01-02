@@ -1,6 +1,6 @@
 [package]
 name = "jbbj"
-version = "0.18.0"
+version = "0.20.0"
 description = "JBBJabber, a small language, in Motoko"
 license = "MIT"
 
