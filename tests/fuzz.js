@@ -101,7 +101,7 @@ function typed() {
     Array.from({ length: 3 }, () => `degen jb shill t(${args()}) bj cooked e jb shill e bj\n`).join('') + grid;
 }
 
-function program() {
+let program = function () {
   // Half of them use bytes where the others use wholes.
   const swap = rnd(2) ? (s) => s.replaceAll('wholes', 'bytes') : (s) => s;
   return swap('fork "mod" as m\nmint P(x, y = 2)\nallin a = 1\nallin b = [1, 2.5, "s"]\nallin c = P(4)\nallin w = wholes([3, 1, 2])\nallin d = decimals([2, 0.5])\n' +
@@ -111,7 +111,20 @@ function program() {
     // Most statements are caught, so one error doesn't end the program.
     Array.from({ length: 4 + rnd(8) }, () => (rnd(5) ? `degen jb\n${stmt(3, false, false)}\nbj cooked e jb\nshill e\nbj` : stmt(1, false, false))).join('\n'));
 }
-module.exports = { program, MODULE, start: (n) => { seed = n; } };
+// The same, with a name made up at the end for every one that's missing. Then it runs, and
+// stops at the ones it uses too early. Without this most programs wouldn't start.
+const raw = program;
+program = () => {
+  let code = raw();
+  for (const made = new Set(); made.size < 40;) {
+    const { error } = start(code, { modules: { mod: MODULE }, liquidity: 1 }), name = error && /'(\w+)'(?: was never real|, you never went)/.exec(error);
+    if (!name || made.has(name[1])) break;
+    made.add(name[1]);
+    code += `\nallin ${name[1]} = ${made.size}`;
+  }
+  return code;
+};
+module.exports = { program: () => program(), MODULE, start: (n) => { seed = n; } };
 
 if (require.main === module) {
   const count = Number(process.argv[2]) || 20000;

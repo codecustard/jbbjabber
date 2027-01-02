@@ -183,7 +183,8 @@ const REF = [
     ['coin.x', 'Reads a field, or a bag key.'],
     ['coinflip(1, 6)', 'A random whole number from 1 to 6.'],
     ['seed(42)', 'From here on, coinflip gives the same numbers every time. Good for daily levels.'],
-    ['floor round abs min max', 'Rounding and comparing.'],
+    ['floor round abs min max', 'Rounding and comparing. min(xs) and max(xs) work on a list too.'],
+    ['sum(xs), all(xs), any(xs)', 'Adds up a list. All, or any, of a list of bullish and bearish.'],
     ['random(0.0, 1.0)', 'A random decimal.'],
     ['map(xs, f), filter(xs, f)', 'A new list: each item put through f, or only the ones f says bullish to.'],
     ['sin cos sqrt', 'For circles, waves and distances.'],
@@ -249,8 +250,9 @@ let src = {}, edits = {};
 const codeOf = () => edits[game] ?? src[game];
 const status = (text) => { $('stat').textContent = text; };
 function report(r) {
-  if (!r.output && !r.error) return;
-  $('log').innerHTML = esc(r.output) + (r.error ? `${r.output ? '\n' : ''}<b>${esc(r.error)}</b>${r.trail.length ? '\n' + esc(jbbj.showTrail(r.trail)) : ''}` : '');
+  const careful = r.warnings && r.warnings.length ? jbbj.warned(r.warnings).join('\n') + '\n' : '';
+  if (!r.output && !r.error && !careful) return;
+  $('log').innerHTML = esc(careful + r.output) + (r.error ? `${r.output ? '\n' : ''}<b>${esc(r.error)}</b>${r.trail.length ? '\n' + esc(jbbj.showTrail(r.trail)) : ''}` : '');
   if (r.error) { if (typeof r.line === 'number') paint(r.line); }
 }
 // If the page isn't allowed to make code, games still run, just slower.
@@ -338,7 +340,7 @@ for (const b of $('pads').querySelectorAll('button')) {
 // ---- editor ----
 
 const area = $('code'), TABS = ['game', 'jbbjodot', 'render', 'jbbjtorch', 'jbbj3d', 'jbbjclay'];
-const BUILT = new Set(['bytes', 'every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', 'volume', 'set_volume', 'muted', 'mute', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
+const BUILT = new Set(['bytes', 'every_frame', 'draw_frame', 'sound', 'hum', 'show_button', 'screen', 'shade', 'key', 'pressed', 'pointer', 'beep', 'give', 'give_model', 'draw_meshes', 'shades_of', 'save', 'load', 'volume', 'set_volume', 'muted', 'mute', ...'after random map filter exp log atan2 camera where button tapped level walk spots draw_level follow sparks draw_sparks tile_at is_solid sort sort_by reverse copy fixed same paint under rgb red green blue wholes decimals clear rect circle line text pixels opacity ink fill px sprite pixel_sprite move draw touching stay_in survivors timer sin cos sqrt floor round abs min max sum all any coinflip input cycles type str num len push pop chars join slice upper lower split find ord chr bag has dump keys'.split(' ')]);
 function paint(err) {
   $('paint').innerHTML = area.value.split('\n').map((l, i) => `<div${i + 1 === err && view === 'game' ? ' class="err"' : ''}>${l.replace(/\bnfa\b.*|"(?:[^"\\]|\\.)*"?|\w+|[^\w"]+/g, (t) => {
     const c = /^nfa\b/.test(t) ? 'c' : t[0] === '"' ? 's' : /^\d/.test(t) ? 'n' : jbbj.KEYWORDS.has(t) ? 'k' : BUILT.has(t) ? 'b' : '';

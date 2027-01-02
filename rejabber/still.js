@@ -15,7 +15,7 @@ const words = (s) => esc(s).replace(/\r/g, '&#13;').replace(/\0/g, '\ufffd');
 
 // library: the modules that come with it, so an error names your line and not one in there.
 // Gives { body, css, title }, or throws an error with line and trail, like make.js does.
-function draw(code, modules, library) {
+function draw(code, modules, library, warn) {
   const nodes = new Map(), classes = new Map(), css = [...CSS], made = new WeakMap();
   const fail = (error, line = null, trail = []) => { throw Object.assign(new Error(error), { line, trail }); };
   let title = '', started = false;
@@ -61,6 +61,7 @@ function draw(code, modules, library) {
     },
   });
   if (r.error) fail(r.error, r.line, r.trail);
+  if (warn) warn(jbbj.warned(r.warnings));
   if (!started) fail("rugged: this program doesn't make a page");
 
   // Some things can't be written down inside each other: a browser would read them as side by side.
@@ -80,7 +81,7 @@ function draw(code, modules, library) {
 
 // hash: gives the SHA-256 of some text, in base64.
 function still(code, modules, about, library, hash) {
-  const { body, css, title } = draw(code, { ...library, ...modules }, library);
+  const { body, css, title } = draw(code, { ...library, ...modules }, library, about.warn);
   const policy = `default-src 'none'; script-src 'none'; style-src 'sha256-${hash(css)}'; img-src data:; base-uri 'none'; form-action 'none'`;
   return `${head({ ...about, title: title || about.title }, policy, css)}
 <body>

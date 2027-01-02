@@ -54,6 +54,17 @@ Later, `save("game", game)` keeps it, whole. [`keep/`](keep) has a small game th
 
 If a finished game breaks, the player gets the error and a way back. When something is saved, that's **Carry on from the last save** or **Start over without saves**, in case the save is what breaks it. The old saves stay until the game saves again. To make this work, load at the start and save at good moments, like the end of a night.
 
+## When a turn goes wrong
+
+`jodot.play` never throws. If a turn breaks, `tick` gives back the error, and the rest of that turn doesn't happen. The pages here stop and show it. A page that runs `jodot.play` with a loop of its own has to do that too, or the game goes on with half its rules missing:
+
+```js
+const r = run.tick(input);
+if (r.error) { stopped = true; document.body.append(`${r.error}`); return; }
+```
+
+With `game` from the next part, this is done for you.
+
 ## The game as one file
 
 `yap page game.jbbj` makes `game.html`, with only the game on it: no editor, nothing to install, about 280 KB. It opens straight from a folder, and works with a keyboard, a mouse or a finger. On a phone it shows buttons for the keys your game asks about.

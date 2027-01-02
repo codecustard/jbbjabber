@@ -23,7 +23,7 @@ function check() {
   test('what it shills', runTests('shill 1\ncheck("a", 1, 1)\nshill 2', {}).output, '1\n2');
   test('the path to an error, without ours', runTests('jb f() 1 // 0 bj\njb g() f() bj\ng()', {}).trail, [{ name: 'f', line: 2 }, { name: 'g', line: 3 }]);
 
-  const GAME = `mint P(x, say = rekt)\nallin n = 0\nallin downs = 0\nallin me = P(1.0, jb () cashout 1 bj)\nallin best = load("best")\nallin luck = coinflip(1, 1000000)\nallin at = rekt\nallin few = wholes([1, 2])\nallin drew = 0\ndraw_frame(jb () clear("red"); ape n == 50 jb nope() bj bj)
+  const GAME = `mint P(x, say = rekt)\nallin n = 0\nallin downs = 0\nallin me = P(1.0, jb () cashout 1 bj)\nallin best = load("best")\nallin luck = coinflip(1, 1000000)\nallin at = rekt\nallin few = wholes([1, 2])\nallin drew = 0\ndraw_frame(jb () clear("red"); ape n == 50 jb 1 // 0 bj bj)
 every_frame(jb (dt)
   rotate n += 1
   ape key("right") jb rotate me.x += 1 bj
@@ -37,7 +37,7 @@ bj)`, modules = { game: GAME };
   all('a save that is forgotten', 'allin g = play("f", 1, {"a": [1]})\ncheck("a", g.saved("a"), [1])\ng.run()\ncheck("b", g.saved("a"), rekt)\nplay("f", 1, {"a": play})', [2, [], "rugged: a game can't have saved a jb (line 5)"], { f: 'every_frame(jb (dt) save("a", rekt) bj)' });
   all('what it sees is a copy', 'allin g = play("game")\nallin few = g.see("few")\nrotate few[0] = 9\nallin me = g.see("me")\nrotate me.x = 9\ncheck("a", [g.see("few"), g.see("me").x, g.see("me").say], [wholes([1, 2]), 1, rekt])', [1, [], null], modules);
   all('two at once, seeds and saves', 'allin a = play("game")\nallin b = play("game.jbbj", 1, {"best": 7})\nallin c = play("game", 2)\na.run(3)\ncheck("a", [a.see("n"), b.see("n")], [3, 0])\ncheck("b", [a.see("best"), b.see("best")], [rekt, 7])\ncheck("c", a.see("luck") == b.see("luck") and a.see("luck") != c.see("luck"))', [3, [], null], modules);
-  all('a game that breaks', 'allin g = play("game")\nbreaks("a", jb () g.run(100) bj, "game.jbbj stopped after 40 ticks. rugged: divided by zero (line 17)")\nbreaks("b", jb () g.run(100) bj, "nope")', [2, [], null], modules);
+  all('a game that breaks', 'allin g = play("game")\nbreaks("a", jb () g.run(100) bj, "game.jbbj stopped after 40 ticks. rugged: divided by zero (line 17)")\nbreaks("b", jb () g.run(100) bj, "zero (line 10)")', [2, [], null], modules);
   const says = (call, want) => all(`says: ${want}`, `allin g = play("game")\n${call}`, [0, [], `rugged: ${want} (line 2)`], { ...modules, bad: '1 // 0\nevery_frame(jb (dt) 1 bj)' });
   says('g.see("ns")', "game.jbbj has no 'ns', did you mean 'n'?");
   says('g.run(1, "jump")', `there's no button "jump". There's left, right, up, down, action`);

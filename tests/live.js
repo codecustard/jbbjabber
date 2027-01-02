@@ -60,7 +60,7 @@ const CASES = [
   ['functions: a builtin', 'allin f = floor\njb turn() rotate f = round bj\njb look() cashout f(1.6) bj', 1, 'allin f = floor\njb turn() bj\njb look() cashout f(2.6) bj\njb z() rotate f = floor bj', '3'],
   ['random numbers carry on', 'allin a = coinflip(1, 1000000)\nallin b = 0\njb turn() rotate b = coinflip(1, 1000000) bj\njb look() cashout b bj', 1, 'allin a = coinflip(1, 1000000)\nallin b = 0\njb turn() rotate b = coinflip(1, 1000000) bj\njb look() cashout b bj', '=2'],
   ['code that does not parse leaves the old one going', 'allin x = 1\njb turn() rotate x += 1 bj\njb look() cashout x bj', 2, 'allin x = = 1', { error: 1, shows: '4' }],
-  ['code that breaks at the start, too', 'allin x = 1\njb turn() rotate x += 1 bj\njb look() cashout x bj', 2, 'allin x = 1\nallin y = [1][3]', { error: 2, shows: '4' }],
+  ['code that breaks at the start, too', 'allin x = 1\njb turn() rotate x += 1 bj\njb look() cashout x bj', 2, 'allin x = 1\nallin y = [1][3]\njb turn() bj\njb look() cashout x bj', { error: 2, shows: '4' }],
 ];
 
 function check() {

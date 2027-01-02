@@ -2,7 +2,7 @@
 
 Everything it takes to learn, build, ship and run software, and where each piece stands in JBBJabber. Pick something and build it.
 
-Checked against version 0.17, January 1, 2027.
+Checked against version 0.18, January 1, 2027.
 
 ## How to pick one
 
@@ -33,7 +33,7 @@ Checked against version 0.17, January 1, 2027.
 | L3 | Compiler written in JBBJabber | Self-hosting | Ready | L | See [`self/README.md`](self/README.md) |
 | L4 | Bits and bytes: and, or, xor, shifts, a packed list of bytes | Typed arrays | Have | | In the language. [Guide](bytes/README.md) |
 | L5 | Our own engine, no Node or JavaScript | V8, CPython | Waits: L3 | XL | See [`self/README.md`](self/README.md) |
-| L6 | Type checking before running | TypeScript | Part: hints, and the compiler works out types to be fast | L | Warn about wrong types without running |
+| L6 | Type checking before running | TypeScript | Part: hints, names that don't exist, and the compiler works out types to be fast | L | Warn about wrong types without running |
 | L7 | Waiting without stopping everything | async, promises | Waits: a decision on the design | L | One page on how it should look, before any code |
 | L8 | Calling a function with a list of arguments | spread | Ready | S | ReJabber stops at 6 arguments without it |
 | L9 | A choice that gives a value | ternary | Ready | S | |
@@ -41,8 +41,8 @@ Checked against version 0.17, January 1, 2027.
 | L11 | Exact decimals | BigDecimal | Ready | M | Money that adds up |
 | L12 | Machine code | LLVM | Waits: L5 | XL | |
 | L13 | Compile to other languages | Haxe | Part: JavaScript and WebAssembly | L | C, for functions that only use numbers |
-| L14 | Motoko version | | Have | | `motoko/`. The whole language, 0.13. A change to the rules has to go in both |
-| L15 | Small gaps: a position while looping over a list, `any` and `all`, joining two lists, `\r` in a text | | Ready | S | Found while building hodl |
+| L14 | Motoko version | | Have | | `motoko/`. The whole language, 0.18. A change to the rules has to go in both |
+| L15 | Small gaps: a position while looping over a list, joining two lists, `\r` in a text | | Ready | S | Found while building hodl |
 
 ## T. The developer's desk
 

@@ -36,8 +36,8 @@ check("shill (1 + 2) * -3", "-9", null, [], null);
 check("shill 10 - 3 - 2", "5", null, [], null);
 check("shill 7 % 4", "3", null, [], null);
 check("shill 1 < 2 and not 2 < 1", "bullish", null, [], null);
-check("shill bearish and nope", "bearish", null, [], null);
-check("shill bullish or nope", "bullish", null, [], null);
+check("shill bearish and 1", "bearish", null, [], null);
+check("shill bullish or 1", "bullish", null, [], null);
 check("shill 1 == \"1\"", "bearish", null, [], null);
 
 // strings
@@ -111,7 +111,7 @@ check("degen jb hodl bullish jb bj bj cooked e jb shill \"escaped\" bj", "", ?"o
 check("airdrop x in bullish jb bj", "", ?"rugged: can't airdrop to a bool (line 1)", [], null);
 check("shill {1: 2}", "", ?"rugged: bag key needs a str, got num (line 1)", [], null);
 check("split(\"a\", \"\")", "", ?"rugged: split needs a separator (line 1)", [], null);
-check("shill 1\nshill x", "1", ?"rugged: 'x' was never real (line 2)", [], null);
+check("shill 1\nshill x", "", ?"rugged: 'x' was never real (line 2)", [], null);
 check("rotate x = 1", "", ?"rugged: can't rotate 'x', you never went allin (line 1)", [], null);
 check("shill 1 // 0", "", ?"rugged: divided by zero (line 1)", [], null);
 check("shill [1][1]", "", ?"rugged: index 1 but there's only 1 (line 1)", [], null);
@@ -196,7 +196,7 @@ check("fork \"shapes\"; fork \"other\" as o; shill o.area(1) + area(box(2))", "4
 check("fork \"shapes\"; fork \"shapes\" as s; bump(); shill s.count", "1", null, [("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
 check("fork \"shapes\"; jb area(b) cashout \"mine\" bj; shill area(1)", "mine", null, [("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
 check("fork \"shapes\"; shill count; allin count = 50; shill count; bump(); shill count", "0\n50\n50", null, [("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
-check("fork \"mid\"; shill twice(4); shill area", "16", ?"rugged: 'area' was never real (line 1)", [("mid", "fork \"shapes\" as s\nlaunch jb twice(w) cashout s.area(s.box(w)) * 2 bj"), ("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
+check("fork \"mid\"; shill twice(4); shill area", "", ?"rugged: 'area' was never real (line 1)", [("mid", "fork \"shapes\" as s\nlaunch jb twice(w) cashout s.area(s.box(w)) * 2 bj"), ("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
 check("fork \"loopa\"", "", ?"rugged: loopa forks loopb forks loopa, in a circle (line 1 of loopb)", [("loopa", "fork \"loopb\"\nlaunch allin x = 1"), ("loopb", "fork \"loopa\"\nlaunch allin y = 1")], null);
 check("fork \"nope\"", "", ?"rugged: nothing called \"nope\" to fork (line 1)", [], null);
 check("shill 1; fork \"nope\"", "", ?"rugged: nothing called \"nope\" to fork (line 1)", [], null);
@@ -218,7 +218,7 @@ check("fork \"bad\"", "", ?"bad tokenomics: expected a name, got end of line (li
 check("fork \"bad2\"", "", ?"bad tokenomics: string never closed (line 1 of bad2)", [("bad2", "shill \"oops")], null);
 check("fork \"boom\"\nshill 1\nf(3)", "1", ?"rugged: divided by zero (line 2 of boom, from your line 3)", [("boom", "launch jb f(x)\n  cashout x / 0\nbj")], ?[("f", "3")]);
 check("fork \"boom\" as b\ndegen jb b.f(3) bj cooked e jb shill e bj", "rugged: divided by zero (line 2 of boom)", null, [("boom", "launch jb f(x)\n  cashout x / 0\nbj")], null);
-check("fork \"atload\"", "", ?"rugged: 'nope' was never real (line 1 of atload, from your line 1)", [("atload", "allin x = nope")], ?[("fork atload", "1")]);
+check("fork \"atload\"", "", ?"rugged: 'nope' was never real (line 1 of atload)", [("atload", "allin x = nope")], null);
 check("fork \"early\" as e; shill e.z", "", ?"rugged: early hasn't launched 'z' yet (line 1)", [("early", "cashout 1\nlaunch allin z = 5")], null);
 check("fork \"early\"; shill z", "", ?"rugged: 'z' was never real (line 1)", [("early", "cashout 1\nlaunch allin z = 5")], null);
 
@@ -228,7 +228,7 @@ check("allin s = {\"area\": 1}; shill s.area; jb f(s) cashout s.area bj; shill f
 // modules
 check("fork \"shapes\" as s; jb f(s) cashout s.area bj; shill f({\"area\": 9})", "9", null, [("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
 check("fork \"shapes\" as s; allin g = s; shill g.count; shill g[\"count\"]; shill g.nope", "0\n0", ?"rugged: shapes didn't launch 'nope' (line 1)", [("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
-check("shill s.x; fork \"shapes\" as s", "", ?"rugged: 's' was never real (line 1)", [("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
+check("shill s.area; fork \"shapes\" as s", "", ?"rugged: 's' was never real (line 1)", [("shapes", "mint Box(w, h = 2)\nlaunch jb area(b) cashout b.w * b.h bj\nlaunch jb box(w) cashout Box(w) bj\nallin secret = 7\nlaunch allin count = 0\nlaunch jb bump() rotate count += 1 bj")], null);
 
 // mint
 check("mint P(x); allin p = rekt; shill p.x", "", ?"rugged: can't get 'x' from a rekt (line 1)", [], null);
@@ -484,6 +484,67 @@ check("jb f(n: whole): bytes allin b = bytes(n); airdrop i in n jb rotate b[i] =
 check("mint P(b: bytes)\nshill P(bytes(1))\nshill P([1])", "P{b: [0]}", ?"rugged: P needs b to be a bytes list, got list (line 3)", [], null);
 check("shill bytes(1).x", "", ?"rugged: index needs a num, got str (line 1)", [], null);
 check("allin b: bytez = 1", "", ?"rugged: there's no type called 'bytez', did you mean 'bytes'? (line 1)", [], null);
+
+// names
+check("shill 1\njb hit(l)\n  cashout summ(l)\nbj", "", ?"rugged: 'summ' was never real, did you mean 'sum'? (line 3)", [], null);
+check("shill 1; shill sun([1])", "", ?"rugged: 'sun' was never real, did you mean 'sin' or 'sum'? (line 1)", [], null);
+check("allin score = 1\njb f() rotate scor = 2 bj", "", ?"rugged: can't rotate 'scor', you never went allin, did you mean 'score'? (line 2)", [], null);
+check("jb f() rotate zzz = 2 bj", "", ?"rugged: can't rotate 'zzz', you never went allin (line 1)", [], null);
+check("shill 1; ape bearish jb allin money = 1; shill mony bj", "", ?"rugged: 'mony' was never real, did you mean 'money'? (line 1)", [], null);
+check("jb f(speed, by = sped) cashout by bj", "", ?"rugged: 'sped' was never real, did you mean 'speed' or 'seed'? (line 1)", [], null);
+check("ape bullish jb allin inner = 1 bj; shill inner", "", ?"rugged: 'inner' was never real (line 1)", [], null);
+check("fork \"m\" as m; jb f() cashout m.bo bj", "", ?"rugged: m didn't launch 'bo', did you mean 'box'? (line 1)", [("m", "launch jb box() cashout 1 bj")], null);
+check("fork \"m\"; shill 1", "", ?"rugged: 'nope' was never real (line 2 of m)", [("m", "launch jb box()\n  cashout nope bj")], null);
+check("degen jb shill 1; shill nope bj cooked e jb shill e bj", "1\nrugged: 'nope' was never real (line 1)", null, [], null);
+check("degen jb allin f = jb () rotate nope = 1 bj; f() bj cooked e jb shill e bj", "rugged: can't rotate 'nope', you never went allin (line 1)", null, [], null);
+check("degen jb 1 // 0 bj cooked e jb shill ee bj", "", ?"rugged: 'ee' was never real (line 1)", [], null);
+check("shill 1; degen jb 1 bj cooked e jb shill gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; degen jb 1 bj cooked e jb 1 bj; shill gone", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() shill {\"a\": gone} bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() shill {gone: 1} bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() dyor bullish, gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() hodl gone jb 1 bj bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() hodl bearish jb gone bj bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() airdrop i in gone jb 1 bj bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() airdrop i in 2 jb gone bj bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() cashout not gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() cashout -gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() cashout jb () gone bj bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() cashout len(gone) bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() allin xs = [1]; rotate xs[gone] = 1 bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() allin xs = [1]; rotate xs[0] = gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() cashout [1, gone] bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() cashout 1 + gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() cashout gone and bullish bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() ape bullish jb 1 bj fade jb gone bj bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() jb g(x) cashout g(x) bj; cashout gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() mint P(x = gone) bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("shill 1; jb f() allin gone2 = gone bj", "", ?"rugged: 'gone' was never real (line 1)", [], null);
+check("fork \"m\"; degen jb rotate half = 1 bj cooked e jb shill e bj; jb f() jb mine() cashout mine bj; mint P(x); cashout [mine, P, half] bj; shill len(f())", "rugged: 'half' belongs to m, so you can't rotate it (line 1)\n3", null, [("m", "launch allin half = 0.5")], null);
+check("fork \"m\"; jb f() rotate half = 1 bj; shill 2", "2", null, [("m", "launch allin half = 0.5")], null);
+check("allin hit = 1; allin hitts = 2; shill hitt", "", ?"rugged: 'hitt' was never real, did you mean 'hit' or 'hitts'? (line 1)", [], null);
+check("allin hita = 1; allin hitb = 1; allin hitc = 1; allin hitd = 1; shill hitt", "", ?"rugged: 'hitt' was never real, did you mean 'hita', 'hitb' or 'hitc'? (line 1)", [], null);
+check("allin money = 1; jb f(money) cashout mony bj", "", ?"rugged: 'mony' was never real, did you mean 'money'? (line 1)", [], null);
+check("allin xs = wholes(100000); shill sum(xs)", "", ?"out of liquidity (line 1)", [], null);
+check("shill 1; jb f() cashout key(\"left\") bj", "1", null, [], null);
+check("shill key(\"left\")", "", ?"rugged: 'key' was never real (line 1)", [], null);
+check("jb later() cashout soon bj; allin soon = 3; shill later()", "3", null, [], null);
+check("shill [sum([1, 2]), sum([1, 2.5]), sum([]), sum(wholes([4, 5])), sum(decimals([1, 2])), sum(decimals(0)), sum([9007199254740991, 1])]", "[3, 3.5, 0, 9, 3.0, 0.0, 9007199254740992]", null, [], null);
+check("shill sum([1, \"a\"])", "", ?"rugged: sum needs a num, got str (line 1)", [], null);
+check("shill sum(5)", "", ?"rugged: sum needs a list, got num (line 1)", [], null);
+check("shill [min([3, 1, 2]), max([3, 1.5]), min([2.0]), max(bytes([1, 9])), min([1, 1.0]), max([1, 1.0]), min(4, 2)]", "[1, 3, 2.0, 9, 1, 1, 2]", null, [], null);
+check("shill max([])", "", ?"rugged: max needs something in the list (line 1)", [], null);
+check("shill min([1, \"a\"])", "", ?"rugged: min needs a num, got str (line 1)", [], null);
+check("shill min(\"a\")", "", ?"rugged: min needs a list, got str (line 1)", [], null);
+check("shill min(1, 2, 3)", "", ?"rugged: min takes 1 to 2 args, got 3 (line 1)", [], null);
+check("shill min()", "", ?"rugged: min takes 1 to 2 args, got 0 (line 1)", [], null);
+check("shill [all([]), any([]), all([bullish, bullish]), all([bullish, bearish]), any([bearish, bullish]), any([bearish])]", "[bullish, bearish, bullish, bearish, bullish, bearish]", null, [], null);
+check("shill any([1])", "", ?"rugged: any needs bullish or bearish, got num (line 1)", [], null);
+check("shill all({\"a\": 1})", "", ?"rugged: all needs a list, got bag (line 1)", [], null);
+check("jb sum(x) cashout 9 bj; shill sum([1, 2]); allin any = 4; shill any", "9\n4", null, [], null);
+check("shill sum([1]); jb sum(x) cashout 9 bj", "", ?"rugged: 'sum' was never real (line 1)", [], null);
+check("fork \"m\"; jb sum(x) cashout 9 bj; shill [add([1, 2]), sum([1, 2])]", "[3, 9]", null, [("m", "launch jb add(x) cashout sum(x) bj")], null);
+check("fork \"m\"; shill [all(1), sum([1])]", "[7, 1]", null, [("m", "launch jb all(x) cashout 7 bj")], null);
 
 Debug.print(debug_show count # " tests passed, " # debug_show failed # " failed.");
 if (failed > 0) Runtime.trap("not wagmi");

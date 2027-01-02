@@ -465,7 +465,8 @@ module {
       switch (findLocal(env, name)) { case (?s) return ?s.v; case null {} };
       switch (global(file, name)) { case (?g) return ?g.v; case null {} };
       for (m in List.values(file.direct)) if (Check.has(m.launched, name)) switch (global(m, name)) { case (?g) return ?g.v; case null {} };
-      let ?n = Map.get(natives, Text.compare, name) else return rug("'" # name # "' was never real", line);
+      let hidden = Check.late name and (Check.has(file.own, name) or List.any<Ast.File>(file.direct, func m = Check.has(m.launched, name)));
+      let ?n = if hidden null else Map.get(natives, Text.compare, name) else return rug("'" # name # "' was never real", line);
       switch (file.rights) {
         case (?r) if (isHost name and not Check.has(r, name)) return rug(file.name # " isn't trusted with " # name, line);
         case null {};
@@ -600,7 +601,7 @@ module {
         );
       };
       switch f {
-        case (#native n) do ? { arity(n.name, n.arity, n.arity)!; n.run(args, line)! };
+        case (#native n) do ? { arity(n.name, if (n.name == "min" or n.name == "max") 1 else n.arity, n.arity)!; n.run(args, line)! };
         case (#jb { def; env; file }) {
           switch (arity(def.name, def.least, def.params.size())) { case null return null; case _ {} };
           if (List.size calls >= maxCalls) return fail("overleveraged: too much recursion", line);
@@ -856,7 +857,9 @@ module {
 
     // ---- builtins ----
 
+    let builtins = List.empty<Text>(); // in the order they're made, for suggestions
     func native(name : Text, arity : Nat, run : ([Value], Line) -> ?Value) {
+      if (not Map.containsKey(natives, Text.compare, name)) List.add(builtins, name);
       Map.add(natives, Text.compare, name, { name; arity; run });
     };
     let inputValue = text input;
@@ -1187,16 +1190,46 @@ module {
     whole("floor", func x = Numbers.toInt(Float.floor x));
     whole("round", Numbers.round);
     native("abs", 1, func(a, l) = do ? { switch (asNum(a[0], "abs", l)!) { case (#num n) #num(Int.abs n); case (#dec x) #dec(Float.abs x); case v v } });
+    // Everything in a list, packed or not.
+    func numbers(name : Text, v : Value, l : Line) : ?[Value] {
+      do ? {
+        switch v {
+          case (#list { xs }) { charge(List.size xs, l)!; List.toArray xs };
+          case (#wholes { a }) { charge(a.size(), l)!; Array.tabulate<Value>(a.size(), func i = #num(a[i])) };
+          case (#bytes { a }) { charge(a.size(), l)!; Array.tabulate<Value>(a.size(), func i = #num(Nat8.toNat(a[i]))) };
+          case (#decimals { a }) { charge(a.size(), l)!; Array.tabulate<Value>(a.size(), func i = #dec(a[i])) };
+          case _ rug<[Value]>(name # " needs a list, got " # typeOf v, l)!;
+        };
+      };
+    };
     // -0.0 is below 0.0 here, though they count as equal.
     func pick(name : Text, other : Order.Order, both : (Float, Float) -> Float) {
+      func two(p : Value, q : Value, l : Line) : ?Value {
+        do ? {
+          let x = asNum(p, name, l)!;
+          let y = asNum(q, name, l)!;
+          if (compare(x, y) == other) y else switch (x, y) { case (#dec p, #dec q) #dec(both(p, q)); case _ x };
+        };
+      };
       native(name, 2, func(a, l) = do ? {
-        let x = asNum(a[0], name, l)!;
-        let y = asNum(a[1], name, l)!;
-        if (compare(x, y) == other) y else switch (x, y) { case (#dec p, #dec q) #dec(both(p, q)); case _ x };
+        if (a.size() == 2) return two(a[0], a[1], l);
+        let xs = numbers(name, a[0], l)!;
+        if (xs.size() == 0) return rug(name # " needs something in the list", l);
+        var best = asNum(xs[0], name, l)!;
+        for (i in xs.keys()) if (i > 0) best := two(best, xs[i], l)!;
+        best;
       });
     };
     pick("min", #greater, Float.min);
     pick("max", #less, Float.max);
+    native("sum", 1, func(a, l) = do ? {
+      let xs = numbers("sum", a[0], l)!;
+      var total : Value = switch (a[0]) { case (#decimals _) #dec 0.0; case _ #num 0 };
+      for (x in xs.values()) total := binary(#add, total, asNum(x, "sum", l)!, l)!;
+      total;
+    });
+    native("all", 1, func(a, l) = do ? { for (x in numbers("all", a[0], l)!.values()) if (not asBool(x, "all", l)!) return ?#bool false; #bool true });
+    native("any", 1, func(a, l) = do ? { for (x in numbers("any", a[0], l)!.values()) if (asBool(x, "any", l)!) return ?#bool true; #bool false });
 
     // Packed lists: a fixed length, numbers only. From a length, or from a list.
     func packed(name : Text, zeros : Nat -> Value, from : [Value] -> ?(Value)) {
@@ -1266,13 +1299,13 @@ module {
     for ((name, by) in [("red", 65_536.0), ("green", 256.0), ("blue", 1.0)].values()) {
       native(name, 1, func(a, l) = do ? { #dec(Float.floor(Numbers.fromInt(asWhole(a[0], name, l)!) / by) % 256.0 / 255.0) });
     };
-    for (n in host.natives.values()) Map.add(natives, Text.compare, n.name, n);
+    for (n in host.natives.values()) { if (not Map.containsKey(natives, Text.compare, n.name)) List.add(builtins, n.name); Map.add(natives, Text.compare, n.name, n) };
 
     // ---- go ----
 
     let hosts = Array.map<Ast.Native, Text>(host.natives, func n = n.name);
     let arities = func(n : Text) : ?Nat = switch (Map.get(natives, Text.compare, n)) { case (?n) ?n.arity; case null null };
-    let main = switch (Check.check(prog, host.modules, hosts, arities, ids)) {
+    let main = switch (Check.check(prog, host.modules, hosts, arities, List.toArray builtins, ids)) {
       case (#ok f) f;
       case (#err e) return { output = ""; error = ?e; trail = []; steps = 0 };
     };

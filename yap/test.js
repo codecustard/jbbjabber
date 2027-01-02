@@ -17,9 +17,9 @@ function plain(v, seen = new Map()) {
 }
 
 // Runs one file of tests. modules: the files next to it. Gives { passed, failed, output, error,
-// trail }. failed: [{ name, line, got, want }]. error: it stopped before the end.
+// trail, warnings }. failed: [{ name, line, got, want }]. error: it stopped before the end.
 function runTests(code, modules) {
-  const all = { ...LIBRARY, ...modules, [OURS]: read('yap/tests.jbbj') }, games = [], failed = [];
+  const all = { ...LIBRARY, ...modules, [OURS]: read('yap/tests.jbbj') }, games = [], failed = [], warnings = new Set();
   let passed = 0;
   const broke = (g, r, l, c) => c.rug(`${g.name} stopped after ${g.game.ticks} ticks. ${r.error}`, l);
   const keysOf = (keys, l, c) => {
@@ -43,6 +43,7 @@ function runTests(code, modules) {
         save: (k, v) => { if (!g.works) return false; if (v === null) kept.delete(k); else kept.set(k, v); return true; },
         level: (next) => { if (next) g.sound = next; return g.sound; },
       } });
+      for (const w of g.game.first.warnings) warnings.add(`in ${g.name}, ${jbbj.warned([w])[0]}`);
       g.saved = (k) => unpack(kept.get(k), decimal);
       if (g.game.first.error) c.rug(`${g.name} doesn't start. ${g.game.first.error}`, l);
       return games.push(g) - 1;
@@ -76,6 +77,8 @@ function runTests(code, modules) {
   // The line is the one in the test that asked, not the one in tests.jbbj.
   for (const k in natives) { const [n, f] = natives[k]; natives[k] = [n, (args, l, c) => f(args, c.lines()[0] ?? l, c)]; }
   const r = jbbj.start(code, { natives, modules: all, prelude: OURS, compiler, liquidity: 1e9, seed: 1 });
-  return { passed, failed, output: r.output, error: r.error, trail: r.trail.filter((t) => !/ of yap tests$/.test(t.line)) };
+  // A test that forks part of a game can have names in it that only the game has.
+  for (const w of jbbj.warned(r.warnings.filter((x) => !x.elsewhere))) warnings.add(w);
+  return { passed, failed, warnings: [...warnings], output: r.output, error: r.error, trail: r.trail.filter((t) => !/ of yap tests$/.test(t.line)) };
 }
 module.exports = { runTests };

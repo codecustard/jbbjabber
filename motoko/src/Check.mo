@@ -28,14 +28,17 @@ module {
   };
 
   /// ", did you mean 'x'?" if a known name is a small typo away.
-  public func suggest(name : Text, known : [Text]) : Text {
+  public func suggest(name : Text, known : [Text]) : Text { near(name, known, Nat.min(3, name.size()), 1) };
+  /// The same, when it has to be fewer than `close` typos away. Equally near ones are all
+  /// named, up to `most`.
+  func near(name : Text, known : [Text], close : Nat, most : Nat) : Text {
     let a = Text.toArray name;
-    var best : ?Text = null;
-    var least = Nat.min(3, a.size());
+    let best = List.empty<Text>();
+    var least = close;
     for (k in known.values()) {
       let b = Text.toArray k;
       let gap = Int.abs(a.size() - b.size() : Int);
-      if (gap < least) {
+      if (gap < least or gap == least and most > 1 and not List.isEmpty best) {
         var row : [var Nat] = [var];
         row := vary(b.size() + 1);
         for (i in a.keys()) {
@@ -44,10 +47,14 @@ module {
           for (j in b.keys()) next[j + 1] := Nat.min(row[j] + (if (a[i] == b[j]) 0 else 1), Nat.min(row[j + 1], next[j]) + 1);
           row := next;
         };
-        if (row[b.size()] < least) { least := row[b.size()]; best := ?k };
+        let typos = row[b.size()];
+        if (typos < least) { least := typos; List.clear best; List.add(best, k) }
+        else if (typos == least and not List.isEmpty best and List.size best < most and List.find<Text>(best, func x = x == k) == null) List.add(best, k);
       };
     };
-    switch best { case null ""; case (?k) ", did you mean '" # k # "'?" };
+    var said = "";
+    for ((i, k) in List.enumerate best) said #= (if (i == 0) ", did you mean '" else if (i + 1 == List.size best) " or '" else ", '") # k # "'";
+    if (said == "") said else said # "?";
   };
   func vary(n : Nat) : [var Nat] { List.toVarArray(List.tabulate<Nat>(n, func i = i)) };
 
@@ -55,11 +62,14 @@ module {
   func isDef(st : Stmt) : Bool { switch (st.s) { case (#allin _) false; case _ true } };
 
   public func has(s : Set.Set<Text>, x : Text) : Bool { Set.contains(s, Text.compare, x) };
+  /// Builtins newer than programs that made their own. In a file with one of those, they
+  /// don't exist.
+  public func late(name : Text) : Bool { switch name { case ("sum" or "all" or "any") true; case _ false } };
   func add(s : Set.Set<Text>, x : Text) { Set.add(s, Text.compare, x) };
 
   /// ast: the main program. modules: what `fork "name"` can find. hosts: the names of the
   /// builtins that come from wherever this runs.
-  public func check(ast : [Stmt], modules : [(Text, Text)], hosts : [Text], isNative : Text -> ?Nat, ids : { var n : Nat }) : Result {
+  public func check(ast : [Stmt], modules : [(Text, Text)], hosts : [Text], isNative : Text -> ?Nat, builtins : [Text], ids : { var n : Nat }) : Result {
     var error = "";
     func rug<T>(msg : Text, line : Line) : ?T { error := "rugged: " # msg # at line; null };
     let files = List.empty<File>();
@@ -152,6 +162,105 @@ module {
           };
           case _ {};
         };
+      };
+    };
+
+    // ---- names ----
+    //
+    // A name nobody makes, launches or builds in can't turn up later, so using it is an error
+    // wherever it is. Inside degen that error can be caught, and names that only games, web
+    // pages or tests have are often in files they share, so those wait until they're used.
+
+    type Names = ?{ name : Text; next : Names };
+    func spell(f : File) : ?() {
+      var caught = 0;
+      func known(sc : Names, name : Text) : Bool {
+        var s = sc;
+        loop switch s { case null return false; case (?x) { if (x.name == name) return true; s := x.next } };
+      };
+      func mine(name : Text) : Bool { has(f.own, name) or Map.containsKey(f.aliases, Text.compare, name) };
+      func launched(name : Text) : Bool { some(List.find<File>(f.direct, func m = has(m.launched, name))) };
+      func owned(sc : Names, all : List.List<Text>) {
+        var s = sc;
+        label up loop switch s { case null break up; case (?x) { List.add(all, x.name); s := x.next } };
+        for (st in f.ast.values()) switch (nameOf st) { case (?n) List.add(all, n); case null {} };
+      };
+      func close(name : Text, all : List.List<Text>) : Text { near(name, List.toArray all, Nat.min(3, (name.size() + 1) / 2), 3) };
+      func look(x : Expr, sc : Names) : ?() {
+        do ? {
+          switch (x.e) {
+            case (#name n) if (caught == 0 and not known(sc, n) and not mine n and not launched n and isNative n == null and not elsewhere n) {
+              let all = List.empty<Text>();
+              owned(sc, all);
+              for (m in List.values(f.direct)) for (k in List.values(m.launches)) List.add(all, k);
+              for (k in List.values(f.nicknames)) List.add(all, k);
+              for (k in builtins.values()) List.add(all, k);
+              rug("'" # n # "' was never real" # close(n, all), x.line)!;
+            };
+            case (#index(a, i)) {
+              switch (a.e, i.e) {
+                case (#name n, #lit(#str(k, _))) if (caught == 0 and not known(sc, n) and not has(f.own, n)) switch (Map.get(f.aliases, Text.compare, n)) {
+                  case (?m) if (not has(m.launched, k)) rug(m.name # " didn't launch '" # k # "'" # suggest(k, List.toArray(m.launches)), x.line)!;
+                  case null {};
+                };
+                case _ {};
+              };
+              look(a, sc)!;
+              look(i, sc)!;
+            };
+            case (#bin(_, a, b) or #and_(a, b) or #or_(a, b)) { look(a, sc)!; look(b, sc)! };
+            case (#not_ a or #neg a) look(a, sc)!;
+            case (#list xs) for (y in xs.values()) look(y, sc)!;
+            case (#bag kvs) for ((k, v) in kvs.values()) { look(k, sc)!; look(v, sc)! };
+            case (#jb d) body(d, sc)!;
+            case (#call(g, args)) { look(g, sc)!; for (y in args.values()) look(y, sc)! };
+            case (#lit _) {};
+          };
+        };
+      };
+      func body(d : Ast.Def, start : Names) : ?() {
+        var sc = start;
+        do ? {
+          for (i in d.params.keys()) {
+            switch (d.defaults[i]) { case (?x) look(x, sc)!; case null {} };
+            sc := ?{ name = d.params[i]; next = sc };
+          };
+          block(d.body, sc, false)!;
+        };
+      };
+      func block(stmts : [Stmt], start : Names, top : Bool) : ?() {
+        var sc = start;
+        do ? {
+          for (st in stmts.values()) switch (st.s) {
+            case (#expr x or #shill x or #cashout(?x)) look(x, sc)!;
+            case (#dyor(c, m)) { look(c, sc)!; switch m { case (?m) look(m, sc)!; case null {} } };
+            case (#allin a) { look(a.x, sc)!; if (not top) sc := ?{ name = a.name; next = sc } };
+            case (#ape(c, yes, no)) { look(c, sc)!; block(yes, sc, false)!; block(no, sc, false)! };
+            case (#hodl(c, b)) { look(c, sc)!; block(b, sc, false)! };
+            case (#airdrop(name, xs, b)) { look(xs, sc)!; block(b, ?{ name; next = sc }, false)! };
+            case (#degen(b, name, rescue)) { caught += 1; block(b, sc, false)!; caught -= 1; block(rescue, ?{ name; next = sc }, false)! };
+            case (#def d or #mint d) { if (not top) sc := ?{ name = d.name; next = sc }; body(d, sc)! };
+            case (#rotateAt(a, i, _, x)) { look(x, sc)!; look(a, sc)!; look(i, sc)! };
+            case (#rotate(name, _, x)) {
+              look(x, sc)!;
+              if (caught == 0 and not known(sc, name) and not mine name and not launched name) {
+                let all = List.empty<Text>();
+                owned(sc, all);
+                rug("can't rotate '" # name # "', you never went allin" # close(name, all), st.line)!;
+              };
+            };
+            case _ {};
+          };
+        };
+      };
+      block(f.ast, null, true);
+    };
+    func elsewhere(name : Text) : Bool {
+      switch name {
+        case ("every_frame" or "draw_frame" or "after" or "screen" or "shade" or "key" or "pressed" or "pointer" or "beep" or "sound" or "hum" or "give" or "give_model" or "save" or "load" or "volume" or "set_volume" or "muted" or "mute") true;
+        case ("px" or "ink" or "opacity" or "mix" or "paint" or "under" or "camera" or "where" or "fill" or "clear" or "rect" or "circle" or "line" or "pixels" or "text" or "tapped" or "show_button" or "button") true;
+        case ("web" or "clock" or "check" or "near" or "breaks" or "test" or "play") true;
+        case _ false;
       };
     };
 
@@ -462,7 +571,7 @@ module {
           let all = List.empty<File>();
           if (has(file.own, n) or Map.containsKey(file.aliases, Text.compare, n)) List.add(all, file);
           for (f in List.values(file.direct)) if (has(f.launched, n)) List.add(all, f);
-          if (List.size all != 1 or isNative n != null) return null;
+          if (List.size all != 1 or isNative n != null and not late n) return null;
           (List.at(all, 0), n);
         };
         case (#index({ e = #name a }, { e = #lit(#str(k, _)) })) {
@@ -674,6 +783,7 @@ module {
       let main = open("", ast)!;
       trust()!;
       for (f in List.values files) for (st in f.ast.values()) switch (st.s) { case (#def d) if (d.shader) ignore shader(d, f, st.line)!; case _ {} };
+      for (f in List.values files) spell(f)!;
       types()!;
       main;
     };

@@ -29,11 +29,13 @@ function isGame(code, modules, seen = new Set()) {
 }
 
 // The game with the files it forks, without notes. Starts it here first, to find mistakes.
-function ready(code, modules) {
+// warn(lines): told about what could be one.
+function ready(code, modules, warn = null) {
   const all = Object.fromEntries(Object.entries({ ...LIBRARY, ...modules }).map(([k, v]) => [k, slim(v)]));
   code = slim(code);
   const { first } = play({ jbbj, compiler, hot, code, modules: all, seed: 1 });
   if (first.error) throw Object.assign(new Error(first.error), { line: first.line, trail: first.trail });
+  if (warn) warn(jbbj.warned(first.warnings));
   const used = new Set(first.inner.labels.map((l) => l.file)), walk = (name) => { for (const st of jbbj.parse(name === null ? code : all[name])) if (st.s === 'fork' && !used.has(st.name)) { used.add(st.name); walk(st.name); } };
   walk(null);
   walk('render');
@@ -56,7 +58,7 @@ function page(about, start, data) {
 `;
 }
 const html = (code, modules, about) => page(about, `const { name, ...program } = JSON.parse(document.getElementById('program').textContent);
-gamePage({ at: document.getElementById('game'), name }).start(program);`, { name: about.title, ...ready(code, modules) });
+gamePage({ at: document.getElementById('game'), name }).start(program);`, { name: about.title, ...ready(code, modules, about.warn) });
 
 // For yap dev: no game in it yet. The page around it sends one, and new code after that.
 const waiting = () => page({ title: 'Your game' }, `const tell = (x) => parent.postMessage(x, '*');
@@ -78,9 +80,9 @@ tell({ hello: true });`, {});
 const OWN = [...SCRIPTS.slice(0, -1), read('jodot/own.js')].join('\n');
 const script = (js) => asScript(js, 'engine.js');
 const json = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
-function own(text, file, code, modules, title) {
+function own(text, file, code, modules, title, warn) {
   const away = [], policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src data: blob:; base-uri 'none'; form-action 'none'";
-  const first = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">${script(OWN)}<script>window.game = ownPage({ name: ${json(title)}, program: ${json(ready(code, modules))} }).game</script>`;
+  const first = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}">${script(OWN)}<script>window.game = ownPage({ name: ${json(title)}, program: ${json(ready(code, modules, warn))} }).game</script>`;
   const made = inside(text, path.dirname(file), first, (to) => away.push(to));
   if (away.length) throw new Missing(`The page loads ${away[0]} from somewhere else. Save that file next to your page, and use its name instead.`);
   return made;

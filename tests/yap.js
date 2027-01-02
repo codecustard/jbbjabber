@@ -22,6 +22,10 @@ async function check(program) {
   test('run, an error', yap(['run', 'bad.jbbj']), [1, '', 'rugged: divided by zero (line 1)']);
   test('run, no such file', yap(['run', 'nope.jbbj']), [2, '', "rugged: can't read nope.jbbj"]);
   test('run, no name', yap(['run'])[0], 2);
+  fs.writeFileSync(at('maybe.jbbj'), 'shill "gm"\ndegen jb shill soon bj cooked e jb 1 bj\njb f() cashout key("left") bj\n');
+  test('run, a name that could be wrong', yap(['run', 'maybe.jbbj']), [0, 'gm', "careful: 'soon' was never real (line 2)\ncareful: only games have 'key' (line 3)"]);
+  fs.writeFileSync(at('game.jbbj'), 'every_frame(jb (dt) 1 bj)\n');
+  test('run, a game', yap(['run', 'game.jbbj']), [1, '', `game.jbbj is a game. To play it: ${name} dev game.jbbj`]);
 
   test('new', yap(['new', 'todo']), [0, `todo/main.jbbj is ready. Next:\n\n  cd todo\n  ${name} dev`, '']);
   fs.writeFileSync(at('todo/main.jbbj'), fs.readFileSync(at('todo/main.jbbj'), 'utf8') + 'nfa mine\n');

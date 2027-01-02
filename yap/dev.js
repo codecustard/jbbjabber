@@ -50,14 +50,14 @@ async function dev({ file, open, say, load, words, title, mine = null }) {
     const key = JSON.stringify(from);
     if (key === seen) return false;
     seen = key;
-    const t = performance.now();
+    const t = performance.now(), warn = (all) => { for (const w of all) say(w); };
     try {
       if (games.isGame(from.code, from.modules)) {
-        made = JSON.stringify({ name: title, ...games.ready(from.code, from.modules) });
+        made = JSON.stringify({ name: title, ...games.ready(from.code, from.modules, warn) });
         now = { game: ++n, own: now.own, missing: now.missing };
         say(`game updated in ${Math.round(performance.now() - t)} ms`);
       } else {
-        made = html(from.code, from.modules, { title: path.basename(file, '.jbbj') }, STEPS);
+        made = html(from.code, from.modules, { title: path.basename(file, '.jbbj'), warn }, STEPS);
         now = { page: ++n };
         say(`page made in ${Math.round(performance.now() - t)} ms`);
       }

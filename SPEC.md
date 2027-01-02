@@ -162,7 +162,7 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 
 ## Builtins
 
-`type` `str` `fixed` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` `sort` `sort_by` `map` `filter` `reverse` `copy` · `wholes` `decimals` `bytes` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sin` `cos` `sqrt` `exp` `log` `atan2` `coinflip` `random` `seed` · `rgb` `red` `green` `blue`
+`type` `str` `fixed` `num` `len` `input` `cycles` · `chars` `join` `split` `find` `slice` `upper` `lower` `ord` `chr` · `push` `pop` `sort` `sort_by` `map` `filter` `reverse` `copy` · `wholes` `decimals` `bytes` · `bag` `has` `dump` `keys` `same` · `floor` `round` `abs` `min` `max` `sum` `all` `any` `sin` `cos` `sqrt` `exp` `log` `atan2` `coinflip` `random` `seed` · `rgb` `red` `green` `blue`
 
 `rgb(1.0, 0.5, 0.0)` makes a color, a whole number like `16744448`. `red`, `green` and `blue` take one apart again.
 
@@ -174,14 +174,20 @@ Loosest to tightest: `or`, `and`, `not`, then `== != < <= > >=` (no chaining), t
 - `sort_by` sorts by what `f(x)` cashes out, which has to be a number or string. Equal ones keep their order.
 - `copy(x)` copies everything inside too. `slice(xs, 0, len(xs))` copies only the list itself.
 - `find` gives the position in a string or list, or `rekt`.
+- `min` and `max` take two numbers or a list of them, packed or not. An empty list is an error. `sum(xs)` adds up a list, and `sum([])` is `0`.
+- `all(xs)` is bullish if everything in the list is, and `any(xs)` if something is. So `all([])` is bullish and `any([])` is bearish.
+- `sum`, `all` and `any` are new in 0.18. In a file that makes its own, or forks one, only that one exists.
 
 ## Errors
 
 - `bad tokenomics: ...` the code doesn't parse. Nothing runs.
 - `rugged: ...` something went wrong while running.
+- `rugged: 'scor' was never real, did you mean 'score'?` a name nobody made. Nothing runs, wherever in the program it is. The same goes for `rotate` on one, and for `shapes.aera` when shapes didn't launch it.
 - `dyor failed: ...` a check failed.
 - `overleveraged: ...` too much recursion.
 - `out of liquidity` the step limit ran out. `cooked` can't catch it.
+
+Two kinds of missing name only give a warning, and are an error once that line runs: one inside `degen`, because `cooked` can catch it, and one that only games, web pages or tests have, like `key`, because a file can be shared with one of those.
 
 A program always ends in one of these or finishes. It never crashes the host.
 

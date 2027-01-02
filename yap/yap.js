@@ -1,6 +1,6 @@
 // The commands. This is what runs in the download, and `node js/cli.js` runs it too.
 const fs = require('fs'), path = require('path');
-const { start, showTrail } = require('../js/jbbj.js');
+const { start, showTrail, warned } = require('../js/jbbj.js');
 const compiler = require('../js/compile.js');
 const { read } = require('./files.js');
 
@@ -40,18 +40,18 @@ const theMain = (file, name) => {
   return file || MAIN;
 };
 
-function run([file, input = ''], name, say) {
+function run([file, input = ''], name, say, complain) {
   if (!file) throw new Stop(`Which program? Like this: ${name} run hello.jbbj`);
   const { code, modules } = load(file), r = start(code, { input, compiler, modules, liquidity: 1e9 });
   if (r.output) say(r.output);
-  if (!r.error) return;
+  if (!r.error) { for (const w of warned(r.warnings)) complain(w); return; }
   if (/^rugged: (there's no 'web' to trust|nothing called "(rejabber|pieces|dates)" to fork)/.test(r.error)) throw new Stop(`${file} makes a web page. To see it: ${name} dev ${file}`, 1);
   if (/^rugged: '(check|near|breaks|test|play)' was never real/.test(r.error) && /_test\.jbbj$/.test(file)) throw new Stop(`${file} is a test. To run it: ${name} test ${file}`, 1);
   if (/^rugged: '(every_frame|draw_frame)' was never real|^rugged: nothing called "jbbjodot" to fork/.test(r.error)) throw new Stop(`${file} is a game. To play it: ${name} dev ${file}`, 1);
   throw new Stop(words(r.error, r.trail), 1);
 }
 
-function test(files, name, say) {
+function test(files, name, say, complain) {
   const { runTests } = require('./test.js'), all = files.length ? files : fs.readdirSync('.').filter((f) => f.endsWith('_test.jbbj')).sort();
   if (!all.length) throw new Stop(`There are no tests in this folder. To test bank.jbbj, make bank_test.jbbj:\n\n  fork "bank"\n  check("adds", 1 + 1, 2)`);
   const indent = (s) => String(s).split('\n').join('\n          ');
@@ -59,7 +59,8 @@ function test(files, name, say) {
   for (const file of all) {
     const { code, modules } = load(file), r = runTests(code, modules), none = !r.error && !r.passed && !r.failed.length;
     passed += r.passed; failed += r.failed.length + (r.error || none ? 1 : 0);
-    if (r.output || r.error || none || r.failed.length) say(file);
+    if (r.output || r.error || none || r.failed.length || r.warnings.length) say(file);
+    for (const w of r.warnings) complain(`  ${w}`);
     if (r.output) say(r.output);
     for (const f of r.failed) say(`  FAIL  ${f.name} (line ${f.line})\n    got   ${indent(f.got)}\n    want  ${indent(f.want)}`);
     if (r.error) say(`  STOPPED  ${indent(words(r.error, r.trail))}\n    Checks after this didn't run.`);
@@ -82,7 +83,7 @@ function ownPage(args) {
 const readPage = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { throw new Stop(`rugged: can't read ${file}`); } };
 const notGame = (file) => new Stop(`${file} isn't a game, so a page can't draw it. A game has every_frame in it.`);
 
-function page(args, name, say) {
+function page(args, name, say, complain) {
   const mine = ownPage(args);
   const isStill = args.includes('--still'), [given, out] = args.filter((a) => a !== '--still');
   const file = theMain(given, name), to = out || `${file.replace(/\.jbbj$/, '')}.html`, { html, still } = require('../rejabber/html.js');
@@ -92,7 +93,8 @@ function page(args, name, say) {
   if (game && isStill) throw new Stop(`${file} is a game, so it can't be a page that stays still.`);
   if (mine && !game) throw notGame(file);
   let made;
-  try { made = mine ? games.own(readPage(mine), mine, code, modules, titleOf(file)) : game ? games.html(code, modules, { title: titleOf(file) }) : (isStill ? still : html)(code, modules, { title: path.basename(file, '.jbbj') }); } catch (e) {
+  const warn = (all) => { for (const w of all) complain(w); };
+  try { made = mine ? games.own(readPage(mine), mine, code, modules, titleOf(file), warn) : game ? games.html(code, modules, { title: titleOf(file), warn }) : (isStill ? still : html)(code, modules, { title: path.basename(file, '.jbbj'), warn }); } catch (e) {
     if (e instanceof games.Missing) throw new Stop(e.message, 1);
     if (!e.trail) throw e;
     throw new Stop(words(e.message, e.trail), 1);
@@ -124,7 +126,7 @@ async function main(args, name, say = console.log, complain = console.error) {
     if (['version', '--version', '-v'].includes(command)) { say(VERSION); return 0; }
     if (['help', '--help', '-h'].includes(command)) { say(help(name)); return 0; }
     if (!Object.hasOwn(does, command || '')) throw new Stop(command ? `There's no '${command}'.\n\n${help(name)}` : help(name));
-    return (await does[command](rest, name, say)) || 0;
+    return (await does[command](rest, name, say, complain)) || 0;
   } catch (e) {
     if (!(e instanceof Stop)) throw e;
     complain(e.message);

@@ -105,15 +105,15 @@ function check() {
   own.put(games.ready(CODE(100), {}));
   game.tick();
   test('new code', [game.state.n, seen, said], [108, ['swap'], [null]]);
-  own.put(games.ready(CODE(1, 'nope()'), {}));
-  test('new code that breaks', [game.tick(), game.tick(), game.state.n, said.at(-1)], [false, true, 209, "rugged: 'nope' was never real (line 19)"]);
+  own.put(games.ready(CODE(1, '1 // 0'), {}));
+  test('new code that breaks', [game.tick(), game.tick(), game.state.n, said.at(-1)], [false, true, 209, "rugged: divided by zero (line 19)"]);
   const text = own.text(), moved = make(CODE(100), { from: text }).game;
   test('moves to another page', [moved.state.n, moved.state.me.x, moved.tick(), moved.state.n], [209, game.state.me.x, true, 309]);
   test('text for other code starts over', make(CODE(100).replace('allin few', 'allin more = []\nallin few'), { from: text }).game.state.n, 0);
   game.again();
   test('again', [game.state.n, seen.at(-1)], [0, 'start']);
 
-  const many = said.length, g3 = make('allin n = 0\nevery_frame(jb (dt) rotate n += 1; ape n == 2 jb nope() bj bj)').game;
+  const many = said.length, g3 = make('allin n = 0\nevery_frame(jb (dt) rotate n += 1; ape n == 2 jb 1 // 0 bj bj)').game;
   g3.play(() => {});
   for (let i = 0; i < 6; i++) w.turn();
   test('a game that stopped', [g3.going, g3.tick(), g3.state.n, said.length - many], [false, false, 2, 1]);
