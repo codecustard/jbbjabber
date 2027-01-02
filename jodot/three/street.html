@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Street</title>
+<style>body{margin:0;overflow:hidden;background:#000;touch-action:none}</style>
+<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+<script type="module">
+import { stage } from './stage.js';
+const show = stage({ sky: 'dusk', fog: 130 }), { THREE, scene, camera } = show, row = (n, f) => Array.from({ length: n }, (_, i) => f(i, i % 2 ? 1 : -1));
+const paint = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...more }), cube = new THREE.BoxGeometry(), light = (color, much) => paint('#000', { emissive: color, emissiveIntensity: much });
+const add = (shape, material, [x, y, z], [w, h, d], to = scene) => { const m = new THREE.Mesh(shape, material); m.position.set(x, y, z); m.scale.set(w, h, d); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+
+show.wet(add(cube, paint('#2b2d36'), [0, -0.1, 0], [10, 0.2, 260]));
+show.many(cube, paint('#ffffff'), [-1, 1].map((s) => ({ at: [s * 17, 0.05, 0], size: [24, 0.3, 260], color: '#6d6a72' })));
+show.many(cube, paint('#ffffff'), row(40, (i, s) => ({ at: [s * 14, 4 + i * 7 % 5, (i >> 1) * 12 - 114], size: [9, 8 + i * 14 % 10, 11], color: ['#7d4a3c', '#4b5b78', '#8a7a5c', '#5b4a66'][i * 3 % 4] })));
+show.many(cube, light('#ffc070', 1.6), row(240, (i, s) => ({ at: [s * 9.48, 2.2 + (i >> 1) % 3 * 2.3, (i >> 1) / 3 * 12 % 240 - 116 + i % 5], size: [0.1, 1.2, 1] })), { small: true, shadow: false });
+for (const [x, z] of row(18, (i, s) => [s * 5.6, i * 11 - 94])) {
+  add(cube, paint('#20222a'), [x, 2.4, z], [0.12, 4.8, 0.12]);
+  add(cube, light('#ffb060', 9), [x * 0.93, 4.8, z], [0.7, 0.12, 0.25]);
+  show.lamp({ at: [x * 0.85, 4.6, z], reach: 15 });
+}
+const car = new THREE.Group(), red = light('#ff2a18', 5), white = light('#fff2d0', 6);
+scene.add(car);
+add(cube, paint('#ffd60a', { roughness: 0.25, metalness: 0.3 }), [0, 0.65, 0], [1.7, 0.6, 3.6], car); add(cube, paint('#15161c', { roughness: 0.1 }), [0, 1.2, -0.2], [1.4, 0.55, 1.7], car);
+for (const x of [-0.6, 0.6]) { add(cube, red, [x, 0.72, -1.81], [0.35, 0.14, 0.04], car); add(cube, white, [x, 0.66, 1.81], [0.35, 0.18, 0.04], car); }
+
+game.keyboard();
+const hold = (e) => { const x = e.clientX / innerWidth, on = e.buttons > 0; for (const [k, yes] of [['left', x < 0.35], ['right', x > 0.65], ['up', true]]) if (on && yes) game.press(k); else game.release(k); };
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(t, hold);
+show.play(game, (secs) => {
+  const c = game.state.car;
+  car.position.set(c.x, 0, c.z); car.rotation.y = c.turn;
+  camera.position.lerp(new THREE.Vector3(c.x * 0.6 - Math.sin(c.turn) * 7, 3.1, c.z - Math.cos(c.turn) * 7.5), 1 - Math.exp(-secs * 5));
+  camera.lookAt(c.x, 1.2, c.z + 3 * Math.cos(c.turn));
+});
+</script>
+<!--
+three.js (three.module.min.js) is:
+
+The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+</body>
+</html>

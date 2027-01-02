@@ -1,0 +1,12 @@
+nfa Tests for street.jbbj. Run them in this folder with: yap test
+allin g = play("street")
+
+g.run(60, "up")
+check("gets going", g.see("car").speed > 8 and g.see("car").z > 4)
+g.run(30, "up left")
+check("left is left", g.see("car").turn > 0 and g.see("car").x > 2)
+g.run(300, "up left")
+check("stays on the street", abs(g.see("car").x) <= 4.2)
+g.run(1200, "down")
+check("backs up slowly", g.see("car").speed >= -5)
+check("stops at the end", abs(g.see("car").z) <= 90)

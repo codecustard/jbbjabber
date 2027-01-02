@@ -53,7 +53,7 @@ bj)`, modules = { game: GAME };
   all("the guide's game", box, [2, [], null], { box: read('jodot/three/box.jbbj') });
 
   // The ones in this repo.
-  for (const [folder, name, many] of [['jodot/three', 'box', 5], ['bytes', 'numbers', 10], ['jodot/keep', 'trucks', 9]]) {
+  for (const [folder, name, many] of [['jodot/three', 'box', 5], ['jodot/three', 'street', 5], ['bytes', 'numbers', 10], ['jodot/keep', 'trucks', 9]]) {
     const modules = Object.fromEntries(fs.readdirSync(here(folder)).filter((f) => f.endsWith('.jbbj')).map((f) => [f.slice(0, -5), read(`${folder}/${f}`)]));
     all(`${folder}/${name}_test.jbbj`, modules[`${name}_test`], [many, [], null], modules);
   }

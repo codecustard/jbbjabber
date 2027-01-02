@@ -170,9 +170,9 @@ button,a{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#f
     return hands;
   };
   // How many turns are due. Screens don't all refresh 60 times a second, and a device that
-  // can't keep up slows down instead of skipping.
+  // can't keep up slows down instead of skipping. most: turns for one picture, before it does.
   root.gameClock = function gameClock() {
-    let last = null, owed = 1;
-    return { reset() { last = null; owed = 1; }, due(t) { owed = Math.min(4, owed + (last === null ? 0 : Math.max(0, t - last) * root.jodot.RATE / 1000)); last = t; const n = Math.floor(owed + 0.1); owed -= n; return n; } };
+    let last = null, owed = 1, most = 4;
+    return { allow(n) { most = n; }, reset() { last = null; owed = 1; }, due(t) { owed = Math.min(most, owed + (last === null ? 0 : Math.max(0, t - last) * root.jodot.RATE / 1000)); last = t; const n = Math.floor(owed + 0.1); owed -= n; return n; } };
   };
 })(self);

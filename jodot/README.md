@@ -82,7 +82,7 @@ yap dev game.jbbj --page mine.html
 yap page game.jbbj index.html --page mine.html
 ```
 
-[`three/`](three) has a small 3D one: a box to drive around and jump with, drawn by three.js. Try `yap dev box.jbbj --page box.html` in that folder.
+[`three/`](three) has a small 3D one: a box to drive around and jump with, drawn by three.js. Try `yap dev box.jbbj --page box.html` in that folder. Next to it is [`stage.js`](three/README.md), for 3D with shadows, lamps, wet streets and glow that gets lighter on slow computers.
 
 Your page finds `game` waiting for it:
 
@@ -100,7 +100,7 @@ game.play(() => {
 
 | | |
 |---|---|
-| `game.play(draw)` | Runs the game, and calls `draw(seconds)` for every picture |
+| `game.play(draw)` | Runs the game, and calls `draw(seconds)` for every picture. Under 15 pictures a second the game goes in slow motion. `game.play(draw, { slowest: 10 })` keeps real time down to 10 |
 | `game.state.box` | What `box` holds in `game.jbbj` right now: numbers, text, lists and objects. Any top level name works. It makes a copy each time, so read a big one once a picture. Functions come out as `undefined` |
 | `game.keyboard()` | Arrows, WASD and space |
 | `game.press("left")`, `game.release("left")` | For your own buttons. There's left, right, up, down and action |

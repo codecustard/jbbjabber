@@ -15,7 +15,7 @@
 
   function ownPage({ program, from = null, ...rest }) {
     const hands = root.gameHands(), clock = root.gameClock(), ears = { swap: [], start: [] };
-    let state = {}, draw = null, last = 0, raf = 0, broken = false;
+    let state = {}, draw = null, last = 0, raf = 0, broken = false, spent = 0;
     const run = root.gameRun({ ...rest, hot: root.jbbjHot, began(g, how) {
       // A name reads what's in the game at that moment.
       state = {};
@@ -29,16 +29,21 @@
       get state() { return state; },
       get px() { return run.game.px; },
       get going() { return run.going; },
+      get spent() { return spent; }, // ms the rules take for a picture, lately
       press: hands.press, release: hands.release, tap: hands.tap, point: hands.point, keyboard: hands.keyboard,
       // One turn, a 60th of a second. For a page with a loop of its own. Gives whether it ran.
       tick(input) { return run.going && run.tick(input ? { held: 0, fresh: 0, x: 0, y: 0, down: false, ...input } : hands.take()); },
-      // Runs the game, and calls f(seconds since the last one) for every picture.
-      play(f) {
+      // Runs the game, and calls f(seconds since the last one) for every picture. slowest: down to
+      // how many pictures a second the game keeps real time. Under that it goes in slow motion.
+      play(f, { slowest = 15 } = {}) {
         draw = f;
+        clock.allow(slowest === 15 ? 4 : root.jodot.RATE / Math.max(1, slowest) + 1);
         cancelAnimationFrame(raf);
         const step = (t) => {
           raf = requestAnimationFrame(step); // first, so one bad picture isn't the end
+          const before = performance.now();
           for (let n = clock.due(t); n > 0 && run.going && run.tick(hands.take()); n--);
+          spent = spent * 0.9 + (performance.now() - before) * 0.1;
           const secs = last ? Math.min(0.1, (t - last) / 1000) : 0;
           last = t;
           // The same mistake in every picture only needs saying once.

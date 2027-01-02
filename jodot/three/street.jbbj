@@ -1,0 +1,33 @@
+nfa The rules for street.html, which draws them in 3D. Up and down for speed, left and right
+nfa to steer. z goes along the street, x across it.
+mint Car(x: decimal = 2.0, z: decimal = 0.0, turn: decimal = 0.0, speed: decimal = 0.0)
+
+allin TOP = 16
+allin SIDE = 4.2    nfa as far as the curb
+allin END = 90
+allin car: Car = Car()
+
+every_frame(jb (dt)
+  allin gas = 0
+  ape key("up") jb rotate gas += 1 bj
+  ape key("down") jb rotate gas -= 1 bj
+  rotate car.speed += gas * 14 * dt
+  rotate car.speed = max(-5.0, min(car.speed - car.speed * 0.8 * dt, TOP))
+
+  allin steer = 0
+  ape key("left") jb rotate steer += 1 bj
+  ape key("right") jb rotate steer -= 1 bj
+  rotate car.turn += steer * dt * 1.6 * max(-1, min(car.speed / 5, 1))
+  rotate car.x += sin(car.turn) * car.speed * dt
+  rotate car.z += cos(car.turn) * car.speed * dt
+
+  nfa The curb is soft: it turns you back along the street.
+  ape abs(car.x) > SIDE jb
+    rotate car.x = max(-SIDE, min(car.x, SIDE))
+    rotate car.speed -= car.speed * 2 * dt
+  bj
+  ape abs(car.z) > END jb
+    rotate car.z = max(-END, min(car.z, END))
+    rotate car.speed = 0
+  bj
+bj)
